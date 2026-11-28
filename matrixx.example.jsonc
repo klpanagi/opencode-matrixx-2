@@ -280,7 +280,7 @@
   //   - blocked_tools: tools to gate (default ["grep","glob"]; add "read","bash" to also cover those)
   //
   // Docs: https://github.com/mksglu/context-mode
-  // Guide: docs/context-management.md#22-context-mode
+  // Guide: docs/guides/context-management.md#22-context-mode
   // ─────────────────────────────────────────────────────────────────────────
   // "context_mode": {
   //   "enabled": true,                     // enable discipline + enforcer (default: true)
@@ -384,13 +384,13 @@
   // ─────────────────────────────────────────────────────────────────────────
   // TDD enforcer — fail → implement → pass → refactor (default: true, fail-closed)
   // To opt out explicitly: "tdd_enforcer": { "enabled": false }
-  // See docs/quality.md Part B for the RED-GREEN-REFACTOR workflow.
+  // See docs/guides/quality.md Part B for the RED-GREEN-REFACTOR workflow.
   // ─────────────────────────────────────────────────────────────────────────
   "tdd_enforcer": {
     "enabled": true
   },
   // ─────────────────────────────────────────────────────────────────────────
-  // Knowledge hubs — external docs routed into context (see docs/knowledge-hub.md)
+  // Knowledge hubs — external docs routed into context (see docs/guides/knowledge-hub.md)
   // Hub paths expand ~, $VAR and ${VAR}; a hub whose path references an unset
   // variable is skipped. Default excludes merged into every hub: *.docx,
   // *.pptx, *.zip, node_modules/**.

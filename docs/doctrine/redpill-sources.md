@@ -2,8 +2,8 @@
 
 > **Status:** living audit document. This is the audit layer of the two-layer doctrine.
 >
-> **Layer 1 (the manifesto):** `docs/redpill-manifesto.md` — deliberately carries no citations.
-> **Layer 3 (domain pack):** `docs/redpill-domain-software.md` — adds software-specific calibration.
+> **Layer 1 (the manifesto):** `docs/doctrine/redpill-manifesto.md` — deliberately carries no citations.
+> **Layer 3 (domain pack):** `docs/doctrine/redpill-domain-software.md` — adds software-specific calibration.
 >
 > The manifesto body must stay short and domain-neutral. This file is where every claim is
 > traceable. If a principle cannot be sourced here, it is engineering judgment and must be

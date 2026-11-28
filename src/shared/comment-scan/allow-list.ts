@@ -75,7 +75,7 @@ const DIRECTIVES: readonly string[] = [
  *
  * Deliberate policy delta: the old binary DID report BDD comments (see
  * tests/fixtures/comment-scan/baseline/bdd.expected.txt). Dropping them matches the
- * documented behaviour in docs/configurations.md § Comment Checker.
+ * documented behaviour in docs/reference/configuration.md § Comment Checker.
  */
 const BDD_KEYWORDS = /^(given|when|then|and|but)\b/i
 

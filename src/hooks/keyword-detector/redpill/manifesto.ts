@@ -5,7 +5,7 @@
  * 1. MATRIXX_UNIVERSAL_MANIFESTO — domain-neutral doctrine for ultimate work.
  * 2. MATRIXX_SOFTWARE_DOMAIN_PACK — software-specific gates composed on top.
  *
- * The evidence map lives in docs/redpill-sources.md. The universal layer carries
+ * The evidence map lives in docs/doctrine/redpill-sources.md. The universal layer carries
  * no citations; the audit trail does.
  */
 

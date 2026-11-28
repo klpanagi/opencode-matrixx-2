@@ -265,7 +265,7 @@ describe("background-argument doctrine drift guard", () => {
 
   test("keeps the completion-message doctrine phrase in the migration docs", () => {
     //#given
-    const docs = ["docs/native-subagent-migration.md", "src/features/AGENTS.md"]
+    const docs = ["docs/internals/subagent-runtime.md", "src/features/AGENTS.md"]
 
     for (const doc of docs) {
       //#when

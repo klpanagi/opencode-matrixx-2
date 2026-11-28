@@ -5,8 +5,8 @@
 > Software tasks add `MATRIXX_SOFTWARE_DOMAIN_PACK`; non-software prompts use this layer alone.
 >
 > **Companion documents**
-> - `docs/redpill-sources.md` — graded evidence map (every principle → sources → grade → caveat)
-> - `docs/redpill-domain-software.md` — software domain pack (the current code-specific calibration)
+> - `docs/doctrine/redpill-sources.md` — graded evidence map (every principle → sources → grade → caveat)
+> - `docs/doctrine/redpill-domain-software.md` — software domain pack (the current code-specific calibration)
 
 **MANDATORY**: On the first response after this mode activates, say exactly: "MATRIXX ONLINE — RED PILL ACCEPTED." Say it once per conversation; never repeat it.
 

@@ -212,7 +212,7 @@ Safe-creation: `isHookEnabled("name") ? safeCreateHook("name", () => createHook(
 
 ## TDD
 
-Mandatory when `tdd_enforcer.enabled=true` (now enabled in `~/.config/opencode/matrixx.jsonc`). NEVER write `*.test.ts` in `src/` — always create tests under `tests/` mirroring the `src/` path (e.g. `src/tools/foo/bar.ts` → `tests/tools/foo/bar.test.ts`) → BDD comments `//#given` `//#when` `//#then` → fail → implement → pass → refactor. Never delete failing tests. See `tdd-enforcer` skill + `docs/quality.md` (Part B). When disabled, skill is stripped from `availableSkills` and Oracle still generates test decision but execution is not enforced.
+Mandatory when `tdd_enforcer.enabled=true` (now enabled in `~/.config/opencode/matrixx.jsonc`). NEVER write `*.test.ts` in `src/` — always create tests under `tests/` mirroring the `src/` path (e.g. `src/tools/foo/bar.ts` → `tests/tools/foo/bar.test.ts`) → BDD comments `//#given` `//#when` `//#then` → fail → implement → pass → refactor. Never delete failing tests. See `tdd-enforcer` skill + `docs/guides/quality.md` (Part B). When disabled, skill is stripped from `availableSkills` and Oracle still generates test decision but execution is not enforced.
 
 ## CONVENTIONS
 
@@ -274,4 +274,4 @@ Never `bun publish` or bump `package.json` version locally.
 - Local dev state: `.matrixx/` (handoff, notepads, tasks, plans) — gitignored
 - Flaky: `matrix-loop` (timeout), `session-state` (parallel pollution)
 - Sati skills: `frontend-react-nextjs`, `frontend-svelte-sveltekit`, `frontend-a11y`, `frontend-perf`, `frontend-testing`, `frontend-state-data`, `frontend-build-tooling`, `playwright` (8 skills, per `src/agents/definitions/sati.ts`)
-- Knowledge hubs: `docs/knowledge-hub.md` — external KB routing (router index, pinned files, best-effort write guard)
+- Knowledge hubs: `docs/guides/knowledge-hub.md` — external KB routing (router index, pinned files, best-effort write guard)
