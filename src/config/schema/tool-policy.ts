@@ -6,6 +6,8 @@ export const ToolGatingConfigSchema = z.object({
   bdd_tools: z.boolean().optional(),
   /** PDF figure extraction tool (pdf_extract_figures). Undefined = auto: register iff *.pdf found under directory. True/false force the outcome. */
   pdf_figures: z.boolean().optional(),
+  /** Document conversion tool (document_to_markdown). Undefined = auto: register iff a convertible document exists under the directory AND a converter backend is available. True/false force the outcome. */
+  documents: z.boolean().optional(),
   /** Multimodal look_at tool. Undefined = auto: register iff construct agent is enabled and a media file (png|jpg|jpeg|gif|webp|svg|pdf) is found. True forces registration, false forces skip. */
   look_at: z.boolean().optional(),
   /** Model preset tool (preset). Default false; set true to restore registration. The /preset slashcommand remains the supported path. */
