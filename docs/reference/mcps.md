@@ -90,7 +90,7 @@ The `document_reader` MCP (Microsoft MarkItDown as a local stdio server, tool `d
 
 Its replacement is the native `document_to_markdown` tool. It converts a local document to Markdown, accepts filesystem paths only (workspace-relative or absolute), and is controlled by `tool_gating.documents`. See [Tools](tools.md#documenttomarkdown) for arguments, caps, and the security contract.
 
-The `security.document_reader` config slice is still parsed for backward compatibility but has no effect and is deprecated. Setting `security.document_reader.enabled: true` produces a startup notice that asks you to remove the block. You do not need to enable anything to convert documents; the native tool registers on its own when the project has a supported document file and `uvx` is installed.
+The `security.document_reader` config slice is still parsed for backward compatibility but has no effect and is deprecated. Setting `security.document_reader.enabled: true` produces a startup notice that asks you to remove the block. You do not need to enable anything to convert documents; the native tool registers on its own when the project has a supported document file.
 
 ## Choosing a lookup tool
 
@@ -122,7 +122,7 @@ bunx opencode-matrixx-v2 doctor
 To confirm which tools a session actually has, look at the tool list in the OpenCode session:
 
 - With `context7` enabled you should see `context7_resolve-library-id` and `context7_query-docs`.
-- `document_to_markdown` is a native tool, not an MCP. It registers when a supported document extension exists under the project directory and `uvx` is on PATH, or always when `tool_gating.documents` is `true`.
+- `document_to_markdown` is a native tool, not an MCP. It registers when a supported document extension exists under the project directory, or always when `tool_gating.documents` is `true`.
 
 ## Troubleshooting
 
@@ -130,9 +130,9 @@ To confirm which tools a session actually has, look at the tool list in the Open
 |---|---|---|
 | `context7_*` tools absent | Server disabled in `disabled_mcps` | Remove `"context7"` from the list |
 | context7 calls fail with auth errors | Expired or wrong `CONTEXT7_API_KEY` | Re-export the variable and restart OpenCode |
-| `document_to_markdown` missing | Gated off: no supported document file under the project, or `uvx` missing | Add a document to the project, install `uvx`, or set `tool_gating.documents: true` |
-| `document_to_markdown` present but calls fail with "no converter backend available" | `uvx` missing at call time | Install `uvx`; see [External dependencies](../getting-started/external-dependencies.md) |
-| First conversion is very slow | First call downloads the pinned wheel set (~100 MB) from PyPI | Needs network once; later calls reuse the uv cache |
+| `document_to_markdown` missing | Gated off: no supported document file under the project | Add a document to the project, or set `tool_gating.documents: true` |
+| `document_to_markdown` present but `.epub` calls fail with "no converter backend available" | `uvx` missing; only `.epub` depends on it | Install `uv`; see [External dependencies](../getting-started/external-dependencies.md) |
+| First `.epub` conversion is very slow | First call downloads the pinned wheel set (~100 MB) from PyPI | Needs network once; later calls reuse the uv cache |
 
 ## Source map
 
@@ -151,5 +151,5 @@ To confirm which tools a session actually has, look at the tool list in the Open
 - [Configuration](configuration.md): `disabled_mcps` and the deprecated `security.document_reader` slice
 - [Tools](tools.md): the native `document_to_markdown` tool that replaced the MCP
 - [CLI](../guides/cli.md): `matrixx doctor` checks and flags
-- [External dependencies](../getting-started/external-dependencies.md): installing `uv`/`uvx` for `document_to_markdown`
+- [External dependencies](../getting-started/external-dependencies.md): optional runtimes, including `uv` for `.epub` conversion with `document_to_markdown`
 - [Agents](agents.md): how agents reference MCP-backed skills such as `document-reader`

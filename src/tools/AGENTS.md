@@ -28,7 +28,7 @@ tools/
 ├── github-search/     # Native GitHub code search (replaced white-rabbit MCP)
 ├── knowledge-hub-confirm/ # Knowledge-hub write confirm gate (gated: hubs configured)
 ├── pdf-extract-figures/ # PDF figure extraction (gated: *.pdf file or override)
-├── document-to-markdown/ # Native document conversion (gated: convertible doc + uvx, or override)
+├── document-to-markdown/ # Native document conversion (gated: convertible doc, or override)
 ├── preset/            # Model preset switch (opt-in only)
 ├── dashboard-flux-validator/ # Grafana dashboard validation
 ├── market-symbol-validator/ # Market symbol validation

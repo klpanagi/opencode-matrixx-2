@@ -400,7 +400,7 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
 | `assembly.timeout_ms` | `number` | - | Max wait per voter (min `10000`, max `300000`). |
 | `tool_gating.bdd_tools` | `boolean` | auto | Register BDD tools when `*.feature` files are found under the project. `true`/`false` force the outcome. |
 | `tool_gating.pdf_figures` | `boolean` | auto | Register `pdf_extract_figures` when `*.pdf` files are found. |
-| `tool_gating.documents` | `boolean` | auto | Register the native `document_to_markdown` tool when a supported document extension (.pdf, .docx, .docm, .xlsx, .xlsm, .pptx, .htm, .html, .csv, .json, .xml, .epub, .txt, .md, .rst, .yaml, .yml) exists under the project directory and `uvx` is on PATH. `true`/`false` force the outcome. |
+| `tool_gating.documents` | `boolean` | auto | Register the native `document_to_markdown` tool when a supported document extension (.pdf, .docx, .docm, .xlsx, .xlsm, .pptx, .htm, .html, .csv, .json, .xml, .epub, .txt, .md, .rst, .yaml, .yml) exists under the project directory. `true`/`false` force the outcome. |
 | `tool_gating.look_at` | `boolean` | auto | Register the multimodal `look_at` tool when the construct agent is enabled and a media file is found. |
 | `tool_gating.preset_tools` | `boolean` | `false` | Register the `preset` tool; the `/preset` command remains the supported path. |
 | `tool_gating.session_cleanup` | `boolean` | - | Destructive and rarely needed: opt in with `true`, then call with `apply=true`. |

@@ -28,7 +28,7 @@ git --version
 Notes:
 
 - Use `bunx`, not `npx`. The CLI runs on Bun (`#!/usr/bin/env bun`); `npx` runs it under Node and Bun-based features break.
-- Optional runtimes come later, not here: Python 3.8+ only matters for skill packs, `uvx` only for the document reader MCP, `tmux` and a browser only for specific tools. `doctor` warns (not fails) when they are missing. See [External dependencies](./external-dependencies.md).
+- Optional runtimes come later, not here: Python 3.8+ only matters for skill packs, `uvx` only for `.epub` conversion, `tmux` and a browser only for specific tools. `doctor` warns (not fails) when they are missing. See [External dependencies](./external-dependencies.md).
 
 ---
 
