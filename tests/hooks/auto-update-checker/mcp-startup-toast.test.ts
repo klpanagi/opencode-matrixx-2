@@ -25,13 +25,12 @@ describe("showMcpStartupNoticeIfAny", () => {
     expect(seen).toEqual([])
   })
 
-  test("warns with uvx + install fix when document_reader is disabled", async () => {
+  test("warns with the failing MCP name and its error", async () => {
     //#given
     setMcpStartupFailures([
       {
-        name: "document_reader",
-        error:
-          "uvx (uv package manager) not found in PATH. Install with: curl -LsSf https://astral.sh/uv/install.sh | sh",
+        name: "context7",
+        error: "remote endpoint unreachable; set CONTEXT7_API_KEY or check the network",
       },
     ])
     const seen: Array<{ level: string; message: string }> = []
@@ -46,12 +45,9 @@ describe("showMcpStartupNoticeIfAny", () => {
     expect(seen).toHaveLength(1)
     expect(seen[0]?.level).toBe("warn")
     const text = seen[0]?.message ?? ""
-    expect(text).toContain("uvx")
-    expect(text).toContain("astral.sh/uv/install.sh")
-    expect(text).toContain("curl -LsSf https://astral.sh/uv/install.sh | sh")
-    expect(text).toContain("uvx --from markitdown-mcp markitdown-mcp --help")
-    expect(text).toContain("document_reader")
-    expect(text).toContain("document_reader_convert_to_markdown")
+    expect(text).toContain("[mcp-startup] context7 MCP is disabled:")
+    expect(text).toContain("CONTEXT7_API_KEY")
+    expect(text).not.toContain("document_reader")
     expect(text).not.toContain("available for use")
     expect(text).not.toContain("ready to use")
   })

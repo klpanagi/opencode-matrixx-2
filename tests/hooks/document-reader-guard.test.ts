@@ -1,9 +1,9 @@
 /// <reference types="bun-types" />
 
 import { describe, expect, test } from "bun:test"
-import type { MatrixxContext } from "../../src/plugin/tool/context"
 import { BASH_BLOCK_MESSAGE, BLOCKED_PATTERNS, READ_BLOCK_MESSAGE } from "../../src/hooks/document-reader-guard/constants"
 import { createDocumentReaderGuardHook } from "../../src/hooks/document-reader-guard/hook"
+import type { MatrixxContext } from "../../src/plugin/tool/context"
 
 function makeHook() {
   return createDocumentReaderGuardHook({ directory: "/tmp" } as unknown as MatrixxContext)
@@ -16,6 +16,15 @@ async function run(tool: string, args: Record<string, unknown>) {
   return hook["tool.execute.before"]?.(input, output)
 }
 
+async function captureError(tool: string, args: Record<string, unknown>): Promise<Error> {
+  const error = await run(tool, args).then(
+    () => undefined,
+    (thrown: Error) => thrown,
+  )
+  expect(error).toBeInstanceOf(Error)
+  return error as Error
+}
+
 describe("document-reader-guard: Read blocked on binary documents", () => {
   const blocked = ["report.pdf", "doc.docx", "doc.doc", "data.xlsx", "data.xls", "deck.pptx", "deck.ppt", "img.jpg", "img.jpeg", "img.png", "img.gif", "img.webp", "audio.mp3", "audio.wav"]
   for (const file of blocked) {
@@ -23,7 +32,7 @@ describe("document-reader-guard: Read blocked on binary documents", () => {
       //#given a Read targeting a binary document
       //#when the guard runs
       const result = run("Read", { filePath: `/tmp/${file}` })
-      //#then it throws the document_reader redirect
+      //#then it throws the document_to_markdown redirect
       await expect(result).rejects.toThrow(READ_BLOCK_MESSAGE)
     })
   }
@@ -44,6 +53,18 @@ describe("document-reader-guard: Read blocked on binary documents", () => {
     await expect(result).rejects.toThrow(READ_BLOCK_MESSAGE)
   })
 
+  test("Read block message names document_to_markdown and no file URI", async () => {
+    //#given a Read on a PDF
+    //#when the guard blocks
+    const error = await captureError("Read", { filePath: "/tmp/report.pdf" })
+    //#then the message points at the native path-based tool only
+    expect(error.message).toBe(READ_BLOCK_MESSAGE)
+    expect(error.message).toContain("document_to_markdown")
+    expect(error.message).toContain("path-based")
+    expect(error.message).not.toContain("file://")
+    expect(error.message).not.toContain("document_reader_convert_to_markdown")
+  })
+
   const allowed = ["notes.md", "notes.txt", "data.csv", "data.json", "data.xml", "page.html", "src/index.ts"]
   for (const file of allowed) {
     test(`allows Read on ${file}`, async () => {
@@ -54,6 +75,14 @@ describe("document-reader-guard: Read blocked on binary documents", () => {
       await expect(result).resolves.toBeUndefined()
     })
   }
+
+  test("passes a non-document Read through untouched", async () => {
+    //#given a Read on source code
+    //#when the guard runs
+    const result = run("Read", { filePath: "/tmp/src/shared/index.ts" })
+    //#then nothing is thrown and no message is attached
+    await expect(result).resolves.toBeUndefined()
+  })
 })
 
 describe("document-reader-guard: bash CLI bypasses blocked", () => {
@@ -81,6 +110,18 @@ describe("document-reader-guard: bash CLI bypasses blocked", () => {
     })
   }
 
+  test("bash block message names document_to_markdown and no file URI", async () => {
+    //#given a pdftotext invocation
+    //#when the guard blocks
+    const error = await captureError("bash", { command: "pdftotext /tmp/a.pdf out" })
+    //#then the message asks for a filesystem path on the native tool
+    expect(error.message).toBe(BASH_BLOCK_MESSAGE)
+    expect(error.message).toContain("document_to_markdown")
+    expect(error.message).toContain("pdftotext")
+    expect(error.message).not.toContain("file://")
+    expect(error.message).not.toContain("document_reader_convert_to_markdown")
+  })
+
   test("BLOCKED_PATTERNS covers CLI families", () => {
     //#given the constants module
     //#when inspecting patterns
@@ -101,6 +142,16 @@ describe("document-reader-guard: bash CLI bypasses blocked", () => {
       await expect(result).resolves.toBeUndefined()
     })
   }
+})
+
+describe("document-reader-guard: legacy MCP tool no longer guarded", () => {
+  test("passes the retired document_reader tool through untouched", async () => {
+    //#given a stale document_reader tool call carrying a file URI
+    //#when the guard runs
+    const result = run("document_reader_convert_to_markdown", { uri: "file:///etc/passwd" })
+    //#then no URI evaluation happens and nothing is thrown
+    await expect(result).resolves.toBeUndefined()
+  })
 })
 
 describe("document-reader-guard: shell CLI bypasses blocked (V2)", () => {
