@@ -108,15 +108,13 @@ export function shouldEnablePdfFigures(directory: string | undefined, override: 
 
 /**
  * document_to_markdown: explicit override wins, otherwise auto iff a convertible
- * document exists AND a converter backend (uvx) is on PATH.
+ * document exists. The built-in TypeScript backend is always available.
  */
 export function shouldEnableDocuments(
   directory: string | undefined,
-  backendAvailable: boolean,
   override: boolean | undefined,
 ): boolean {
-  if (override !== undefined) return override
-  return backendAvailable && directoryHasMatch(directory, DOCUMENT_EXTENSIONS)
+  return override ?? directoryHasMatch(directory, DOCUMENT_EXTENSIONS)
 }
 
 /**

@@ -16,54 +16,43 @@ afterEach(() => {
 })
 
 describe("shouldEnableDocuments", () => {
-  test("auto-enables when a supported document exists and the backend is available", () => {
-    //#given a workspace containing a PDF and an available backend
+  test("auto-enables when a supported document exists", () => {
+    //#given a workspace containing a PDF
     writeFileSync(join(root, "spec.pdf"), "not a real pdf")
 
     //#when evaluating the gate without an override
-    const enabled = shouldEnableDocuments(root, true, undefined)
+    const enabled = shouldEnableDocuments(root, undefined)
 
-    //#then the tool is auto-enabled
+    //#then the tool is auto-enabled because the TypeScript backend is always present
     expect(enabled).toBe(true)
   })
 
   test("stays off when the workspace has no supported document", () => {
-    //#given an empty workspace and an available backend
+    //#given a workspace without a convertible document
     writeFileSync(join(root, "notes.txt.bak"), "irrelevant")
 
     //#when evaluating the gate without an override
-    const enabled = shouldEnableDocuments(root, true, undefined)
+    const enabled = shouldEnableDocuments(root, undefined)
 
     //#then nothing is auto-enabled
     expect(enabled).toBe(false)
   })
 
-  test("stays off when the backend is missing even though a document exists", () => {
-    //#given a workspace with a document and no available backend
-    writeFileSync(join(root, "report.docx"), "zip placeholder")
-
-    //#when evaluating the gate without an override
-    const enabled = shouldEnableDocuments(root, false, undefined)
-
-    //#then the backend gate wins
-    expect(enabled).toBe(false)
-  })
-
-  test("explicit true registers the tool without a document or a backend", () => {
-    //#given an empty workspace and no backend
+  test("explicit true registers the tool without a document", () => {
+    //#given an empty workspace
     //#when the user forces the gate on
-    const enabled = shouldEnableDocuments(root, false, true)
+    const enabled = shouldEnableDocuments(root, true)
 
     //#then the override wins
     expect(enabled).toBe(true)
   })
 
-  test("explicit false disables the tool despite a document and a backend", () => {
-    //#given a document and an available backend
+  test("explicit false disables the tool despite a document", () => {
+    //#given a supported document
     writeFileSync(join(root, "deck.pptx"), "zip placeholder")
 
     //#when the user forces the gate off
-    const enabled = shouldEnableDocuments(root, true, false)
+    const enabled = shouldEnableDocuments(root, false)
 
     //#then the override wins
     expect(enabled).toBe(false)
@@ -72,7 +61,7 @@ describe("shouldEnableDocuments", () => {
   test("ignores an undefined directory", () => {
     //#given no workspace directory
     //#when evaluating the gate without an override
-    const enabled = shouldEnableDocuments(undefined, true, undefined)
+    const enabled = shouldEnableDocuments(undefined, undefined)
 
     //#then the tool stays off
     expect(enabled).toBe(false)

@@ -185,7 +185,7 @@ If any step above fails, the [Installation guide](./installation.md) has the exa
 
 ## What Runs Where: The Optional Extras
 
-Matrixx works with the plain install. A set of optional companions improves specific layers: context persistence (context-mode), context pruning (DCP), repository tooling (RTK), long-context headroom, browser automation, and `uvx` for the document reader MCP. Each is checked by `matrixx doctor` under its `integrations` and `tools` categories, and each can be installed later or skipped entirely. See [External dependencies](./external-dependencies.md) for the full list, what each one costs, and how to disable them.
+Matrixx works with the plain install. A set of optional companions improves specific layers: context persistence (context-mode), context pruning (DCP), repository tooling (RTK), long-context headroom, browser automation, and `uvx` for `.epub` document conversion. Each is checked by `matrixx doctor` under its `integrations` and `tools` categories, and each can be installed later or skipped entirely. See [External dependencies](./external-dependencies.md) for the full list, what each one costs, and how to disable them.
 
 ---
 

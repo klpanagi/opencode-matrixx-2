@@ -260,30 +260,14 @@ describe("optionalToolsCheck", () => {
 })
 
 describe("mcpPrerequisitesCheck", () => {
-  test("warns when uvx is missing because conversion is optional", async () => {
-    //#given the default mock reports no uvx
+  test("passes without spawning any prerequisite probe", async () => {
+    //#given no stubbed spawn results
+    //#when
     const result = await mcpPrerequisitesCheck.check()
-
-    //#then the check degrades to a warning and names the opt-in tool
-    expect(result.status).toBe("warn")
-    expect(result.message).toContain("uvx")
-    expect(result.message).toContain("document_to_markdown")
-    expect(result.detail).toContain("astral.sh/uv")
-  })
-
-  test("passes when uvx is installed, without downloading the backend", async () => {
-    //#given uvx resolves and nothing else is stubbed
-    mockBunSpawnSyncResults = [{ exitCode: 0, stdout: "uvx 0.12.4", stderr: "" }]
-
-    //#when the doctor runs
-    const result = await mcpPrerequisitesCheck.check()
-
-    //#then it reports the backend as available from a single probe
+    //#then
     expect(result.status).toBe("pass")
-    expect(result.message).toContain("uvx 0.12.4")
-    expect(result.message).toContain("document_to_markdown")
-    expect(mockBunSpawnSyncCalls).toHaveLength(1)
-    expect(mockBunSpawnSyncCalls[0]?.cmd).toEqual(["uvx", "--version"])
+    expect(result.message).not.toContain("uvx")
+    expect(mockBunSpawnSyncCalls).toHaveLength(0)
   })
 })
 

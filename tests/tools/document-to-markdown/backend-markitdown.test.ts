@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { MarkitdownBackend } from "../../../src/tools/document-to-markdown/backends/markitdown"
 import {
   CONVERT_TIMEOUT_MS,
+  DOCUMENT_EXTENSIONS,
   MARKITDOWN_PIN,
   MAX_STDOUT_BYTES,
 } from "../../../src/tools/document-to-markdown/constants"
@@ -76,6 +77,7 @@ describe("MarkitdownBackend", () => {
     const markdown = await backend.convert("/workspace/root/doc.pdf", {
       timeoutMs: CONVERT_TIMEOUT_MS,
       maxBytes: MAX_STDOUT_BYTES,
+      pages: "1-5,9",
     })
     //#then
     expect(markdown).toBe("# markdown")
@@ -101,6 +103,13 @@ describe("MarkitdownBackend", () => {
       expect(envKeys).not.toContain(forbidden)
     }
     expect(envKeys.some((key) => key.startsWith("AWS_"))).toBe(false)
+  })
+
+  test("declares every document extension because MarkItDown is the universal fallback", () => {
+    //#given the backend instance
+    const backend = new MarkitdownBackend({ isAvailable: () => true })
+    //#when / #then
+    expect([...backend.supportedExtensions]).toEqual([...DOCUMENT_EXTENSIONS])
   })
 
   test("maps a timeout to E_TIMEOUT and kills the process", async () => {
