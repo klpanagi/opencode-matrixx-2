@@ -74,7 +74,7 @@ function snapshot(store: Map<string, unknown>): string {
 describe("mcp transform replay", () => {
   test("double registration over one editor is identical", async () => {
     //#given
-    const { entries } = buildBuiltinMcpEntries({ uvxAvailable: true, documentReader: { enabled: true } })
+    const { entries } = buildBuiltinMcpEntries({ uvxAvailable: true })
     const { editor, store } = createMapEditor()
     const domain = { transform: async (cb: (e: typeof editor) => void) => { cb(editor); return {} } }
 
@@ -85,7 +85,40 @@ describe("mcp transform replay", () => {
 
     //#then
     expect(snapshot(store)).toBe(first)
-    expect(store.size).toBe(2)
+    expect(store.size).toBe(1)
+  })
+
+  test("legacy document_reader flag replays identically and registers nothing", async () => {
+    //#given the retired flag is still set in config
+    const { entries, notices } = buildBuiltinMcpEntries({
+      uvxAvailable: true,
+      documentReader: { enabled: true },
+    })
+    const { editor, store } = createMapEditor()
+    const domain = { transform: async (cb: (e: typeof editor) => void) => { cb(editor); return {} } }
+
+    //#when
+    await registerMcpTransform(domain, entries)
+    const first = snapshot(store)
+    await registerMcpTransform(domain, entries)
+
+    //#then
+    expect(snapshot(store)).toBe(first)
+    expect(store.has("document_reader")).toBe(false)
+    expect(notices.some((notice) => notice.includes("document_to_markdown"))).toBe(true)
+  })
+
+  test("uvx availability never changes the emitted entries or notices", () => {
+    //#given every legacy flag combination
+    const documentReaderCases = [undefined, { enabled: true }, { enabled: false }]
+
+    //#when / #then the same config replays to the same output
+    for (const documentReader of documentReaderCases) {
+      const withUvx = buildBuiltinMcpEntries({ uvxAvailable: true, documentReader })
+      const withoutUvx = buildBuiltinMcpEntries({ uvxAvailable: false, documentReader })
+      expect(withoutUvx).toEqual(withUvx)
+      expect(withUvx.entries).not.toHaveProperty("document_reader")
+    }
   })
 
   test("fresh editors converge on the same set", async () => {
@@ -100,7 +133,8 @@ describe("mcp transform replay", () => {
 
     //#then
     expect(snapshot(a.store)).toBe(snapshot(b.store))
-    expect(a.store.get("document_reader")).toMatchObject({ disabled: true, type: "local" })
+    expect(a.store.get("document_reader")).toBeUndefined()
+    expect(a.store.get("context7")).toBeDefined()
   })
 
   test("toV2McpEntry sanitizes V1 shapes", () => {

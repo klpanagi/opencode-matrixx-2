@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export const McpNameSchema = z.enum(["context7", "document_reader"])
+export const McpNameSchema = z.enum(["context7"])
 
 export type McpName = z.infer<typeof McpNameSchema>
 

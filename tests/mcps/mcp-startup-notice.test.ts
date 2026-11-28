@@ -19,13 +19,12 @@ describe("buildMcpStartupNotice", () => {
     expect(notice).toBeUndefined()
   })
 
-  test("uvx-missing document_reader failure → notice names uvx + install fix, no availability claim", async () => {
-    //#given
+  test("a failed MCP server surfaces its name and error without availability claims", async () => {
+    //#given a context7 failure carrying an install hint
     const failures = [
       {
-        name: "document_reader",
-        error:
-          "uvx (uv package manager) not found in PATH. Install with: curl -LsSf https://astral.sh/uv/install.sh | sh",
+        name: "context7",
+        error: "remote endpoint unreachable; set CONTEXT7_API_KEY or check the network",
       },
     ]
 
@@ -34,24 +33,24 @@ describe("buildMcpStartupNotice", () => {
 
     //#then
     expect(notice).toBeDefined()
-    expect(notice).toContain("uvx")
-    expect(notice).toContain("astral.sh/uv/install.sh")
-    expect(notice).toContain("curl -LsSf https://astral.sh/uv/install.sh | sh")
-    expect(notice).toContain("uvx --from markitdown-mcp markitdown-mcp --help")
-    expect(notice).toContain("document_reader")
+    expect(notice).toContain("[mcp-startup] context7 MCP is disabled:")
+    expect(notice).toContain("CONTEXT7_API_KEY")
     expect(notice).not.toContain("available for use")
     expect(notice).not.toContain("ready to use")
   })
 
-  test("notice uses canonical tool name, never a bare short name", async () => {
-    //#given
-    const failures = [{ name: "document_reader", error: "uvx (uv package manager) not found in PATH" }]
+  test("never mentions the retired document_reader MCP", async () => {
+    //#given a failure list that still names the retired server
+    const failures = [{ name: "document_reader", error: "legacy entry" }]
 
     //#when
     const notice = buildMcpStartupNotice(failures) ?? ""
 
-    //#then
-    expect(notice).toContain("document_reader_convert_to_markdown")
+    //#then the retired MCP's uvx remediation text is gone
+    expect(notice).toContain("document_reader MCP is disabled: legacy entry")
+    expect(notice).not.toContain("document_reader_convert_to_markdown")
+    expect(notice).not.toContain("markitdown-mcp")
+    expect(notice).not.toContain("astral.sh/uv")
   })
 })
 

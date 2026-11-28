@@ -24,11 +24,11 @@ export type {
 export {
   type BuiltinMcpEntry,
   buildBuiltinMcpEntries,
-  DOCUMENT_READER_DISABLED_NOTICE,
+  DOCUMENT_READER_DEPRECATION_NOTICE,
   registerMcpTransform,
   toV2McpEntry,
 } from "./mcp.transform"
-export { buildMcpStartupNotice, getMcpStartupNotice, MCP_UVX_INSTALL_FIX, MCP_UVX_WARM_FIX } from "./mcp-startup-notice"
+export { buildMcpStartupNotice, getMcpStartupNotice } from "./mcp-startup-notice"
 export { getMcpStartupWarnings, setMcpStartupWarnings } from "./mcp-startup-state"
 export type { McpCreationFailure } from "./mcp-validator"
 export { isCommandAvailable } from "./mcp-validator"
@@ -37,7 +37,6 @@ export {
   BUILTIN_MCP_TOOL_NAMES,
   CONTEXT7_QUERY_DOCS,
   CONTEXT7_RESOLVE_LIBRARY_ID,
-  DOCUMENT_READER_CONVERT_TO_MARKDOWN,
   getBuiltinMcpToolNames,
 } from "./tool-names"
 export { type McpName, McpNameSchema } from "./types"
@@ -51,7 +50,7 @@ export interface CreateBuiltinMcpsOptions {
 export interface CreateBuiltinMcpsResult {
   mcps: Record<string, BuiltinMcpEntry>
   failures: McpCreationFailure[]
-  /** One-line notices (e.g. document_reader omitted because it is off by default). */
+  /** One-line notices (e.g. the document_reader deprecation warning). */
   notices: string[]
 }
 

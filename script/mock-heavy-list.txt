@@ -54,3 +54,5 @@ tests/shared/policy/context-mode-enforcement.test.ts
 tests/hooks/session-recovery/storage/thinking-prepend.test.ts
 tests/hooks/session-recovery/storage/text-part-injector.test.ts
 tests/hooks/session-recovery/storage/empty-text.test.ts
+tests/tools/document-to-markdown/
+tests/hooks/document-reader-guard/

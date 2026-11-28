@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import type { MatrixxConfig } from "../../../src/config"
 
 import * as mcpModule from "../../../src/mcps"
+import { getMcpStartupWarnings } from "../../../src/mcps/mcp-startup-state"
 import * as shared from "../../../src/shared"
+
+const realBuildBuiltinMcpEntries = mcpModule.buildBuiltinMcpEntries
+
+type BuildInput = Parameters<typeof realBuildBuiltinMcpEntries>[0]
 
 let buildBuiltinMcpEntriesSpy: ReturnType<typeof spyOn>
 let logSpy: ReturnType<typeof spyOn>
@@ -154,5 +159,42 @@ describe("applyMcpConfig", () => {
     const logged = logSpy.mock.calls.map((c) => c[0]).join(" ")
     expect(logged).toContain("MCP")
     expect(logged).toContain("document_reader")
+  })
+
+  test("writes no config.mcp.document_reader even when the legacy flag is true", async () => {
+    //#given the real builder runs with the legacy security flag set
+    buildBuiltinMcpEntriesSpy.mockImplementation((input: BuildInput) => realBuildBuiltinMcpEntries(input))
+
+    const config: Record<string, unknown> = { mcp: {} }
+    const pluginConfig = createPluginConfig({
+      security: { document_reader: { enabled: true } } as MatrixxConfig["security"],
+    })
+
+    //#when
+    const { applyMcpConfig } = await import("../../../src/plugin/handlers/mcp-config-handler")
+    await applyMcpConfig({ config, pluginConfig, pluginComponents: EMPTY_PLUGIN_COMPONENTS })
+
+    //#then
+    const mergedMcp = config.mcp as Record<string, unknown>
+    expect(mergedMcp).not.toHaveProperty("document_reader")
+    expect(mergedMcp).toHaveProperty("context7")
+  })
+
+  test("routes the document_reader deprecation notice to startup warnings", async () => {
+    //#given the real builder runs with the legacy security flag set
+    buildBuiltinMcpEntriesSpy.mockImplementation((input: BuildInput) => realBuildBuiltinMcpEntries(input))
+
+    const config: Record<string, unknown> = { mcp: {} }
+    const pluginConfig = createPluginConfig({
+      security: { document_reader: { enabled: true } } as MatrixxConfig["security"],
+    })
+
+    //#when
+    const { applyMcpConfig } = await import("../../../src/plugin/handlers/mcp-config-handler")
+    await applyMcpConfig({ config, pluginConfig, pluginComponents: EMPTY_PLUGIN_COMPONENTS })
+
+    //#then
+    const warnings = getMcpStartupWarnings()
+    expect(warnings.some((warning) => warning.includes("document_to_markdown"))).toBe(true)
   })
 })
