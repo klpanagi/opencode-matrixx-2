@@ -1,6 +1,6 @@
 import { extname } from "node:path"
 import { assertZipWithinLimits } from "./archive-guard"
-import { resolveBackend } from "./backends"
+import { resolveBackends } from "./backends"
 import {
   CONVERT_TIMEOUT_MS,
   DEFAULT_MAX_CHARS,
@@ -32,7 +32,19 @@ export interface ConvertDocumentDeps {
   pathGuard?: PathGuardDeps
   archiveGuard?: ArchiveGuardDeps
   assertArchive?: (absolutePath: string, deps?: ArchiveGuardDeps) => void
-  resolveBackend?: () => ConverterBackend | null
+  resolveBackends?: () => ConverterBackend[]
+}
+
+function selectBackend(
+  candidates: readonly ConverterBackend[],
+  extension: string,
+): ConverterBackend | null {
+  for (const candidate of candidates) {
+    if (candidate.isAvailable() && candidate.supportedExtensions.includes(extension)) {
+      return candidate
+    }
+  }
+  return null
 }
 
 export async function convertDocument(
@@ -49,14 +61,16 @@ export async function convertDocument(
     assertArchive(realPath, deps.archiveGuard)
   }
 
-  const backend = deps.resolveBackend ? deps.resolveBackend() : resolveBackend()
+  const candidates = deps.resolveBackends ? deps.resolveBackends() : resolveBackends()
+  const backend = selectBackend(candidates, extension)
   if (!backend) {
-    throw new DocumentToolError("E_NO_BACKEND", ERRORS.noBackend)
+    throw new DocumentToolError("E_NO_BACKEND", ERRORS.noBackend(extension))
   }
 
   const markdown = await backend.convert(realPath, {
     timeoutMs: CONVERT_TIMEOUT_MS,
     maxBytes: MAX_STDOUT_BYTES,
+    pages: args.pages,
   })
 
   const maxChars = clampMaxChars(args.max_chars)

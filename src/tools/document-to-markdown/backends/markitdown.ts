@@ -1,11 +1,13 @@
 import { isCommandAvailable } from "../../../shared/runtime/command-available"
 import {
   CONVERT_TIMEOUT_MS,
+  DOCUMENT_EXTENSIONS,
   ERRORS,
   MARKITDOWN_PIN,
 } from "../constants"
 import {
   type ConverterBackend,
+  type ConverterConvertOptions,
   DocumentToolError,
   type SpawnedProcess,
   type SpawnFn,
@@ -60,6 +62,8 @@ const defaultSpawn: SpawnFn = (cmd, options) => {
 export class MarkitdownBackend implements ConverterBackend {
   readonly name = "markitdown"
 
+  readonly supportedExtensions: readonly string[] = DOCUMENT_EXTENSIONS
+
   private readonly spawn: SpawnFn
   private readonly workspaceRoot: string
   private readonly envSource: Record<string, string | undefined>
@@ -78,7 +82,7 @@ export class MarkitdownBackend implements ConverterBackend {
 
   async convert(
     absolutePath: string,
-    options: { timeoutMs: number; maxBytes: number },
+    options: ConverterConvertOptions,
   ): Promise<string> {
     const cmd = [
       "uvx",

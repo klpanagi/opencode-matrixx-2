@@ -1,10 +1,12 @@
 export { assertZipWithinLimits } from "./archive-guard"
-export { resolveBackend } from "./backends"
+export { resolveBackends } from "./backends"
 export { MarkitdownBackend } from "./backends/markitdown"
+export { TypescriptBackend } from "./backends/typescript"
 export {
   DOCUMENT_EXTENSIONS,
   DOCUMENT_TOOL_NAME,
   OOXML_EXTENSIONS,
+  TYPESCRIPT_EXTENSIONS,
 } from "./constants"
 export type { ConvertDocumentDeps, DocumentContext } from "./documents"
 export { convertDocument } from "./documents"
@@ -15,6 +17,7 @@ export type {
   ArchiveGuardDeps,
   ConversionResult,
   ConverterBackend,
+  ConverterConvertOptions,
   DocumentArgs,
   PathGuardDeps,
   SpawnDeps,
@@ -22,3 +25,5 @@ export type {
   SpawnFn,
 } from "./types"
 export { DocumentToolError } from "./types"
+export type { ZipEntry } from "./zip-directory"
+export { readZipDirectory, readZipEntry } from "./zip-directory"

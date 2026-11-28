@@ -5,7 +5,6 @@ import type { MatrixxConfig } from "../../config"
 import { loadKnowledgeHubs } from "../../features/knowledge-hub/loader"
 import { resolvePlanCap } from "../../features/mission-state/constants"
 import { isTaskSystemEnabled } from "../../shared/config/task-system-gating"
-import { isCommandAvailable } from "../../shared/runtime/command-available"
 import { log } from "../../shared/runtime/logger"
 import type { NativePluginContext } from "../../shared/session/session-context-source"
 import type { MatrixxToolDefinition } from "../../shared/tool/define-tool"
@@ -105,11 +104,7 @@ export function createToolCatalog(args: {
   const toolGating = pluginConfig.tool_gating
   const bddEnabled = shouldEnableBddTools(ctx.directory, toolGating?.bdd_tools)
   const pdfFiguresEnabled = shouldEnablePdfFigures(ctx.directory, toolGating?.pdf_figures)
-  const documentsEnabled = shouldEnableDocuments(
-    ctx.directory,
-    isCommandAvailable("uvx"),
-    toolGating?.documents,
-  )
+  const documentsEnabled = shouldEnableDocuments(ctx.directory, toolGating?.documents)
   const lookAtEnabled = shouldEnableLookAt(ctx.directory, isMultimodalLookerEnabled, toolGating?.look_at)
   const knowledgeHubConfirmEnabled = shouldEnableKnowledgeHubConfirm(pluginConfig.knowledge?.hubs)
   const presetToolsEnabled = shouldEnablePresetTools(toolGating?.preset_tools)

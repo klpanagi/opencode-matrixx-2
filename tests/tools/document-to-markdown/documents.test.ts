@@ -1,9 +1,13 @@
+/// <reference types="bun-types" />
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { MarkitdownBackend } from "../../../src/tools/document-to-markdown/backends/markitdown"
+import { TypescriptBackend } from "../../../src/tools/document-to-markdown/backends/typescript"
 import {
   DEFAULT_MAX_CHARS,
+  DOCUMENT_EXTENSIONS,
   MIN_MAX_CHARS,
   UNTRUSTED_BANNER,
 } from "../../../src/tools/document-to-markdown/constants"
@@ -12,16 +16,27 @@ import {
   DocumentToolError,
   type ConverterBackend,
 } from "../../../src/tools/document-to-markdown/types"
+import { buildPdf } from "./fixtures/pdf"
 
-function stubBackend(content: string, calls?: string[]): ConverterBackend {
+function stubBackend(
+  content: string,
+  calls?: string[],
+  extensions: readonly string[] = DOCUMENT_EXTENSIONS,
+  name = "stub",
+): ConverterBackend {
   return {
-    name: "stub",
+    name,
+    supportedExtensions: extensions,
     isAvailable: () => true,
     convert: async () => {
       calls?.push("backend")
       return content
     },
   }
+}
+
+function unavailableMarkitdown(): MarkitdownBackend {
+  return new MarkitdownBackend({ isAvailable: () => false })
 }
 
 function captureAsync(run: () => Promise<unknown>): Promise<DocumentToolError> {
@@ -47,6 +62,8 @@ beforeAll(() => {
   writeFileSync(join(workspace, "note.md"), "hello")
   writeFileSync(join(workspace, "sample.txt"), "text")
   writeFileSync(join(workspace, "sample.docx"), "not inspected by the stubbed archive guard")
+  writeFileSync(join(workspace, "sample.pdf"), buildPdf("PDF body from the TypeScript backend"))
+  writeFileSync(join(workspace, "sample.epub"), "epub placeholder")
   writeFileSync(join(workspace, "payload.exe"), "MZ")
 })
 
@@ -79,7 +96,7 @@ describe("convertDocument", () => {
     const result = await convertDocument(
       { path: "note.md" },
       { directory: workspace },
-      { resolveBackend: () => stubBackend(body) },
+      { resolveBackends: () => [stubBackend(body)] },
     )
     //#then
     expect(result.markdown.startsWith(`<document path="note.md" bytes="5" backend="stub" truncated="false" pages="all">`)).toBe(true)
@@ -101,7 +118,7 @@ describe("convertDocument", () => {
     const result = await convertDocument(
       { path: "note.md", max_chars: 1000 },
       { directory: workspace },
-      { resolveBackend: () => stubBackend("a".repeat(5000)) },
+      { resolveBackends: () => [stubBackend("a".repeat(5000))] },
     )
     //#then
     expect(result.truncated).toBe(true)
@@ -118,7 +135,7 @@ describe("convertDocument", () => {
     const result = await convertDocument(
       { path: "note.md", max_chars: 10 },
       { directory: workspace },
-      { resolveBackend: () => stubBackend("b".repeat(5000)) },
+      { resolveBackends: () => [stubBackend("b".repeat(5000))] },
     )
     //#then
     expect(result.markdown).toContain(`[truncated at ${MIN_MAX_CHARS} of 5000 chars`)
@@ -130,7 +147,7 @@ describe("convertDocument", () => {
     const result = await convertDocument(
       { path: "note.md" },
       { directory: workspace },
-      { resolveBackend: () => stubBackend("c".repeat(DEFAULT_MAX_CHARS - 1)) },
+      { resolveBackends: () => [stubBackend("c".repeat(DEFAULT_MAX_CHARS - 1))] },
     )
     //#then
     expect(result.truncated).toBe(false)
@@ -146,7 +163,7 @@ describe("convertDocument", () => {
     await convertDocument(
       { path: "sample.txt" },
       { directory: workspace },
-      { assertArchive, resolveBackend: () => stubBackend("text", calls) },
+      { assertArchive, resolveBackends: () => [stubBackend("text", calls)] },
     )
     //#then
     expect(calls).toEqual(["backend"])
@@ -156,7 +173,7 @@ describe("convertDocument", () => {
     await convertDocument(
       { path: "sample.docx" },
       { directory: workspace },
-      { assertArchive, resolveBackend: () => stubBackend("docx", calls) },
+      { assertArchive, resolveBackends: () => [stubBackend("docx", calls)] },
     )
     //#then
     expect(calls).toEqual(["archive", "backend"])
@@ -171,9 +188,9 @@ describe("convertDocument", () => {
         { path: "../outside.md" },
         { directory: workspace },
         {
-          resolveBackend: () => {
+          resolveBackends: () => {
             backendCalled = true
-            return stubBackend("nope")
+            return [stubBackend("nope")]
           },
         },
       ),
@@ -191,7 +208,7 @@ describe("convertDocument", () => {
       convertDocument(
         { path: "payload.exe" },
         { directory: workspace },
-        { assertArchive: () => calls.push("archive"), resolveBackend: () => stubBackend("nope", calls) },
+        { assertArchive: () => calls.push("archive"), resolveBackends: () => [stubBackend("nope", calls)] },
       ),
     )
     //#then
@@ -199,15 +216,105 @@ describe("convertDocument", () => {
     expect(calls).toEqual([])
   })
 
-  test("returns E_NO_BACKEND when no converter is available", async () => {
+  test("returns E_NO_BACKEND naming the extension when no candidate supports it", async () => {
     //#given an empty backend resolution
     //#when
     const error = await captureAsync(() =>
-      convertDocument({ path: "note.md" }, { directory: workspace }, { resolveBackend: () => null }),
+      convertDocument({ path: "note.md" }, { directory: workspace }, { resolveBackends: () => [] }),
     )
     //#then
     expect(error.code).toBe("E_NO_BACKEND")
-    expect(error.message).toContain("no converter backend available")
+    expect(error.message).toContain('no converter backend supports ".md"')
+    expect(error.message).toContain(".pdf, .docx")
+  })
+
+  test("picks the TypeScript backend for a PDF with no uvx installed", async () => {
+    //#given a PDF and a MarkItDown candidate that reports itself unavailable
+    //#when
+    const result = await convertDocument(
+      { path: "sample.pdf" },
+      { directory: workspace },
+      { resolveBackends: () => [new TypescriptBackend(), unavailableMarkitdown()] },
+    )
+    //#then
+    expect(result.backend).toBe("typescript")
+    expect(result.markdown).toContain("PDF body from the TypeScript backend")
+  })
+
+  test("skips candidates that do not support the file extension", async () => {
+    //#given a candidate for .txt followed by one for .md
+    //#when
+    const result = await convertDocument(
+      { path: "note.md" },
+      { directory: workspace },
+      {
+        resolveBackends: () => [
+          stubBackend("wrong", undefined, [".txt"], "text-only"),
+          stubBackend("right", undefined, [".md"], "markdown-only"),
+        ],
+      },
+    )
+    //#then
+    expect(result.backend).toBe("markdown-only")
+    expect(result.markdown).toContain("right")
+  })
+
+  test("returns E_NO_BACKEND for EPUB when the optional MarkItDown backend is absent", async () => {
+    //#given the default candidate order without uvx
+    //#when
+    const error = await captureAsync(() =>
+      convertDocument(
+        { path: "sample.epub" },
+        { directory: workspace },
+        { resolveBackends: () => [new TypescriptBackend(), unavailableMarkitdown()] },
+      ),
+    )
+    //#then
+    expect(error.code).toBe("E_NO_BACKEND")
+    expect(error.message).toContain('".epub"')
+    expect(error.message).toContain("install uv")
+  })
+
+  test("uses a stubbed available MarkItDown backend for EPUB", async () => {
+    //#given an EPUB plus an available markitdown candidate
+    //#when
+    const result = await convertDocument(
+      { path: "sample.epub" },
+      { directory: workspace },
+      {
+        resolveBackends: () => [
+          new TypescriptBackend(),
+          stubBackend("epub markdown", undefined, [".epub"], "markitdown"),
+        ],
+      },
+    )
+    //#then
+    expect(result.backend).toBe("markitdown")
+    expect(result.markdown).toContain("epub markdown")
+  })
+
+  test("passes pages through to the backend and records them in the header", async () => {
+    //#given a backend that records the convert options
+    let receivedPages: string | undefined
+    const backend: ConverterBackend = {
+      name: "capture",
+      supportedExtensions: DOCUMENT_EXTENSIONS,
+      isAvailable: () => true,
+      convert: async (_path, options) => {
+        receivedPages = options.pages
+        return "ok"
+      },
+    }
+    //#when
+    const result = await convertDocument(
+      { path: "sample.pdf", pages: "2-3" },
+      { directory: workspace },
+      { resolveBackends: () => [backend] },
+    )
+    //#then
+    expect(receivedPages).toBe("2-3")
+    expect(result.pages).toBe("2-3")
+    expect(result.markdown).toContain('pages="2-3"')
   })
 
   test("prefers the worktree root over the directory when both are provided", async () => {
@@ -216,7 +323,7 @@ describe("convertDocument", () => {
     const result = await convertDocument(
       { path: "note.md" },
       { directory: "/", worktree: workspace },
-      { resolveBackend: () => stubBackend("ok") },
+      { resolveBackends: () => [stubBackend("ok")] },
     )
     //#then
     expect(result.markdown).toContain("ok")

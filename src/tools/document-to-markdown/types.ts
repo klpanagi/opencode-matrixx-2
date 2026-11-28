@@ -1,10 +1,14 @@
+export interface ConverterConvertOptions {
+  timeoutMs: number
+  maxBytes: number
+  pages?: string
+}
+
 export interface ConverterBackend {
   name: string
+  supportedExtensions: readonly string[]
   isAvailable(): boolean
-  convert(
-    absolutePath: string,
-    options: { timeoutMs: number; maxBytes: number },
-  ): Promise<string>
+  convert(absolutePath: string, options: ConverterConvertOptions): Promise<string>
 }
 
 export class DocumentToolError extends Error {

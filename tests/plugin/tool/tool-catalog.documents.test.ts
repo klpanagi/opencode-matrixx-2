@@ -51,6 +51,18 @@ describe("tool-catalog document_to_markdown registration", () => {
     expect(registered).toBe(true)
   })
 
+  test("auto-registers when a supported document exists and no uvx is needed", () => {
+    //#given a workspace with a PDF and no override
+    writeFileSync(join(root, "spec.pdf"), "not a real pdf")
+    const config = { tool_gating: {} } as unknown as MatrixxConfig
+
+    //#when building the tool catalog
+    const registered = isRegistered(config)
+
+    //#then the TypeScript backend makes the tool available without an external converter
+    expect(registered).toBe(true)
+  })
+
   test("keeps the tool hidden when tool_gating.documents is false even with a document present", () => {
     //#given a workspace with a document and an explicit opt-out
     writeFileSync(join(root, "spec.pdf"), "not a real pdf")

@@ -5,7 +5,7 @@ import { convertDocument } from "./documents"
 import { DocumentToolError } from "./types"
 
 const DESCRIPTION = [
-  "Convert a local document into Markdown with MarkItDown.",
+  "Convert a local document into Markdown with the built-in converter.",
   "The input must be a filesystem path only: no URI or network schemes, no remote resources.",
   `Supported extensions: ${DOCUMENT_EXTENSIONS.join(", ")}.`,
   "Files are capped at 52428800 bytes; converted output is capped at 200000 characters (default 20000).",
