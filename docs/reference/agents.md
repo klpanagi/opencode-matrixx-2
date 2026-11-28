@@ -108,7 +108,7 @@ Work moves through the `subagent` tool. A call returns a `sessionID` immediately
 
 **trinity** is contextual grep for the codebase. It answers "where is this implemented?" and "which files use this pattern?" so executors do not burn their own context on discovery. Fire several trinity calls in parallel for broad searches.
 
-**construct** interprets media that plain reads cannot: PDFs, images, diagrams, and office documents. Its permissions are restricted to `read`, `document_reader_convert_to_markdown`, and `subagent`. It extracts only what was asked for, which keeps large files out of the main session's context.
+**construct** interprets media that plain reads cannot: PDFs, images, diagrams, and office documents. Its permissions are restricted to `read`, `document_to_markdown`, and `subagent`. It extracts only what was asked for, which keeps large files out of the main session's context.
 
 ### Domain specialists
 
@@ -172,7 +172,7 @@ The `permissions` entries follow the `{ "action": string, "resource": string, "e
 | Agent | Built-in permission note |
 |-------|--------------------------|
 | `morpheus` | `question` explicitly allowed |
-| `construct` | Allow-list only: `read`, `document_reader_convert_to_markdown`, `subagent` |
+| `construct` | Allow-list only: `read`, `document_to_markdown`, `subagent` |
 | `sentinel` | `edit` and `task` denied (read-only invariant) |
 | `sati` | `task` denied (self-contained) |
 
