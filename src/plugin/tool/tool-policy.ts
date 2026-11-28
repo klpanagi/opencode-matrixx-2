@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { extname, join } from "node:path"
+import { DOCUMENT_EXTENSIONS } from "../../tools/document-to-markdown/constants"
 
 /**
  * Native tool policy for the OpenCode v2 layer.
@@ -103,6 +104,19 @@ export function shouldEnableBddTools(directory: string | undefined, override: bo
 export function shouldEnablePdfFigures(directory: string | undefined, override: boolean | undefined): boolean {
   if (override !== undefined) return override
   return directoryHasMatch(directory, [PDF_FILE_EXTENSION])
+}
+
+/**
+ * document_to_markdown: explicit override wins, otherwise auto iff a convertible
+ * document exists AND a converter backend (uvx) is on PATH.
+ */
+export function shouldEnableDocuments(
+  directory: string | undefined,
+  backendAvailable: boolean,
+  override: boolean | undefined,
+): boolean {
+  if (override !== undefined) return override
+  return backendAvailable && directoryHasMatch(directory, DOCUMENT_EXTENSIONS)
 }
 
 /**

@@ -5,6 +5,7 @@ import type { MatrixxConfig } from "../../config"
 import { loadKnowledgeHubs } from "../../features/knowledge-hub/loader"
 import { resolvePlanCap } from "../../features/mission-state/constants"
 import { isTaskSystemEnabled } from "../../shared/config/task-system-gating"
+import { isCommandAvailable } from "../../shared/runtime/command-available"
 import { log } from "../../shared/runtime/logger"
 import type { NativePluginContext } from "../../shared/session/session-context-source"
 import type { MatrixxToolDefinition } from "../../shared/tool/define-tool"
@@ -27,6 +28,7 @@ import {
   createBddValidateContractTool,
   createCommentScanTool,
   createDashboardFluxValidatorTool,
+  createDocumentToMarkdownTool,
   createGithubSearchTools,
   createGlobTools,
   createGrepTools,
@@ -72,6 +74,7 @@ import type { SkillContext } from "./skill-context"
 import {
   isConstructAgentEnabled,
   shouldEnableBddTools,
+  shouldEnableDocuments,
   shouldEnableKnowledgeHubConfirm,
   shouldEnableLookAt,
   shouldEnablePdfFigures,
@@ -102,6 +105,11 @@ export function createToolCatalog(args: {
   const toolGating = pluginConfig.tool_gating
   const bddEnabled = shouldEnableBddTools(ctx.directory, toolGating?.bdd_tools)
   const pdfFiguresEnabled = shouldEnablePdfFigures(ctx.directory, toolGating?.pdf_figures)
+  const documentsEnabled = shouldEnableDocuments(
+    ctx.directory,
+    isCommandAvailable("uvx"),
+    toolGating?.documents,
+  )
   const lookAtEnabled = shouldEnableLookAt(ctx.directory, isMultimodalLookerEnabled, toolGating?.look_at)
   const knowledgeHubConfirmEnabled = shouldEnableKnowledgeHubConfirm(pluginConfig.knowledge?.hubs)
   const presetToolsEnabled = shouldEnablePresetTools(toolGating?.preset_tools)
@@ -116,6 +124,9 @@ export function createToolCatalog(args: {
     : {}
   const pdfFiguresRecord: Record<string, MatrixxToolDefinition> = pdfFiguresEnabled
     ? { ...createPdfExtractFiguresTool() }
+    : {}
+  const documentsRecord: Record<string, MatrixxToolDefinition> = documentsEnabled
+    ? { document_to_markdown: createDocumentToMarkdownTool(ctx.worktree || ctx.directory) }
     : {}
   const presetRecord: Record<string, MatrixxToolDefinition> = presetToolsEnabled
     ? { ...createPresetTool({ pluginConfig, directory: ctx.directory }) }
@@ -266,6 +277,7 @@ export function createToolCatalog(args: {
         }
       : {}),
     ...pdfFiguresRecord,
+    ...documentsRecord,
     ...presetRecord,
     ...sessionCleanupRecord,
     ...uiuxToolsRecord,
