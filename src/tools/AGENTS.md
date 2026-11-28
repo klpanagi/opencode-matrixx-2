@@ -2,7 +2,7 @@
 
 ## OVERVIEW
 
-32 tool dirs (LSP ×6, AST-grep ×2, comment-scan, grep/glob/github-search, session-manager ×4, task ×5 `create/list/get/update/cleanup`, plan ×6 `create/read/update/list/delete/tasks` for `.matrixx/plans/*.md`, removed-tools (deleted-tool guard stubs), handoff, hashline-edit, interactive-bash, look-at, skill, slashcommand, assembly, knowledge-hub-confirm, preset, bdd-* ×4, pdf-extract-figures, dashboard-flux-validator, market-symbol-validator, notepad ×4, session-cleanup, silent-failure-scanner, staleness-gap-checker). Two patterns: Direct `MatrixxToolDefinition` (static) and Factory Function (context-dependent). Conditional registration via `src/plugin/tool/tool-policy.ts` — bdd/pdf-figures/look_at/session-cleanup/knowledge-hub-confirm/preset only load when relevant (see `tool-policy.ts`).
+33 tool dirs (LSP ×6, AST-grep ×2, comment-scan, grep/glob/github-search, session-manager ×4, task ×5 `create/list/get/update/cleanup`, plan ×6 `create/read/update/list/delete/tasks` for `.matrixx/plans/*.md`, removed-tools (deleted-tool guard stubs), handoff, hashline-edit, interactive-bash, look-at, skill, slashcommand, assembly, knowledge-hub-confirm, preset, bdd-* ×4, pdf-extract-figures, document-to-markdown, dashboard-flux-validator, market-symbol-validator, notepad ×4, session-cleanup, silent-failure-scanner, staleness-gap-checker). Two patterns: Direct `MatrixxToolDefinition` (static) and Factory Function (context-dependent). Conditional registration via `src/plugin/tool/tool-policy.ts` — bdd/pdf-figures/documents/look_at/session-cleanup/knowledge-hub-confirm/preset only load when relevant (see `tool-policy.ts`).
 
 ## STRUCTURE
 ```
@@ -28,6 +28,7 @@ tools/
 ├── github-search/     # Native GitHub code search (replaced white-rabbit MCP)
 ├── knowledge-hub-confirm/ # Knowledge-hub write confirm gate (gated: hubs configured)
 ├── pdf-extract-figures/ # PDF figure extraction (gated: *.pdf file or override)
+├── document-to-markdown/ # Native document conversion (gated: convertible doc + uvx, or override)
 ├── preset/            # Model preset switch (opt-in only)
 ├── dashboard-flux-validator/ # Grafana dashboard validation
 ├── market-symbol-validator/ # Market symbol validation

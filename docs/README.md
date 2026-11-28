@@ -15,9 +15,9 @@ Counts below are the canonical numbers for this release. Other pages link here i
 | Agents | 21 (13 core + 8 `mouse-*` workers) | [Agents](reference/agents.md) |
 | Skills | 72 across 7 categories | [Skills](reference/skills.md) |
 | Slash commands | 26 | [Commands](reference/commands.md) |
-| Tool directories | 32 (~60 exposed tools) | [Tools](reference/tools.md) |
+| Tool directories | 33 (~60 exposed tools) | [Tools](reference/tools.md) |
 | Lifecycle hooks | 59 live (71 parseable with deprecated names) | [Hooks](reference/hooks.md) |
-| Built-in MCPs | 2 (`context7`, `document_reader`) | [MCPs](reference/mcps.md) |
+| Built-in MCPs | 1 (`context7`) | [MCPs](reference/mcps.md) |
 | Configuration keys | ~45 top-level | [Configuration](reference/configuration.md) |
 
 The numbers come from the Zod schemas in `src/config/schema/` and the command/tool registries, not from prose. If a page disagrees with this table, this table wins.
@@ -52,7 +52,7 @@ The numbers come from the Zod schemas in `src/config/schema/` and the command/to
 | [Agents](reference/agents.md) | All 21 agents: role, mode, temperature, attached skills, and when to delegate |
 | [Skills](reference/skills.md) | All 72 skills by category, lazy loading, custom `SKILL.md` |
 | [Tools](reference/tools.md) | Every custom tool, its exposed name, and when it is registered |
-| [MCPs](reference/mcps.md) | `context7` and `document_reader`, configuration, and verification |
+| [MCPs](reference/mcps.md) | `context7`: configuration and verification |
 | [Commands](reference/commands.md) | All 26 slash commands with arguments and examples |
 | [Hooks](reference/hooks.md) | What each lifecycle hook does and how to disable it |
 | [Configuration](reference/configuration.md) | Every `matrixx.jsonc` key: type, default, effect |

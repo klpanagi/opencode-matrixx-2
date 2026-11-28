@@ -70,7 +70,7 @@ The before-pipeline runs in three waves: read-only registration, blocking guards
 | `write-existing-file-guard` | Fails `Write` on existing files so `Edit` is used instead |
 | `task-edit-guard` | Blocks raw file edits of `.matrixx/` plans and tasks; forces the plan and task tools |
 | `oracle-md-only` | Keeps planner sessions from writing anything but markdown |
-| `document-reader-guard` | Blocks generic reads of binary documents and points to the `document_reader` MCP |
+| `document-reader-guard` | Blocks generic reads of binary documents and points to `document_to_markdown` |
 | `docs-lookup-guard` | Warns non-operator agents when a docs lookup comes back empty |
 | `webfetch-redirect-guard` | Flags redirected webfetches so you can confirm the destination |
 | `tool-pair-validator` | Validates tool-call pairing in the message stream |

@@ -14,17 +14,17 @@ import {
 import {
   CONTEXT7_QUERY_DOCS,
   CONTEXT7_RESOLVE_LIBRARY_ID,
-  DOCUMENT_READER_CONVERT_TO_MARKDOWN,
 } from "../../../src/mcps/tool-names"
 
-describe("naming consistency: document_reader surfaces", () => {
-  test("skill template uses the canonical single-underscore tool name", async () => {
+describe("naming consistency: document-reader surfaces", () => {
+  test("skill template uses the native document_to_markdown tool name", async () => {
     //#given the document-reader skill template
     const template = documentReaderSkill.template
 
     //#when inspecting tool references
-    //#then the OpenCode v2 single-underscore name is used
-    expect(template).toContain(DOCUMENT_READER_CONVERT_TO_MARKDOWN)
+    //#then the native tool name is used and the retired MCP name is gone
+    expect(template).toContain("document_to_markdown")
+    expect(template).not.toContain("document_reader_convert_to_markdown")
     expect(template).not.toContain("document_reader__convert_to_markdown")
   })
 
@@ -37,25 +37,27 @@ describe("naming consistency: document_reader surfaces", () => {
     expect(template.includes("`convert_to_markdown`")).toBe(false)
   })
 
-  test("skill description uses the canonical single-underscore name", async () => {
+  test("skill description uses the native tool name", async () => {
     //#given the document-reader skill description
     const description = documentReaderSkill.description
 
     //#when inspecting tool references
-    //#then the canonical name is used
-    expect(description).toContain(DOCUMENT_READER_CONVERT_TO_MARKDOWN)
+    //#then the native name is used and the retired MCP name is gone
+    expect(description).toContain("document_to_markdown")
+    expect(description).not.toContain("document_reader_convert_to_markdown")
     expect(description).not.toContain("document_reader__convert_to_markdown")
   })
 
-  test("document-reader-guard messages use the canonical name, no bare call", async () => {
+  test("document-reader-guard messages direct to document_to_markdown", async () => {
     //#given the guard redirect messages
     const messages = [READ_BLOCK_MESSAGE, BASH_BLOCK_MESSAGE]
 
     //#when inspecting tool references
-    //#then both use the canonical name and neither uses the bare call form
+    //#then both use the native path-based tool and no URI vocabulary
     for (const message of messages) {
-      expect(message).toContain(DOCUMENT_READER_CONVERT_TO_MARKDOWN)
-      expect(message).not.toContain("document_reader__convert_to_markdown")
+      expect(message).toContain("document_to_markdown")
+      expect(message).not.toContain("document_reader_convert_to_markdown")
+      expect(message).not.toContain("file://")
     }
     expect(READ_BLOCK_MESSAGE.includes("Call convert_to_markdown")).toBe(false)
   })

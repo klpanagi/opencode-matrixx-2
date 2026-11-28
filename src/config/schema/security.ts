@@ -111,7 +111,10 @@ export const SecurityConfigSchema = z.object({
   file_reference: FileReferenceConfigSchema.prefault({}),
   /** Log rotation and secret redaction */
   logging: LoggingConfigSchema.prefault({}),
-  /** Document-reader MCP toggle */
+  /**
+   * @deprecated The document_reader MCP is retired. This block is still parsed so existing
+   * configs keep loading, but it has no effect; use `tool_gating.documents` instead.
+   */
   document_reader: DocumentReaderConfigSchema.prefault({}),
   /** Update install policy */
   auto_update: AutoUpdateConfigSchema.prefault({}),

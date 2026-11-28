@@ -10,7 +10,6 @@
  */
 
 import { buildContext7Entry } from "./context7"
-import { document_reader } from "./document-reader"
 import type { McpCreationFailure } from "./mcp-validator"
 
 export type { McpCreationFailure } from "./mcp-validator"
@@ -46,14 +45,8 @@ export interface BuildBuiltinMcpEntriesResult {
   notices: string[]
 }
 
-const DISABLED_LOCAL_STUB: BuiltinMcpEntry = {
-  type: "local",
-  command: [],
-  enabled: false,
-}
-
-export const DOCUMENT_READER_DISABLED_NOTICE =
-  "document_reader disabled by default; enable via security.document_reader.enabled"
+export const DOCUMENT_READER_DEPRECATION_NOTICE =
+  "document_reader MCP is deprecated and is no longer registered; use the native document_to_markdown tool. Remove security.document_reader from your config."
 
 /** Pure: builtin MCP entries + non-fatal failures for a given input. */
 export function buildBuiltinMcpEntries(
@@ -68,21 +61,8 @@ export function buildBuiltinMcpEntries(
     entries.context7 = buildContext7Entry({ context7ApiKey: input.context7ApiKey || undefined })
   }
 
-  if (!disabledMcps.includes("document_reader")) {
-    if (input.documentReader?.enabled === true) {
-      if (input.uvxAvailable) {
-        entries.document_reader = { ...document_reader, enabled: true }
-      } else {
-        failures.push({
-          name: "document_reader",
-          error:
-            "uvx (uv package manager) not found in PATH. Install with: curl -LsSf https://astral.sh/uv/install.sh | sh",
-        })
-        entries.document_reader = DISABLED_LOCAL_STUB
-      }
-    } else {
-      notices.push(DOCUMENT_READER_DISABLED_NOTICE)
-    }
+  if (!disabledMcps.includes("document_reader") && input.documentReader?.enabled === true) {
+    notices.push(DOCUMENT_READER_DEPRECATION_NOTICE)
   }
 
   return { entries, failures, notices }

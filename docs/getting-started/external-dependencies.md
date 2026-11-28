@@ -13,7 +13,7 @@ Run `bunx opencode-matrixx-v2 doctor` after installing to check the whole set at
 | [RTK](#rtk) | Rust CLI (`rtk`) | `rtk` | Off (opt-in) |
 | [Headroom](#headroom) | Python CLI + network proxy (`headroom-ai`) | `headroom` | Off (opt-in) |
 | [Memory backends](#memory-backends) | Built-in or external OpenCode plugins | `memory` | `off` |
-| [uvx / Python](#uvx-and-python) | Tool runner + interpreter | `security.document_reader` | MCP off until enabled |
+| [uvx / Python](#uvx-and-python) | Tool runner + interpreter | `tool_gating.documents` | Optional; auto-gated for `document_to_markdown` |
 | [tmux](#tmux) | Terminal multiplexer | `tmux` | Off (opt-in) |
 | [Browser automation](#browser-automation) | MCP server or CLI | `browser_automation_engine` | `playwright` |
 
@@ -173,34 +173,35 @@ export SUPERMEMORY_API_KEY="..."   # for memory.backend: "supermemory"
 
 **What it is.** Two interpreters used by optional features:
 
-- `uvx` (from [uv](https://docs.astral.sh/uv/)) runs the `document_reader` MCP server (`markitdown-mcp`) for PDF and document extraction.
+- `uvx` (from [uv](https://astral.sh/uv)) runs the pinned `markitdown` converter behind the native `document_to_markdown` tool, which replaced the retired `document_reader` MCP.
 - Python 3.8+ runs skill-pack scripts (for example `search.py`, `validate_data.py`).
 
-**Why Matrixx uses them.** The document-reader MCP delegates extraction to `markitdown-mcp`; skill packs execute their tools as Python subprocesses.
+`uvx` is an optional dependency, not an MCP requirement: it is used only by `document_to_markdown`, and the tool auto-gates on its presence.
+
+**Why Matrixx uses them.** Document conversion shells out to `uvx`; skill packs execute their tools as Python subprocesses.
 
 **Install.**
 
 ```bash
 # uv / uvx
 curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Warm the markitdown cache so the first MCP start is fast
-uvx --from markitdown-mcp markitdown-mcp --help
 ```
 
 Python 3.8+ comes from your system packages. Skill packs resolve an interpreter in order: `skill_packs.python_bin`, then `python3`, then `python`, then `py -3` on Windows.
+
+The converter backend is `markitdown` pinned exactly to `markitdown[pdf,docx,xlsx,pptx]==0.1.9`, executed through `uvx`. The first conversion downloads the pinned wheel set (~100 MB) from PyPI, so it is slow and needs network access. Later calls reuse the uv cache.
 
 **Verify.**
 
 ```bash
 uvx --version
 python3 --version   # >= 3.8
-bunx opencode-matrixx-v2 doctor   # "mcp-prerequisites" and "dependencies" checks
+bunx opencode-matrixx-v2 doctor   # environment checks
 ```
 
-**Disable.** The document-reader MCP is off unless `security.document_reader.enabled` is `true`. Disable individual packs with `skill_packs.disabled_packs`, or all of them with `skill_packs.enabled: false`. The MCP can also be removed with `disabled_mcps: ["document_reader"]`.
+**Disable.** `document_to_markdown` does not register when `uvx` is absent and no supported document file exists. To force the tool off, set `"tool_gating": { "documents": false }`; this is the only supported switch for document conversion. Disable individual packs with `skill_packs.disabled_packs`, or all of them with `skill_packs.enabled: false`.
 
-**Failure mode.** Enabling the document-reader MCP without `uvx` fails the doctor's `mcp-prerequisites` check and the MCP cannot start. Skill packs without a Python interpreter fail with "No Python interpreter found"; nothing is ever installed automatically.
+**Failure mode.** Without `uvx`, `document_to_markdown` is not registered under the auto gate. If you force registration with `tool_gating.documents: true`, calls fail with a "no converter backend available" message. Skill packs without a Python interpreter fail with "No Python interpreter found"; nothing is ever installed automatically.
 
 ## tmux
 
@@ -253,5 +254,5 @@ bun add -g agent-browser
 - [Context management](../guides/context-management.md): the five-layer stack (native, RTK, context-mode, DCP, Headroom) and how the layers complement each other.
 - [Installation](./installation.md): plugin install steps and the `doctor` command.
 - [CLI guide](../guides/cli.md): all CLI entries, including `doctor --json`.
-- [MCPs](../reference/mcps.md): the built-in `context7` and `document_reader` servers.
+- [MCPs](../reference/mcps.md): the built-in `context7` server, plus the Retired note for `document_reader`.
 - [Hooks](../reference/hooks.md): `context-mode-enforcer`, `rtk-bash-rewriter` and friends.

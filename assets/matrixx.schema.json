@@ -5110,6 +5110,9 @@
         "pdf_figures": {
           "type": "boolean"
         },
+        "documents": {
+          "type": "boolean"
+        },
         "look_at": {
           "type": "boolean"
         },

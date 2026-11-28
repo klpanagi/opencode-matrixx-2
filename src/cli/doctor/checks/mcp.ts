@@ -13,12 +13,21 @@ export const mcpPrerequisitesCheck: DoctorCheck = {
   category: "dependencies",
   check: (): CheckResult => {
     const uvxVersion = checkUvxVersion()
-    if (!uvxVersion) return { name: "mcp-prerequisites", status: "fail", message: "uvx (uv) not found — required for document_reader MCP", detail: "→ fix: Install uv/uvx: curl -LsSf https://astral.sh/uv/install.sh | sh\nThen warm cache: uvx --from markitdown-mcp markitdown-mcp --help" }
-    try {
-      const warm = Bun.spawnSync(["uvx", "--from", "markitdown-mcp", "markitdown-mcp", "--help"], { stdout: "pipe", stderr: "pipe", timeout: 30000 })
-      const output = `${warm.stdout.toString()}${warm.stderr.toString()}`
-      if (warm.exitCode === 0 || output.toLowerCase().includes("markitdown")) return { name: "mcp-prerequisites", status: "pass", message: `uvx ${uvxVersion} found; markitdown-mcp cache warm`, detail: output.trim().slice(0, 500) || undefined }
-      return { name: "mcp-prerequisites", status: "warn", message: `uvx ${uvxVersion} found but markitdown-mcp could not resolve`, detail: `${output.trim().slice(0, 500)}\n→ fix: uvx --from markitdown-mcp markitdown-mcp --help` }
-    } catch { void 0; return { name: "mcp-prerequisites", status: "warn", message: `uvx ${uvxVersion} found but warm-up timed out`, detail: "→ fix: Retry later: uvx --from markitdown-mcp markitdown-mcp --help" } }
+    if (!uvxVersion) {
+      return {
+        name: "mcp-prerequisites",
+        status: "warn",
+        message: "uvx (uv) not found — document_to_markdown is unavailable until it is installed",
+        detail:
+          "→ fix: Install uv/uvx: curl -LsSf https://astral.sh/uv/install.sh | sh\n" +
+          "The converter backend is optional; everything else works without it.",
+      }
+    }
+    return {
+      name: "mcp-prerequisites",
+      status: "pass",
+      message: `uvx ${uvxVersion} found; document_to_markdown backend available`,
+      detail: "The first conversion downloads the pinned markitdown backend.",
+    }
   },
 }

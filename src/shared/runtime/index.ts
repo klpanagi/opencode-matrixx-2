@@ -1,3 +1,4 @@
+export * from "./command-available"
 export * from "./delay"
 export * from "./is-abort-error"
 export * from "./logger"

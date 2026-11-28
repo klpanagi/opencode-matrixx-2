@@ -54,7 +54,7 @@ The BDD skills back the `/bdd-pipeline` flow. They are usually injected into pip
 
 Notes on three of them:
 
-- `document-reader` converts documents to Markdown. It is the same machinery behind construct's `document_reader_convert_to_markdown` tool.
+- `document-reader` converts documents to Markdown with the native `document_to_markdown` tool: filesystem paths only, workspace-contained, backed by a pinned `markitdown` version run through `uvx`.
 - `remove-ai-slops` detects and removes AI-generated code smells across seven categories.
 - `matrixx-self-config` tunes Matrixx itself. It is opt-in; see [The matrixx-self-config skill](#the-matrixx-self-config-skill).
 

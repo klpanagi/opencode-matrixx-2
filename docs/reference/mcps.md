@@ -2,20 +2,22 @@
 
 > **Audience:** User
 
-Matrixx ships two built-in MCP servers: `context7` for library documentation lookups and `document_reader` for converting documents to Markdown. The composer is `createBuiltinMcps()` in `src/mcps/index.ts`, and canonical tool names live in `src/mcps/tool-names.ts`.
+Matrixx ships one built-in MCP server: `context7` for library documentation lookups. The composer is `createBuiltinMcps()` in `src/mcps/index.ts`, and canonical tool names live in `src/mcps/tool-names.ts`.
 
-Beyond these two, web search and GitHub code search are covered by native tools, not MCPs. The old websearch MCP (Exa AI / Tavily) was removed and replaced by the native `websearch` tool. `github_search` is likewise a native tool that shells out to local `gh`, `git`, and `rg`. `context7` and `document_reader` are the only MCPs Matrixx registers itself.
+Document conversion is no longer an MCP. The `document_reader` server was retired and replaced by the native `document_to_markdown` tool; see [Retired: document_reader](#retired-document_reader) and [Tools](tools.md#documenttomarkdown).
+
+Beyond `context7`, web search and GitHub code search are covered by native tools, not MCPs. The old websearch MCP (Exa AI / Tavily) was removed and replaced by the native `websearch` tool. `github_search` is likewise a native tool that shells out to local `gh`, `git`, and `rg`. `context7` is the only MCP Matrixx registers itself.
 
 ## The two-tier MCP system
 
 | Tier | What it holds | Where it comes from |
 |---|---|---|
-| 1. Built-in | `context7`, `document_reader` | Shipped with Matrixx in `src/mcps/` |
+| 1. Built-in | `context7` | Shipped with Matrixx in `src/mcps/` |
 | 2. User-configured | Anything else you run, for example a Playwright MCP for browser automation | Your OpenCode and plugin configuration |
 
 During config load, Matrixx merges the built-in entries with MCPs from Claude-Code-style and plugin configuration. The merge happens in phase 5 of the config pipeline (`applyMcpConfig`, in `src/plugin/handlers/mcp-config-handler.ts`). Tier-1 entries you disable are simply absent from the merge result; they do not error.
 
-Composition is pure: Matrixx spawns no process and makes no network call while deciding entries. Environment capability, such as whether `uvx` exists, is resolved once at the edge and passed in as data, so the same input always produces the same entries.
+Composition is pure: Matrixx spawns no process and makes no network call while deciding entries.
 
 ## Tool naming
 
@@ -25,15 +27,12 @@ MCP tool names follow a single convention: `${namespace}_${normalizedName}`, wit
 |---|---|
 | `context7_resolve-library-id` | `context7` |
 | `context7_query-docs` | `context7` |
-| `document_reader_convert_to_markdown` | `document_reader` |
 
-A server name is one of the two values in `McpNameSchema` (`src/mcps/types.ts`). `disabled_mcps` also accepts free-form names, so you can disable tier-2 servers you configured yourself.
+A server name is validated against `McpNameSchema` (`src/mcps/types.ts`). `disabled_mcps` also accepts free-form names, so you can disable tier-2 servers you configured yourself.
 
-## Server entry shapes
+## Server entry shape
 
-The two servers use the two entry shapes Matrixx recognizes. These are the actual entries, straight from `src/mcps/context7.ts` and `src/mcps/document-reader.ts`.
-
-Remote, what `context7` registers as:
+`context7` registers a remote entry. This is the actual entry, straight from `src/mcps/context7.ts`:
 
 ```jsonc
 {
@@ -44,17 +43,7 @@ Remote, what `context7` registers as:
 }
 ```
 
-Local stdio, what `document_reader` registers as (disabled by default):
-
-```jsonc
-{
-  "type": "local",
-  "command": ["uvx", "--from", "markitdown-mcp", "markitdown-mcp"],
-  "enabled": false
-}
-```
-
-When `CONTEXT7_API_KEY` is set, the context7 entry also carries `headers: { "Authorization": "Bearer <key>" }`.
+When `CONTEXT7_API_KEY` is set, the entry also carries `headers: { "Authorization": "Bearer <key>" }`.
 
 ## context7
 
@@ -95,100 +84,24 @@ opencode
 }
 ```
 
-To turn both built-ins off, leaving only native tools:
+## Retired: document_reader
 
-```jsonc
-{
-  "$schema": "https://raw.githubusercontent.com/klpanagi/opencode-matrixx-2/dev/assets/matrixx.schema.json",
+The `document_reader` MCP (Microsoft MarkItDown as a local stdio server, tool `document_reader_convert_to_markdown`) is retired. It is not registered at any config value, and `disabled_mcps` entries naming it do nothing.
 
-  "disabled_mcps": ["context7", "document_reader"]
-}
-```
+Its replacement is the native `document_to_markdown` tool. It converts a local document to Markdown, accepts filesystem paths only (workspace-relative or absolute), and is controlled by `tool_gating.documents`. See [Tools](tools.md#documenttomarkdown) for arguments, caps, and the security contract.
 
-## document_reader
-
-`document_reader` runs Microsoft MarkItDown as a local stdio MCP server. The command it spawns is:
-
-```text
-uvx --from markitdown-mcp markitdown-mcp
-```
-
-It is disabled by default, in both the static entry (`enabled: false` in `src/mcps/document-reader.ts`) and the security schema (`security.document_reader.enabled` defaults to false). When left disabled, Matrixx emits a one-line notice at startup: `document_reader disabled by default; enable via security.document_reader.enabled`.
-
-Two requirements before it works:
-
-1. `uvx` must be on your PATH. If it is missing, the server is omitted and a failure names the install fix: `curl -LsSf https://astral.sh/uv/install.sh | sh`.
-2. The `markitdown-mcp` package resolves on first use. Warm the cache manually with `uvx --from markitdown-mcp markitdown-mcp --help` to avoid a slow first call.
-
-If you enable the server while `uvx` is missing, the entry degrades to a disabled stub instead of failing the session:
-
-```jsonc
-{
-  "type": "local",
-  "command": [],
-  "enabled": false
-}
-```
-
-| Tool | What it does |
-|---|---|
-| `document_reader_convert_to_markdown` | Convert the document at `uri` into Markdown text |
-
-### URI handling
-
-The underlying MarkItDown server accepts several URI forms, but the guard hook narrows what actually goes through:
-
-| URI form | Underlying server | document-reader-guard |
-|---|---|---|
-| `file:///absolute/path/inside/workspace` | accepted | allowed |
-| `file:///absolute/path/outside/workspace` | accepted | blocked |
-| `http://` or `https://` | accepted | blocked (SSRF guard) |
-| `data:` | accepted | blocked (SSRF guard) |
-
-So the practical contract is: absolute local `file:` URIs pointing inside the workspace, and nothing else.
-
-### The document-reader guard
-
-The `document-reader-guard` hook sits in front of `document_reader_convert_to_markdown` and fails closed. It blocks:
-
-- Any scheme other than `file:`. `http:`, `https:`, and `data:` URIs are rejected as an SSRF guard, even though the underlying server would accept them.
-- `file:` URIs whose host resolves to loopback, link-local (`169.254.0.0/16`, the cloud metadata service range), private ranges (`10/8`, `172.16/12`, `192.168/16`), `::1`, or `metadata.google.internal`.
-- Paths outside the workspace root. The resolved file must be contained within the worktree Matrixx is running in, checked against the real path so symlinks cannot escape.
-
-When a call is blocked, the error names the reason and shows the fix. The guard also carries usage guidance for agents: delegate the summarization instead of dumping raw output.
-
-### Enable document_reader
-
-```jsonc
-{
-  "$schema": "https://raw.githubusercontent.com/klpanagi/opencode-matrixx-2/dev/assets/matrixx.schema.json",
-
-  "security": {
-    "document_reader": {
-      "enabled": true
-    }
-  }
-}
-```
-
-Then pass absolute `file:` URIs. A typical workflow:
-
-```text
-1. Drop the document inside the workspace: docs/specs/auth-flow.pdf
-2. document_reader_convert_to_markdown({ "uri": "file:///home/me/project/docs/specs/auth-flow.pdf" })
-3. Work from the Markdown output: implement against the spec, summarize, or extract tables
-```
+The `security.document_reader` config slice is still parsed for backward compatibility but has no effect and is deprecated. Setting `security.document_reader.enabled: true` produces a startup notice that asks you to remove the block. You do not need to enable anything to convert documents; the native tool registers on its own when the project has a supported document file and `uvx` is installed.
 
 ## Choosing a lookup tool
 
 | You want to... | Use |
 |---|---|
 | Current framework or library API docs | `context7_resolve-library-id` then `context7_query-docs` |
-| Read a local PDF, DOCX, XLSX, PPTX, or image | `document_reader_convert_to_markdown` |
+| Read a local PDF, DOCX, XLSX, PPTX, or EPUB | native `document_to_markdown` tool (no MCP involved) |
 | General web search | native `websearch` tool (no MCP involved) |
 | Find code or usage examples on GitHub | native `github_search` tool (no MCP involved) |
 
-The two MCPs cover document and docs lookups; the native tools cover the open web and GitHub without any server process.
+`context7` covers library docs lookups. Document, web, and GitHub lookups are native tools that need no server process.
 
 ## Startup notices
 
@@ -196,8 +109,7 @@ Matrixx reports MCP composition problems without crashing the session:
 
 | Notice | Meaning |
 |---|---|
-| `document_reader disabled by default; enable via security.document_reader.enabled` | The server was left off. Informational, not an error |
-| `uvx (uv package manager) not found in PATH. Install with: curl -LsSf https://astral.sh/uv/install.sh \| sh` | You enabled `document_reader` but `uvx` is missing, so the entry is registered as a disabled stub until you install it |
+| Startup notice after `security.document_reader.enabled: true` | The block is deprecated and ignored. The notice asks you to remove it; document conversion moved to the native `document_to_markdown` tool |
 
 ## Verification
 
@@ -207,24 +119,10 @@ Run the doctor to check MCP prerequisites:
 bunx opencode-matrixx-v2 doctor
 ```
 
-The `mcp-prerequisites` check (dependency category) verifies that `uvx` is installed, reports its version, and probes the `markitdown-mcp` cache with a 30-second warm-up call. A fail names the uv install command. A warn means `uvx` resolved but the package did not, and the fix line tells you to warm the cache:
-
-```bash
-uvx --from markitdown-mcp markitdown-mcp --help
-```
-
-For CI, the same check runs in JSON mode:
-
-```bash
-bunx opencode-matrixx-v2 doctor --json > doctor-report.json
-```
-
 To confirm which tools a session actually has, look at the tool list in the OpenCode session:
 
 - With `context7` enabled you should see `context7_resolve-library-id` and `context7_query-docs`.
-- With `document_reader` enabled, `uvx` installed, and `security.document_reader.enabled: true`, you should also see `document_reader_convert_to_markdown`.
-
-If `document_reader` is missing while everything else works, re-check the three gates in order: not disabled via `disabled_mcps`, `security.document_reader.enabled: true`, and `uvx` on PATH.
+- `document_to_markdown` is a native tool, not an MCP. It registers when a supported document extension exists under the project directory and `uvx` is on PATH, or always when `tool_gating.documents` is `true`.
 
 ## Troubleshooting
 
@@ -232,9 +130,9 @@ If `document_reader` is missing while everything else works, re-check the three 
 |---|---|---|
 | `context7_*` tools absent | Server disabled in `disabled_mcps` | Remove `"context7"` from the list |
 | context7 calls fail with auth errors | Expired or wrong `CONTEXT7_API_KEY` | Re-export the variable and restart OpenCode |
-| `document_reader` missing entirely | One of the three gates above | Work through them in order |
-| Tool present but calls blocked | Guard rejected the URI | Use an absolute `file:` URI inside the workspace |
-| First conversion is very slow | Cold `uvx` cache | Warm it once with the `--help` call above |
+| `document_to_markdown` missing | Gated off: no supported document file under the project, or `uvx` missing | Add a document to the project, install `uvx`, or set `tool_gating.documents: true` |
+| `document_to_markdown` present but calls fail with "no converter backend available" | `uvx` missing at call time | Install `uvx`; see [External dependencies](../getting-started/external-dependencies.md) |
+| First conversion is very slow | First call downloads the pinned wheel set (~100 MB) from PyPI | Needs network once; later calls reuse the uv cache |
 
 ## Source map
 
@@ -242,7 +140,6 @@ If `document_reader` is missing while everything else works, re-check the three 
 |---|---|
 | `src/mcps/index.ts` | `createBuiltinMcps()` composer |
 | `src/mcps/context7.ts` | Remote entry for context7 |
-| `src/mcps/document-reader.ts` | Local entry for document_reader |
 | `src/mcps/mcp.transform.ts` | Pure entry builder plus V2 MCP transform registration |
 | `src/mcps/tool-names.ts` | Canonical tool names, single source of truth |
 | `src/mcps/types.ts` | `McpNameSchema` |
@@ -251,7 +148,8 @@ If `document_reader` is missing while everything else works, re-check the three 
 
 ## Related
 
-- [Configuration](configuration.md): `disabled_mcps` and the `security.document_reader` slice in full
+- [Configuration](configuration.md): `disabled_mcps` and the deprecated `security.document_reader` slice
+- [Tools](tools.md): the native `document_to_markdown` tool that replaced the MCP
 - [CLI](../guides/cli.md): `matrixx doctor` checks and flags
-- [External dependencies](../getting-started/external-dependencies.md): installing `uvx`/`uv` and warming the markitdown cache
+- [External dependencies](../getting-started/external-dependencies.md): installing `uv`/`uvx` for `document_to_markdown`
 - [Agents](agents.md): how agents reference MCP-backed skills such as `document-reader`

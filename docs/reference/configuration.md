@@ -153,7 +153,7 @@ Six deny lists, each an array of names:
 
 | Key | Accepts | Source of names |
 |-----|---------|-----------------|
-| `disabled_mcps` | MCP names | `context7`, `document_reader` (see [Tools and MCPs](#tools-and-mcps)) |
+| `disabled_mcps` | MCP names | `context7` (see [Tools and MCPs](#tools-and-mcps)) |
 | `disabled_agents` | Built-in agent names | 21 names, see [Agents and categories](#agents-and-categories) |
 | `disabled_skills` | Built-in skill names | 72 names, `BuiltinSkillNameSchema` in `src/config/schema/agent-names.ts` |
 | `disabled_hooks` | Hook names | 59 enum names + 11 retained no-op literals + 1 alias, `src/config/schema/hooks.ts` |
@@ -369,7 +369,7 @@ All `security.*` sub-blocks are additive with secure defaults. Hooks involved: `
 | `security.logging.max_bytes` | `number` | `1048576` | Log rotation threshold. |
 | `security.logging.max_files` | `number` | `3` | Rotated log files kept. |
 | `security.logging.redact` | `boolean` | `true` | Redact secret-shaped strings in log output. |
-| `security.document_reader.enabled` | `boolean` | `false` | Enable the document-reader MCP. Requires `uvx`. When on, only workspace `file:` URIs are accepted. |
+| `security.document_reader.enabled` | `boolean` | `false` | **Deprecated, no effect.** The `document_reader` MCP is retired. The key still parses for backward compatibility and is safe to leave or remove. Setting `true` produces a startup notice asking you to remove the block. |
 | `security.auto_update.auto_install` | `boolean` | `false` | Install available updates automatically (default is notify-only). |
 | `security.auto_update.require_integrity` | `boolean` | `true` | Require registry integrity metadata before installing; fails closed without it. |
 
@@ -389,7 +389,7 @@ All `security.*` sub-blocks are additive with secure defaults. Hooks involved: `
 
 ## Tools and MCPs
 
-Two MCP servers ship built-in: `context7` (library docs) and `document_reader` (PDF and document extraction; needs `uvx`, off until `security.document_reader.enabled` is `true`). Web search and GitHub code search are native tools, not MCPs. See [MCPs](../reference/mcps.md) and [Tools](../reference/tools.md).
+One MCP server ships built-in: `context7` (library docs). Web search, GitHub code search, and document conversion are native tools, not MCPs; document conversion is the native `document_to_markdown` tool, gated by `tool_gating.documents`. See [MCPs](../reference/mcps.md) and [Tools](../reference/tools.md).
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -400,6 +400,7 @@ Two MCP servers ship built-in: `context7` (library docs) and `document_reader` (
 | `assembly.timeout_ms` | `number` | - | Max wait per voter (min `10000`, max `300000`). |
 | `tool_gating.bdd_tools` | `boolean` | auto | Register BDD tools when `*.feature` files are found under the project. `true`/`false` force the outcome. |
 | `tool_gating.pdf_figures` | `boolean` | auto | Register `pdf_extract_figures` when `*.pdf` files are found. |
+| `tool_gating.documents` | `boolean` | auto | Register the native `document_to_markdown` tool when a supported document extension (.pdf, .docx, .docm, .xlsx, .xlsm, .pptx, .htm, .html, .csv, .json, .xml, .epub, .txt, .md, .rst, .yaml, .yml) exists under the project directory and `uvx` is on PATH. `true`/`false` force the outcome. |
 | `tool_gating.look_at` | `boolean` | auto | Register the multimodal `look_at` tool when the construct agent is enabled and a media file is found. |
 | `tool_gating.preset_tools` | `boolean` | `false` | Register the `preset` tool; the `/preset` command remains the supported path. |
 | `tool_gating.session_cleanup` | `boolean` | - | Destructive and rarely needed: opt in with `true`, then call with `apply=true`. |
