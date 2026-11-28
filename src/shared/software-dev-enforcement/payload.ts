@@ -96,7 +96,7 @@ export function resolveSoftwareDevEnforcementContent(
           error:
             `TDD enforcement (issue #127): category "source" writes code and requires ` +
             `load_skills to include "tdd-enforcer". Add "tdd-enforcer" to load_skills. ` +
-            `See docs/quality.md Part B.`,
+            `See docs/guides/quality.md Part B.`,
         }
       }
     }

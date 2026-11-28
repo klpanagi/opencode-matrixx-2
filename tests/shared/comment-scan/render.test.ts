@@ -329,12 +329,12 @@ describe("agent memo", () => {
 
 
 describe("documented placeholder", () => {
-  test("COMMENTS_PLACEHOLDER appears in docs/configurations.md", () => {
+  test("COMMENTS_PLACEHOLDER appears in docs/reference/configuration.md", () => {
     //#given the user-facing custom_prompt documentation
     //#when the renderer ships its placeholder token
     //#then the documented token matches
     const docs = readFileSync(
-      join(import.meta.dir, "..", "..", "..", "docs", "configurations.md"),
+      join(import.meta.dir, "..", "..", "..", "docs", "reference", "configuration.md"),
       "utf8",
     )
     expect(docs).toContain(COMMENTS_PLACEHOLDER)

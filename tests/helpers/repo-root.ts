@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path"
  * Resolve the repository root independently of the process working directory.
  *
  * Test files must not assume `bun test` was invoked from the repo root. A
- * relative path like `Bun.file("docs/orchestration.md")` silently resolves
+ * relative path like `Bun.file("docs/guides/orchestration.md")` silently resolves
  * against `process.cwd()`, so the same suite is green locally and red in any
  * other directory. This helper anchors on the caller's own location instead.
  *
@@ -52,8 +52,8 @@ export function repoRoot(): string {
 /**
  * Build an absolute path to a repository file, cwd-independent.
  *
- * Usage: `await Bun.file(repoPath("docs/orchestration.md")).text()`
- * instead of `await Bun.file("docs/orchestration.md").text()`.
+ * Usage: `await Bun.file(repoPath("docs/guides/orchestration.md")).text()`
+ * instead of `await Bun.file("docs/guides/orchestration.md").text()`.
  */
 export function repoPath(...segments: string[]): string {
   return resolve(repoRoot(), ...segments)

@@ -70,7 +70,7 @@ tools/
 | `look_at` | System | Factory | Multimodal PDF/image analysis |
 | `skill` | Skill | Factory | Execute skill with MCP capabilities |
 | `slashcommand` | Command | Factory | Slash command dispatch |
-| `uiux_search` / `uiux_design_system` / `uiux_validate` | Skill pack | Factory | Wrap the installed `ui-ux-pro-max` pack scripts (gated: core pack installed and `tool_gating.uiux_tools` not false; see `docs/skill-packs.md`) |
+| `uiux_search` / `uiux_design_system` / `uiux_validate` | Skill pack | Factory | Wrap the installed `ui-ux-pro-max` pack scripts (gated: core pack installed and `tool_gating.uiux_tools` not false; see `docs/guides/skill-packs.md`) |
 
 ## TASK TOOLS
 
@@ -78,7 +78,7 @@ Task management system with auto-generated T-{uuid} IDs, dependency tracking, an
 
 ### task_create
 
-Create one or more tasks with auto-generated IDs and threadID recording. **Returns `{ tasks: [...], errors: [...] }` always, including for a single task** — a breaking change from the old `{ task: { id, subject } }` return. Batches are partial-success: one invalid item fails only itself and is reported in `errors` with its `index`. See `docs/task-system.md` §3.5 for who receives `task_*` in the first place.
+Create one or more tasks with auto-generated IDs and threadID recording. **Returns `{ tasks: [...], errors: [...] }` always, including for a single task** — a breaking change from the old `{ task: { id, subject } }` return. Batches are partial-success: one invalid item fails only itself and is reported in `errors` with its `index`. See `docs/internals/task-storage.md` §3.5 for who receives `task_*` in the first place.
 
 **Args:**
 | Arg | Type | Required | Description |

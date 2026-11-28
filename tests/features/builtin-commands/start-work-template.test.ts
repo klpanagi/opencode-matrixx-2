@@ -106,41 +106,41 @@ describe("start-work template", () => {
     expect(START_WORK_TEMPLATE).toContain("progress field")
   })
 
-  test("docs/orchestration.md should name plan_tasks", async () => {
+  test("docs/guides/orchestration.md should name plan_tasks", async () => {
     // given - the orchestration docs
 
     // when - we read the file
-    const content = await Bun.file(repoPath("docs/orchestration.md")).text()
+    const content = await Bun.file(repoPath("docs/guides/orchestration.md")).text()
 
     // then - it should reference plan_tasks
     expect(content).toContain("plan_tasks")
   })
 
-  test("docs/configurations.md should name plan_tasks", async () => {
-    // given - the configurations docs
+  test("docs/reference/tools.md should name plan_tasks", async () => {
+    // given - the tools reference
 
     // when - we read the file
-    const content = await Bun.file(repoPath("docs/configurations.md")).text()
+    const content = await Bun.file(repoPath("docs/reference/tools.md")).text()
 
     // then - it should reference plan_tasks
     expect(content).toContain("plan_tasks")
   })
 
-  test("docs/task-system.md should name plan_tasks", async () => {
-    // given - the task-system docs
+  test("docs/guides/tasks-and-plans.md should name plan_tasks", async () => {
+    // given - the tasks and plans guide
 
     // when - we read the file
-    const content = await Bun.file(repoPath("docs/task-system.md")).text()
+    const content = await Bun.file(repoPath("docs/guides/tasks-and-plans.md")).text()
 
     // then - it should reference plan_tasks
     expect(content).toContain("plan_tasks")
   })
 
-  test("docs/orchestration.md should document the soft render cap", async () => {
+  test("docs/guides/orchestration.md should document the soft render cap", async () => {
     // given - the orchestration docs
 
     // when - we read the file
-    const content = await Bun.file(repoPath("docs/orchestration.md")).text()
+    const content = await Bun.file(repoPath("docs/guides/orchestration.md")).text()
 
     // then - it should document the plan read soft cap
     expect(content).toContain("40,000 rendered bytes")

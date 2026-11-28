@@ -2,7 +2,7 @@
 
 > **Status:** wired. This pack is the software-specific calibration layer.
 >
-> It is composed **after** the universal manifesto (`docs/redpill-manifesto.md`). The universal
+> It is composed **after** the universal manifesto (`docs/doctrine/redpill-manifesto.md`). The universal
 > values and principles remain binding; this pack adds vocabulary, gates, and heuristics for work
 > that changes software.
 >
@@ -28,7 +28,7 @@ The runtime prompt is composed as:
 
 ```
 MATRIXX_ACTIVATION
-+ MATRIXX_MANIFESTO_BODY          (universal, docs/redpill-manifesto.md)
++ MATRIXX_MANIFESTO_BODY          (universal, docs/doctrine/redpill-manifesto.md)
 + SOFTWARE_DOMAIN_PACK            (this document)
  MODEL_CALIBRATION               (default / deepseek / gemini / gpt5.2 / glm / mimo / planner)
 ```
