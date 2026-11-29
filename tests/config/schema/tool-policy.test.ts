@@ -59,6 +59,31 @@ describe("ToolGatingConfigSchema.documents", () => {
   })
 })
 
+describe("ToolGatingConfigSchema.documents_backend", () => {
+  test("accepts each supported preference", () => {
+    //#given / #when / #then
+    for (const value of ["auto", "markitdown", "builtin"] as const) {
+      expect(ToolGatingConfigSchema.parse({ documents_backend: value }).documents_backend).toBe(value)
+    }
+  })
+
+  test("leaves documents_backend undefined when omitted so auto preference stays in charge", () => {
+    //#given
+    const input = {}
+    //#when
+    const parsed = ToolGatingConfigSchema.parse(input)
+    //#then
+    expect(parsed.documents_backend).toBeUndefined()
+  })
+
+  test("rejects an unknown backend preference", () => {
+    //#given
+    const input = { documents_backend: "python" }
+    //#when / #then
+    expect(() => ToolGatingConfigSchema.parse(input)).toThrow()
+  })
+})
+
 describe("SecurityConfigSchema.document_reader (deprecated, parsed and ignored)", () => {
   test("still accepts the legacy block so existing configs keep parsing", () => {
     //#given

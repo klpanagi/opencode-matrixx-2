@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { checkRequiredDeps, getInstallCommand, getPlatform, isBunVersionOk, isOpenCodeVersionOk } from "../../../src/cli/setup/deps";
+import { checkOptionalDeps, checkRequiredDeps, getInstallCommand, getPlatform, isBunVersionOk, isOpenCodeVersionOk } from "../../../src/cli/setup/deps";
 
 describe("getPlatform", () => {
   test("returns valid platform", () => {
@@ -55,5 +55,26 @@ describe("getInstallCommand", () => {
   });
   test("unknown dep returns empty", () => {
     expect(getInstallCommand("unknown-dep", "linux")).toBe("");
+  });
+});
+
+
+describe("markitdown optional dependency", () => {
+  test("exposes a uv-based install command", () => {
+    //#given the markitdown external dependency
+    //#when
+    const cmd = getInstallCommand("markitdown", "linux");
+    //#then the hint points at uv/uvx
+    expect(cmd).toContain("uv");
+  });
+
+  test("checkOptionalDeps reports markitdown as an optional entry", () => {
+    //#given the optional dependency list
+    //#when
+    const deps = checkOptionalDeps();
+    //#then markitdown is tracked as optional
+    const md = deps.find((d) => d.name === "markitdown");
+    expect(md).toBeDefined();
+    expect(md?.required).toBe(false);
   });
 });

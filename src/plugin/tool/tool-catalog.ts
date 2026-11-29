@@ -121,7 +121,12 @@ export function createToolCatalog(args: {
     ? { ...createPdfExtractFiguresTool() }
     : {}
   const documentsRecord: Record<string, MatrixxToolDefinition> = documentsEnabled
-    ? { document_to_markdown: createDocumentToMarkdownTool(ctx.worktree || ctx.directory) }
+    ? {
+        document_to_markdown: createDocumentToMarkdownTool(
+          ctx.worktree || ctx.directory,
+          toolGating?.documents_backend ?? "auto",
+        ),
+      }
     : {}
   const presetRecord: Record<string, MatrixxToolDefinition> = presetToolsEnabled
     ? { ...createPresetTool({ pluginConfig, directory: ctx.directory }) }

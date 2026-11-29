@@ -17,6 +17,7 @@ const BINARY_CHECKS: OptionalTool[] = [
   { name: "Gitleaks", check: () => spawnVersion("gitleaks", ["--version"]) },
   { name: "gh CLI", check: () => spawnVersion("gh", ["--version"]) },
   { name: "Docker", check: () => spawnVersion("docker", ["--version"]) },
+  { name: "uvx (markitdown)", check: () => spawnVersion("uvx", ["--version"]) },
 ]
 
 const PYTHON_CHECKS: OptionalTool[] = [

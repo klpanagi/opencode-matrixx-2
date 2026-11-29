@@ -3,7 +3,7 @@ import { getOpenCodeConfigDir } from "../../shared/config/opencode-config-dir";
 import type { Platform } from "./types";
 
 export const REQUIRED_DEPS = ["bun", "opencode", "git"] as const;
-export const OPTIONAL_DEPS = ["headroom", "rtk", "dcp", "gitleaks", "ast-grep", "playwright"] as const;
+export const OPTIONAL_DEPS = ["headroom", "rtk", "dcp", "gitleaks", "ast-grep", "playwright", "markitdown"] as const;
 
 function dcpInstallHint(): string {
   const dir = getOpenCodeConfigDir({ binary: "opencode" });
@@ -31,6 +31,9 @@ export const PLATFORM_INSTALL_COMMANDS: Record<string, Partial<Record<Platform |
     linux: "curl -sfL https://raw.githubusercontent.com/gitleaks/gitleaks/master/install.sh | bash",
     win32: "winget install gitleaks  # or: choco install gitleaks",
     all: "go install github.com/gitleaks/gitleaks/v8@latest",
+  },
+  markitdown: {
+    all: 'curl -LsSf https://astral.sh/uv/install.sh | sh  # then: uvx --from "markitdown[all]" markitdown --version',
   },
   "ast-grep": {
     darwin: "brew install ast-grep",
