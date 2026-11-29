@@ -32,7 +32,7 @@ export const BLOCKED_PATTERNS: RegExp[] = [
 ]
 
 export const READ_BLOCK_MESSAGE =
-  "[document-reader-guard] BLOCKED: use document_to_markdown (native tool, path-based) for PDF/Office/binary documents — Read cannot parse them. Pass a workspace-relative or absolute path, e.g. {\"path\":\"docs/spec.pdf\"}. Delegate to construct for summarization to keep context clean."
+  "[document-reader-guard] BLOCKED: use document_to_markdown (native tool, path-based) for PDF/Office/binary documents — Read bypasses the untrusted-content labelling and the containment/size limits. Pass a workspace-relative or absolute path, e.g. {\"path\":\"docs/spec.pdf\"}. Delegate to construct for summarization to keep context clean."
 
 export const BASH_BLOCK_MESSAGE =
   "[document-reader-guard] BLOCKED: do not read documents via bash CLIs (pdftotext, pdfinfo, pandoc, libreoffice, cat/head/tail, python fitz/pypdf/pdfminer/pdfplumber, markitdown). Use document_to_markdown with a filesystem path."

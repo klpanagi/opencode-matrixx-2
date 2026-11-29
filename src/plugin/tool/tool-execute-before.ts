@@ -50,6 +50,7 @@ export function createToolExecuteBeforeHandler(args: {
   const envFileWriteGuardHook = hooks.envFileWriteGuard?.["tool.execute.before"]
   const writeExistingFileGuardHook = hooks.writeExistingFileGuard?.["tool.execute.before"]
   const taskEditGuardHook = hooks.taskEditGuard?.["tool.execute.before"]
+  const documentReaderGuardHook = hooks.documentReaderGuard?.["tool.execute.before"]
   const softwareDevEnforcementHook = hooks.softwareDevEnforcement?.["tool.execute.before"]
   const knowledgeHubGuardHook = hooks.knowledgeHubGuard?.["tool.execute.before"]
   const knowledgeHubSearchNudgeHook = (hooks as Record<string, { "tool.execute.before"?: (input: unknown, output: unknown) => Promise<void> }>).knowledgeHubSearchNudge?.["tool.execute.before"]
@@ -121,6 +122,7 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
       envFileWriteGuardHook?.(input, output),
       writeExistingFileGuardHook?.(input, output),
       taskEditGuardHook?.(input, output),
+      documentReaderGuardHook?.(input, output),
       knowledgeHubGuardHook?.(input, output),
       knowledgeHubSearchNudgeHook?.(input as never, output as never),
       docsLookupGuardHook?.(input as never, output as never),
