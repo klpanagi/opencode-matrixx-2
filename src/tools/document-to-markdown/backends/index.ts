@@ -7,7 +7,7 @@ export interface ResolveBackendsDeps {
 }
 
 export function resolveBackends(deps: ResolveBackendsDeps = {}): ConverterBackend[] {
-  return deps.candidates ?? [new TypescriptBackend(), new MarkitdownBackend()]
+  return deps.candidates ?? [new MarkitdownBackend(), new TypescriptBackend()]
 }
 
 export { allowlistedEnv, MarkitdownBackend } from "./markitdown"
