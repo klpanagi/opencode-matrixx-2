@@ -8,6 +8,8 @@ export const ToolGatingConfigSchema = z.object({
   pdf_figures: z.boolean().optional(),
   /** Document conversion tool (document_to_markdown). Undefined = auto: register iff a convertible document exists under the directory AND a converter backend is available. True/false force the outcome. */
   documents: z.boolean().optional(),
+  /** document_to_markdown converter preference. Undefined or "auto": prefer MarkItDown (via uvx) when available, else the built-in TypeScript backend. "markitdown": require MarkItDown (conversion fails if uvx is missing). "builtin": always use the in-process TypeScript backend. */
+  documents_backend: z.enum(["auto", "markitdown", "builtin"]).optional(),
   /** Multimodal look_at tool. Undefined = auto: register iff construct agent is enabled and a media file (png|jpg|jpeg|gif|webp|svg|pdf) is found. True forces registration, false forces skip. */
   look_at: z.boolean().optional(),
   /** Model preset tool (preset). Default false; set true to restore registration. The /preset slashcommand remains the supported path. */

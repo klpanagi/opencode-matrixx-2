@@ -1,4 +1,4 @@
-import { PLATFORM_INSTALL_COMMANDS } from "./constants";
+import { OPTIONAL_DEPS, PLATFORM_INSTALL_COMMANDS } from "./constants";
 import { BUN_REQUIRED, type DepStatus, OPENCODE_MIN, type Platform } from "./types";
 
 function parseVer(v: string): number[] {
@@ -112,6 +112,23 @@ export function checkRequiredDeps(): DepStatus[] {
 
 function checkOneOptional(name: string): DepStatus {
   const hint = getInstallCommand(name, getPlatform());
+  if (name === "markitdown") {
+    let found = false;
+    let version: string | undefined;
+    try {
+      const which = Bun.which("uvx");
+      if (which) {
+        found = true;
+        try {
+          const r = Bun.spawnSync(["uvx", "--version"], { stdout: "pipe", stderr: "pipe", timeout: 3000 });
+          version = r.exitCode === 0 ? r.stdout.toString().trim().split("\n")[0]?.trim() : which;
+        } catch {
+          version = which;
+        }
+      }
+    } catch {}
+    return { name, required: false, found, version, installHint: found ? "" : hint };
+  }
   let found = false;
   let version: string | undefined;
   try {
@@ -141,7 +158,7 @@ function checkOneOptional(name: string): DepStatus {
 }
 
 export function checkOptionalDeps(): DepStatus[] {
-  return ["headroom", "rtk", "dcp", "gitleaks", "ast-grep", "playwright"].map(checkOneOptional);
+  return OPTIONAL_DEPS.map(checkOneOptional);
 }
 
 export function formatDepReport(statuses: DepStatus[]): string {

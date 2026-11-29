@@ -13,7 +13,7 @@ Run `bunx opencode-matrixx-v2 doctor` after installing to check the whole set at
 | [RTK](#rtk) | Rust CLI (`rtk`) | `rtk` | Off (opt-in) |
 | [Headroom](#headroom) | Python CLI + network proxy (`headroom-ai`) | `headroom` | Off (opt-in) |
 | [Memory backends](#memory-backends) | Built-in or external OpenCode plugins | `memory` | `off` |
-| [uvx / Python](#uvx-and-python) | Tool runner + interpreter | `tool_gating.documents` | Optional; `uvx` only for `.epub` conversion, Python for skill packs |
+| [uvx / markitdown](#uvx-and-python) | Python tool runner + optional converter | `tool_gating.documents`, `tool_gating.documents_backend` | Optional; MarkItDown (via `uvx`) when available, TypeScript fallback; Python for skill packs |
 | [tmux](#tmux) | Terminal multiplexer | `tmux` | Off (opt-in) |
 | [Browser automation](#browser-automation) | MCP server or CLI | `browser_automation_engine` | `playwright` |
 
@@ -173,35 +173,35 @@ export SUPERMEMORY_API_KEY="..."   # for memory.backend: "supermemory"
 
 **What it is.** Two optional pieces:
 
-- `uvx` (from [uv](https://astral.sh/uv)) runs the optional `markitdown` backend of the native `document_to_markdown` tool. It is the only backend that can read `.epub`.
+- `uvx` (from [uv](https://astral.sh/uv)) runs the optional `markitdown` backend of the native `document_to_markdown` tool. MarkItDown is preferred when available and is the only backend that can read `.epub`.
 - Python 3.8+ runs skill-pack scripts (for example `search.py`, `validate_data.py`).
 
-Standard formats do not need `uv` or Python: `document_to_markdown` converts `.pdf`, `.docx`, `.docm`, `.xlsx`, `.xlsm`, `.pptx`, `.htm`, `.html`, `.csv`, `.json`, `.xml`, `.txt`, `.md`, `.rst`, `.yaml` and `.yml` with a built-in pure-TypeScript backend that is always available. `.epub` is the only format that depends on `uvx`.
+Every supported format converts without `uv` or Python: `document_to_markdown` falls back to a built-in pure-TypeScript backend that is always available. When `uvx` is present, MarkItDown is preferred for all formats (highest fidelity); `.epub` requires MarkItDown and therefore `uvx`.
 
 **Why Matrixx uses them.** The optional `markitdown` backend shells out to `uvx`; skill packs execute their tools as Python subprocesses.
 
 **Install.**
 
 ```bash
-# uv / uvx, only needed for .epub conversion
+# uv / uvx — enables MarkItDown (recommended) and is required for .epub
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
 Python 3.8+ comes from your system packages. Skill packs resolve an interpreter in order: `skill_packs.python_bin`, then `python3`, then `python`, then `py -3` on Windows.
 
-The optional backend is `markitdown` pinned exactly to `markitdown[pdf,docx,xlsx,pptx]==0.1.9`, executed through `uvx`. The first `.epub` conversion downloads the pinned wheel set (~100 MB) from PyPI, so it is slow and needs network access. Later calls reuse the uv cache.
+The `markitdown` backend is pinned exactly to `markitdown[pdf,docx,xlsx,pptx]==0.1.9` and executed through `uvx`. The first conversion downloads the pinned wheel set from PyPI (~100 MB), so it is slow and needs network access; later calls reuse the uv cache. MarkItDown is not bundled and is not an npm dependency — `uvx` provisions it lazily on first use.
 
 **Verify.**
 
 ```bash
 uvx --version
 python3 --version   # >= 3.8
-bunx opencode-matrixx-v2 doctor   # environment checks
+bunx opencode-matrixx-v2 doctor   # environment checks (optional-tools: uvx/markitdown)
 ```
 
-**Disable.** `document_to_markdown` registers on its own when a supported document file exists under the project; no `uv` install is involved. To force the tool off, set `"tool_gating": { "documents": false }`; this is the only supported switch for document conversion. Disable individual packs with `skill_packs.disabled_packs`, or all of them with `skill_packs.enabled: false`.
+**Disable / configure.** `document_to_markdown` registers on its own when a supported document file exists under the project. To force the tool off, set `"tool_gating": { "documents": false }`. To control the converter, set `tool_gating.documents_backend`: `"auto"` (default; MarkItDown when `uvx` is available, else TypeScript), `"markitdown"` (require MarkItDown; fails if `uvx` is missing), or `"builtin"` (always in-process). Disable individual packs with `skill_packs.disabled_packs`, or all of them with `skill_packs.enabled: false`.
 
-**Failure mode.** Without `uvx`, every format except `.epub` still converts. `.epub` calls fail with a "no converter backend available" message until you install `uv`. Skill packs without a Python interpreter fail with "No Python interpreter found"; nothing is ever installed automatically.
+**Failure mode.** Without `uvx`, MarkItDown is skipped and every format except `.epub` still converts via the TypeScript backend. With `documents_backend: "markitdown"` and no `uvx`, or for `.epub` on a machine without `uv`, conversion fails with a "no converter backend available" message. Skill packs without a Python interpreter fail with "No Python interpreter found"; nothing is ever installed automatically.
 
 ## tmux
 

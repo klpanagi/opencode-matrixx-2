@@ -5113,6 +5113,14 @@
         "documents": {
           "type": "boolean"
         },
+        "documents_backend": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "markitdown",
+            "builtin"
+          ]
+        },
         "look_at": {
           "type": "boolean"
         },

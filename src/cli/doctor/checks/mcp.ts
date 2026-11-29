@@ -8,7 +8,7 @@ export const mcpPrerequisitesCheck: DoctorCheck = {
       name: "mcp-prerequisites",
       status: "pass",
       message: "no external MCP prerequisites required",
-      detail: "Built-in MCPs need no external runtime; document formats are converted in-process.",
+      detail: "Built-in MCPs need no external runtime; document formats convert in-process, or via the optional MarkItDown (uvx) backend when available.",
     }
   },
 }
