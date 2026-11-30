@@ -39,19 +39,18 @@ export function hasExistingPluginRegistration(configPath: string): boolean {
 
 export async function executeInstall(options: InstallOptions): Promise<string> {
   const configPath = getOpenCodeConfigPath()
-
-  if (hasExistingPluginRegistration(configPath)) {
-    return `✓ Plugin already registered in ${configPath}`
-  }
-
   const cwd = process.cwd()
-  const { entry: pluginEntry } = await updatePluginEntries({
+  const { entry: pluginEntry, changed } = await updatePluginEntries({
     cwd,
     local: options.local,
     ensure: [resolvePluginEntry(cwd, { local: options.local })],
     dryRun: false,
     backup: true,
   })
+
+  if (!changed) {
+    return `✓ Plugin already registered in ${configPath}`
+  }
 
   const flags: string[] = []
   if (options.claude) flags.push(`Claude: ${options.claude}`)

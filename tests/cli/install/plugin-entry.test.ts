@@ -48,9 +48,9 @@ function makeCheckout(dir: string, withDist: boolean): void {
 }
 
 describe("getOpenCodeConfigPath", () => {
-  test("uses XDG_CONFIG_HOME instead of homedir", () => {
+  test("uses XDG_CONFIG_HOME and prefers .jsonc on a fresh machine", () => {
     //#given
-    const expected = join(sandbox, "xdg", "opencode", "opencode.json")
+    const expected = join(sandbox, "xdg", "opencode", "opencode.jsonc")
 
     //#when
     const result = getOpenCodeConfigPath()
@@ -114,25 +114,37 @@ describe("resolvePluginEntry", () => {
     expect(result).toBe("opencode-matrixx-v2")
   })
 
-  test("returns dist entry for a local checkout with dist", () => {
+  test("returns the package name for a repo-like cwd unless local mode is requested", () => {
+    //#given
+    const dir = join(sandbox, "checkout-dist")
+    makeCheckout(dir, true)
+
+    //#when no local flag is passed
+    const result = resolvePluginEntry(dir, {})
+
+    //#then cwd contents never decide the entry
+    expect(result).toBe("opencode-matrixx-v2")
+  })
+
+  test("returns dist entry when local mode is requested and dist exists", () => {
     //#given
     const dir = join(sandbox, "checkout-dist")
     makeCheckout(dir, true)
 
     //#when
-    const result = resolvePluginEntry(dir, {})
+    const result = resolvePluginEntry(dir, { local: true })
 
     //#then
     expect(result).toBe(`file://${join(dir, "dist", "index.js")}`)
   })
 
-  test("returns checkout directory when dist is absent", () => {
+  test("returns checkout directory when local mode is requested but dist is absent", () => {
     //#given
     const dir = join(sandbox, "checkout-src")
     makeCheckout(dir, false)
 
     //#when
-    const result = resolvePluginEntry(dir, {})
+    const result = resolvePluginEntry(dir, { local: true })
 
     //#then
     expect(result).toBe(`file://${dir}`)
@@ -271,7 +283,7 @@ describe("updatePluginEntries", () => {
 
     //#then
     const dir = join(sandbox, "xdg", "opencode")
-    const backup = readdirSync(dir).find((f) => f.startsWith("opencode.json.bak."))
+    const backup = readdirSync(dir).find((f) => f.startsWith("opencode.jsonc.bak."))
     expect(backup).toBeDefined()
     expect(readdirSync(dir).some((f) => f.includes(".tmp."))).toBe(false)
     expect(readFileSync(join(dir, backup as string), "utf-8")).toBe(original)
@@ -293,5 +305,101 @@ describe("updatePluginEntries", () => {
     expect(result.plugins).toEqual(["opencode-matrixx-v2"])
     expect(result.changed).toBe(true)
     expect(existsSync(cfgPath)).toBe(false)
+  })
+})
+
+
+describe("updatePluginEntries backup permissions", () => {
+  test("the opencode config backup is readable only by the owner", async () => {
+    //#given an existing opencode config with default permissions
+    const { statSync } = await import("node:fs")
+    const cfgPath = getOpenCodeConfigPath()
+    mkdirSync(join(sandbox, "xdg", "opencode"), { recursive: true })
+    writeFileSync(cfgPath, '{ "plugin": ["some-other-plugin"] }\n')
+
+    //#when a change forces a backup
+    await updatePluginEntries({
+      cwd: join(sandbox, "project"),
+      ensure: ["opencode-matrixx-v2"],
+      dryRun: false,
+      backup: true,
+    })
+
+    //#then the backup is mode 0600
+    const dir = join(sandbox, "xdg", "opencode")
+    const backup = readdirSync(dir).find((f) => f.startsWith("opencode.jsonc.bak."))
+    expect(backup).toBeDefined()
+    expect(statSync(join(dir, backup as string)).mode & 0o777).toBe(0o600)
+  })
+})
+
+describe("updatePluginEntries normalization", () => {
+  test("drops stale file:// and legacy matrixx entries before appending the ensured entry", async () => {
+    //#given a plugin list with a stale local matrixx path, a v1 id, and an unrelated plugin
+    const cfgPath = getOpenCodeConfigPath()
+    mkdirSync(join(sandbox, "xdg", "opencode"), { recursive: true })
+    writeFileSync(
+      cfgPath,
+      JSON.stringify({ plugin: ["file:///old/dist/index.js", "opencode-matrixx", "some-other-plugin"] }),
+    )
+
+    //#when ensuring the npm package
+    const result = await updatePluginEntries({
+      cwd: join(sandbox, "project"),
+      ensure: ["opencode-matrixx-v2"],
+      dryRun: false,
+      backup: true,
+    })
+
+    //#then survivors keep their order and exactly one current entry is appended
+    expect(result.plugins).toEqual(["some-other-plugin", "opencode-matrixx-v2"])
+    expect(result.changed).toBe(true)
+
+    //#and a second identical call is a no-op
+    const second = await updatePluginEntries({
+      cwd: join(sandbox, "project"),
+      ensure: ["opencode-matrixx-v2"],
+      dryRun: false,
+      backup: true,
+    })
+    expect(second.changed).toBe(false)
+    expect(second.plugins).toEqual(["some-other-plugin", "opencode-matrixx-v2"])
+  })
+
+  test("keeps an unrelated file:// plugin whose target exists", async () => {
+    //#given an existing local plugin entry that is not Matrixx
+    const cfgPath = getOpenCodeConfigPath()
+    mkdirSync(join(sandbox, "xdg", "opencode"), { recursive: true })
+    const otherEntry = `file://${import.meta.path}`
+    writeFileSync(cfgPath, JSON.stringify({ plugin: [otherEntry] }))
+
+    //#when ensuring the npm package
+    const result = await updatePluginEntries({
+      cwd: join(sandbox, "project"),
+      ensure: ["opencode-matrixx-v2"],
+      dryRun: false,
+      backup: true,
+    })
+
+    //#then the unrelated local plugin is preserved
+    expect(result.plugins).toEqual([otherEntry, "opencode-matrixx-v2"])
+  })
+
+  test("replaces a legacy @klpanagi scoped v1 id", async () => {
+    //#given a scoped v1 id in the list
+    const cfgPath = getOpenCodeConfigPath()
+    mkdirSync(join(sandbox, "xdg", "opencode"), { recursive: true })
+    writeFileSync(cfgPath, JSON.stringify({ plugin: ["@klpanagi/opencode-matrixx@1.2.3"] }))
+
+    //#when ensuring the npm package
+    const result = await updatePluginEntries({
+      cwd: join(sandbox, "project"),
+      ensure: ["opencode-matrixx-v2"],
+      dryRun: false,
+      backup: true,
+    })
+
+    //#then only the current entry remains
+    expect(result.plugins).toEqual(["opencode-matrixx-v2"])
   })
 })

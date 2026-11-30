@@ -51,7 +51,7 @@ import { executeInstall } from "../../../src/cli/install"
 // Helpers
 // ---------------------------------------------------------------------------
 const CONFIG_DIR = join(homedir(), ".config", "opencode")
-const CONFIG_PATH = join(CONFIG_DIR, "opencode.json")
+const CONFIG_PATH = join(CONFIG_DIR, "opencode.jsonc")
 const CWD = process.cwd()
 
 function resetState(): void {

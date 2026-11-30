@@ -175,3 +175,103 @@ describe("writeMatrixxConfig idempotency", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 });
+
+
+describe("backup file permissions", () => {
+  const mode = (path: string): number => statSync(path).mode & 0o777;
+  const backupNamed = (dir: string, prefix: string): string => {
+    const name = readdirSync(dir).find((file) => file.startsWith(`${prefix}.bak.`));
+    if (name === undefined) throw new Error(`no backup for ${prefix}`);
+    return join(dir, name);
+  };
+
+  test("matrixx config backup is readable only by the owner", async () => {
+    //#given an existing config file with default permissions
+    const { writeFileSync } = await import("node:fs");
+    const dir = mkdtempSync(join(tmpdir(), "matrixx-test-"));
+    const p = join(dir, "matrixx.jsonc");
+    writeFileSync(p, JSON.stringify({ headroom: { enabled: false } }));
+    try {
+      //#when writing a changed config with backups enabled
+      await writeMatrixxConfig(p, buildMatrixxConfig(makeState({ headroom: { enabled: true } }), null), { dryRun: false, backup: true });
+      //#then the backup is mode 0600
+      expect(mode(backupNamed(dir, "matrixx.jsonc"))).toBe(0o600);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("presets and agents backups are readable only by the owner", async () => {
+    //#given existing presets and agents files with default permissions
+    const { writeFileSync } = await import("node:fs");
+    const { writeAgentsFile, writePresetsFile } = await import("../../../src/cli/setup/config-writer");
+    const dir = mkdtempSync(join(tmpdir(), "matrixx-test-"));
+    const configPath = join(dir, "matrixx.jsonc");
+    writeFileSync(join(dir, "matrixx.presets.jsonc"), '{ "old": {} }\n');
+    writeFileSync(join(dir, "matrixx.agents.jsonc"), '{ "agents": {} }\n');
+    try {
+      //#when writing different presets and agents with backups enabled
+      writePresetsFile(configPath, { demo: {} } as never, { dryRun: false, backup: true });
+      writeAgentsFile(configPath, { agents: { demo: {} } }, { dryRun: false, backup: true });
+      //#then both backups are mode 0600
+      expect(mode(backupNamed(dir, "matrixx.presets.jsonc"))).toBe(0o600);
+      expect(mode(backupNamed(dir, "matrixx.agents.jsonc"))).toBe(0o600);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("inherits a more restrictive source mode instead of widening it", async () => {
+    //#given a source file already restricted to the owner
+    const { chmodSync, writeFileSync } = await import("node:fs");
+    const { backupMode } = await import("../../../src/shared/io/secure-write");
+    const dir = mkdtempSync(join(tmpdir(), "matrixx-test-"));
+    const p = join(dir, "matrixx.jsonc");
+    writeFileSync(p, "{}\n");
+    try {
+      //#when the source is later tightened to owner-read only
+      chmodSync(p, 0o400);
+      //#then the backup mode keeps it instead of widening back to 0600
+      expect(backupMode(p)).toBe(0o400);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("writeMatrixxConfig dry run and unknown keys", () => {
+  test("dry run never creates the config directory", async () => {
+    //#given a target inside a directory that does not exist
+    const root = mkdtempSync(join(tmpdir(), "matrixx-test-"));
+    const target = join(root, "nested", "opencode", "matrixx.jsonc");
+    try {
+      //#when writing with dryRun
+      await writeMatrixxConfig(target, buildMatrixxConfig(makeState(), null), { dryRun: true, backup: true });
+      //#then nothing was created
+      expect(existsSync(join(root, "nested"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("keeps unknown top-level keys while updating wizard-owned sections", async () => {
+    //#given a hand-edited config with a key the wizard does not own
+    const { writeFileSync } = await import("node:fs");
+    const dir = mkdtempSync(join(tmpdir(), "matrixx-test-"));
+    const p = join(dir, "matrixx.jsonc");
+    writeFileSync(p, JSON.stringify({ custom_flag: { nested: true }, headroom: { enabled: false } }));
+    try {
+      //#when the wizard rewrites its own section
+      await writeMatrixxConfig(p, buildMatrixxConfig(makeState({ headroom: { enabled: true } }), null), {
+        dryRun: false,
+        backup: true,
+      });
+      //#then the unknown key survives and the wizard key is updated
+      const parsed = JSON.parse(readFileSync(p, "utf-8")) as Record<string, unknown>;
+      expect(parsed.custom_flag).toEqual({ nested: true });
+      expect((parsed.headroom as { enabled: boolean }).enabled).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

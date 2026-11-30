@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { getOpenCodeConfigDir } from "../../shared/config/opencode-config-dir"
+import { writeBackupFile } from "../../shared/io/secure-write"
 import { modifyJsoncText } from "../../shared/text/jsonc-edit"
-import { detectConfigFile, parseJsoncSafe } from "../../shared/text/jsonc-parser"
+import { detectOrPreferredConfigFile, parseJsoncSafe } from "../../shared/text/jsonc-parser"
 
 export type UpdatePluginEntriesOptions = {
   cwd: string
@@ -23,7 +24,7 @@ export type UpdatePluginEntriesResult = {
 
 export function getOpenCodeConfigPath(): string {
   const dir = getOpenCodeConfigDir({ binary: "opencode" })
-  return detectConfigFile(join(dir, "opencode")).path
+  return detectOrPreferredConfigFile(join(dir, "opencode")).path
 }
 
 export function isLocalRepoCheckout(dir: string): boolean {
@@ -31,8 +32,7 @@ export function isLocalRepoCheckout(dir: string): boolean {
 }
 
 export function resolvePluginEntry(dir: string, opts: { local?: boolean }): string {
-  const looksLocal = opts.local || isLocalRepoCheckout(dir)
-  if (looksLocal) {
+  if (opts.local === true) {
     const distEntry = join(dir, "dist", "index.js")
     if (existsSync(distEntry)) return `file://${distEntry}`
     if (existsSync(dir)) return `file://${dir}`
@@ -46,12 +46,29 @@ function readExistingPlugins(text: string): string[] {
   return parsed.data.plugin.filter((entry): entry is string => typeof entry === "string")
 }
 
+const LEGACY_PLUGIN_IDS = ["opencode-matrixx", "@klpanagi/opencode-matrixx"]
+
+function isLegacyPluginId(entry: string): boolean {
+  const lower = entry.toLowerCase()
+  return LEGACY_PLUGIN_IDS.some((id) => lower === id || lower.startsWith(`${id}@`))
+}
+
+/** A local `file://` entry for Matrixx that is not the one we are ensuring (or points at nothing). */
+function isStaleMatrixxFileEntry(entry: string, ensure: string[]): boolean {
+  const lower = entry.toLowerCase()
+  if (!lower.startsWith("file://")) return false
+  if (ensure.includes(entry)) return false
+  if (lower.includes("matrixx")) return true
+  return !existsSync(entry.slice("file://".length))
+}
+
 function computeNextPlugins(existing: string[], ensure: string[], remove: string[]): string[] {
   const removed = new Set(remove)
   const seen = new Set<string>()
   const next: string[] = []
   for (const entry of existing) {
     if (removed.has(entry) || seen.has(entry)) continue
+    if (!ensure.includes(entry) && (isLegacyPluginId(entry) || isStaleMatrixxFileEntry(entry, ensure))) continue
     seen.add(entry)
     next.push(entry)
   }
@@ -61,6 +78,10 @@ function computeNextPlugins(existing: string[], ensure: string[], remove: string
     next.push(entry)
   }
   return next
+}
+
+function samePlugins(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((entry, index) => entry === b[index])
 }
 
 function writeAtomic(path: string, content: string): void {
@@ -85,12 +106,12 @@ export async function updatePluginEntries(
     return { path, entry, changed: false, plugins }
   }
 
-  const content = modifyJsoncText(original, ["plugin"], plugins)
-  const changed = content !== original
+  const changed = !samePlugins(existing, plugins)
+  const content = changed ? modifyJsoncText(original, ["plugin"], plugins) : original
 
   if (!opts.dryRun && changed) {
     if (opts.backup && fileExists) {
-      writeFileSync(`${path}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`, original)
+      writeBackupFile(`${path}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`, original, path)
     }
     writeAtomic(path, content)
   }
