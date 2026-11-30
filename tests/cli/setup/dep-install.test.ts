@@ -1,0 +1,147 @@
+/// <reference types="bun-types" />
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { type SpawnRunner, runDepInstall, verifyInstall } from "../../../src/cli/setup/dep-install";
+import type { InstallSpec } from "../../../src/cli/setup/install-specs";
+
+const baseSpec: InstallSpec = {
+  dep: "ast-grep",
+  argv: ["ast-grep", "--version"],
+  network: true,
+  timeoutMs: 1000,
+};
+
+function fakeRunner(result: Awaited<ReturnType<SpawnRunner>>, calls: string[][] = []): SpawnRunner {
+  return async (argv) => {
+    calls.push(argv);
+    return result;
+  };
+}
+
+describe("runDepInstall", () => {
+  test("dry-run returns dry-run without invoking the runner", async () => {
+    //#given a runner spy and dry-run options
+    const calls: string[][] = [];
+    const runner = fakeRunner({ code: 0, stdout: "", stderr: "", timedOut: false }, calls);
+    //#when
+    const outcome = await runDepInstall(baseSpec, runner, { dryRun: true });
+    //#then the runner is never spawned
+    expect(outcome).toEqual({ dep: "ast-grep", status: "dry-run" });
+    expect(calls).toHaveLength(0);
+  });
+
+  test("timeout maps to a failed outcome mentioning the timeout", async () => {
+    //#given a runner that reports a timeout
+    const runner = fakeRunner({ code: -1, stdout: "", stderr: "", timedOut: true });
+    //#when
+    const outcome = await runDepInstall(baseSpec, runner, { dryRun: false });
+    //#then
+    expect(outcome.status).toBe("failed");
+    expect(outcome.detail?.toLowerCase()).toContain("timed out");
+  });
+
+  test("nonzero exit maps to failed with the stderr tail", async () => {
+    //#given stderr longer than the 300-char tail cap
+    const marker = "FINAL-ERROR-MARKER";
+    const stderr = `${"x".repeat(500)}${marker}`;
+    const runner = fakeRunner({ code: 1, stdout: "", stderr, timedOut: false });
+    //#when
+    const outcome = await runDepInstall(baseSpec, runner, { dryRun: false });
+    //#then the detail keeps the tail and stays under the cap
+    expect(outcome.status).toBe("failed");
+    expect(outcome.detail?.endsWith(marker)).toBe(true);
+    expect(outcome.detail?.length).toBeLessThanOrEqual(300);
+  });
+
+  test("missing requires binary fails without spawning the runner", async () => {
+    //#given a spec requiring a binary that does not exist
+    const spec: InstallSpec = { ...baseSpec, requires: "matrixx-definitely-missing-bin" };
+    const calls: string[][] = [];
+    const runner = fakeRunner({ code: 0, stdout: "", stderr: "", timedOut: false }, calls);
+    //#when
+    const outcome = await runDepInstall(spec, runner, { dryRun: false });
+    //#then
+    expect(outcome.status).toBe("failed");
+    expect(outcome.detail).toContain("matrixx-definitely-missing-bin");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("successful spawn with failing verification reports verification-failed", async () => {
+    //#given a spec whose verifyPath does not exist
+    const spec: InstallSpec = {
+      ...baseSpec,
+      verifyPath: join(import.meta.dir, "does-not-exist", "package.json"),
+    };
+    const runner = fakeRunner({ code: 0, stdout: "", stderr: "", timedOut: false });
+    //#when
+    const outcome = await runDepInstall(spec, runner, { dryRun: false });
+    //#then
+    expect(outcome.status).toBe("verification-failed");
+  });
+
+  test("successful spawn with passing verification reports installed", async () => {
+    //#given a spec with no verification commands
+    const runner = fakeRunner({ code: 0, stdout: "ok", stderr: "", timedOut: false });
+    //#when
+    const outcome = await runDepInstall(baseSpec, runner, { dryRun: false });
+    //#then
+    expect(outcome).toEqual({ dep: "ast-grep", status: "installed" });
+  });
+
+  test("a throwing runner never propagates and reports failed", async () => {
+    //#given a runner that throws
+    const runner: SpawnRunner = async () => {
+      throw new Error("spawn exploded");
+    };
+    //#when
+    const outcome = await runDepInstall(baseSpec, runner, { dryRun: false });
+    //#then
+    expect(outcome.status).toBe("failed");
+    expect(outcome.detail).toContain("spawn exploded");
+  });
+});
+
+describe("verifyInstall", () => {
+  test("returns true when there is nothing to verify", () => {
+    //#given
+    //#when
+    //#then
+    expect(verifyInstall({ dep: "x", argv: [], network: false, timeoutMs: 1 })).toBe(true);
+  });
+
+  test("uses existsSync on verifyPath", () => {
+    //#given an existing path and a missing path
+    //#when
+    const existing = verifyInstall({
+      dep: "x",
+      argv: [],
+      network: false,
+      timeoutMs: 1,
+      verifyPath: import.meta.path,
+    });
+    const missing = verifyInstall({
+      dep: "x",
+      argv: [],
+      network: false,
+      timeoutMs: 1,
+      verifyPath: join(import.meta.dir, "nope", "package.json"),
+    });
+    //#then
+    expect(existing).toBe(true);
+    expect(missing).toBe(false);
+  });
+
+  test("fails when the verify binary is not on PATH", () => {
+    //#given a verify command for a binary that does not exist
+    //#when
+    const ok = verifyInstall({
+      dep: "x",
+      argv: [],
+      network: false,
+      timeoutMs: 1,
+      verify: ["matrixx-definitely-missing-bin", "--version"],
+    });
+    //#then
+    expect(ok).toBe(false);
+  });
+});
