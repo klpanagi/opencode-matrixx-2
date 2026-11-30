@@ -24,13 +24,21 @@ It is a plugin. Install it and OpenCode gains 21 agents, 72 skills, 26 commands,
 
 ## Install
 
+macOS and Linux, one command:
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/klpanagi/opencode-matrixx-2/dev/install.sh | bash
+```
+
+Or install with Bun directly:
+
 ```bash
 bunx opencode-matrixx-v2 install   # interactive setup
 bunx opencode-matrixx-v2 doctor    # no FAIL = good
 opencode auth login                # connect at least one provider
 ```
 
-Then open OpenCode. Matrixx activates automatically. Optional dependencies and their setup are documented in [External dependencies](docs/getting-started/external-dependencies.md).
+Then open OpenCode. Matrixx activates automatically. Flags, Windows commands, local development, and troubleshooting are in [Install Matrixx](docs/install.md). Optional dependencies and their setup are documented in [External dependencies](docs/getting-started/external-dependencies.md).
 
 ## Why Matrixx
 

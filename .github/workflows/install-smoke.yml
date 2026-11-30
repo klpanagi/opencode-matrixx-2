@@ -6,6 +6,8 @@ on:
     paths:
       - "package.json"
       - "src/cli/**"
+      - "install.sh"
+      - "tests/script/**"
       - "dist/**"
       - ".github/workflows/install-smoke.yml"
   pull_request:
@@ -13,6 +15,8 @@ on:
     paths:
       - "package.json"
       - "src/cli/**"
+      - "install.sh"
+      - "tests/script/**"
       - ".github/workflows/install-smoke.yml"
   workflow_dispatch:
 
