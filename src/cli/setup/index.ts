@@ -1,49 +1,125 @@
 export { PLATFORM_INSTALL_COMMANDS } from "./constants";
 export { checkOptionalDeps, checkRequiredDeps, formatDepReport, getInstallCommand, getPlatform, isBunVersionOk, isOpenCodeVersionOk } from "./deps";
+export type { PrewarmResult } from "./prewarm";
+export { prewarmMarkitdown } from "./prewarm";
 export { runSetupPrompts } from "./prompts";
-export type { DepStatus, Platform, SetupState } from "./types";
+export type { SetupDeps, SetupOptions, SetupResult, SetupStatuses } from "./steps";
+export type { DepStatus, InstallOutcome, Platform, SetupState } from "./types";
 
-import { existsSync, readFileSync } from "node:fs";
-import * as p from "@clack/prompts";
-import type { MatrixxConfig } from "../../config/schema/matrixx-config";
-import { readJsoncFile } from "../../shared/text/jsonc-parser";
-import { buildMatrixxConfig, previewDiff, resolveMatrixxConfigPath, writeMatrixxConfig } from "./config-writer";
-import { checkOptionalDeps, checkRequiredDeps, formatDepReport } from "./deps";
-import { syncOpencodePlugins } from "./opencode-sync";
+import { formatDoctorReport } from "../doctor/format";
+import { runDoctor } from "../doctor/index";
+import { buildMatrixxConfig, resolveMatrixxConfigPath, writeMatrixxConfig } from "./config-writer";
+import { defaultRunner, runDepInstall, type SpawnRunner, selectInstallable } from "./dep-install";
+import { checkOptionalDeps, checkRequiredDeps, formatDepReport, getPlatform } from "./deps";
+import type { InstallSpec } from "./install-specs";
+import { resolveOpencodeConfigPath, syncOpencodePlugins } from "./opencode-sync";
 import { runPresetWizard } from "./preset-wizard";
+import { prewarmMarkitdown } from "./prewarm";
 import { runSetupPrompts } from "./prompts";
-import type { SetupState } from "./types";
+import {
+  announce,
+  dedupeSpecs,
+  diffTopLevelKeys,
+  finish,
+  isFailed,
+  optInSpecs,
+  platformCompatible,
+  readExistingConfig,
+  type SetupOptions,
+  type SetupResult,
+  specForDep,
+  toState,
+  warnUi,
+} from "./steps";
+import type { InstallOutcome, SetupState } from "./types";
+import { defaultUi, isInteractive, type Ui } from "./ui";
 
-export async function executeSetup(opts: { dryRun: boolean; yes: boolean; skipPresets?: boolean }): Promise<string> {
-  const required = checkRequiredDeps();
-  const missingRequired = required.filter((d) => !d.found);
+const MARKITDOWN_DEP = "markitdown";
+
+async function runSpecs(
+  specs: InstallSpec[],
+  runner: SpawnRunner,
+  opts: SetupOptions,
+  outcomes: InstallOutcome[],
+  ui: Ui,
+): Promise<void> {
+  for (const spec of specs) {
+    const outcome = await runDepInstall(spec, runner, { dryRun: opts.dryRun });
+    outcomes.push(outcome);
+    if (isFailed(outcome)) {
+      warnUi(ui, `Failed to install ${spec.dep}: ${outcome.detail ?? outcome.status}`);
+    }
+  }
+}
+
+export async function executeSetup(opts: SetupOptions): Promise<SetupResult> {
+  const ui = opts.deps?.ui ?? defaultUi;
+  const runner = opts.deps?.runner ?? defaultRunner;
+  const prompts = opts.deps?.prompts ?? runSetupPrompts;
+  const doctor = opts.deps?.doctor ?? runDoctor;
+  const statuses = opts.deps?.statuses ?? (() => ({ required: checkRequiredDeps(), optional: checkOptionalDeps() }));
+
+  const matrixxPath = resolveMatrixxConfigPath().path;
+  const opencodePath = resolveOpencodeConfigPath().path;
+  const earlyResult = (ok: boolean, outcomes: InstallOutcome[] = []): SetupResult => ({
+    ok,
+    configPath: matrixxPath,
+    opencodeConfigPath: opencodePath,
+    outcomes,
+    doctorOk: false,
+  });
+
+  announce(ui, "Matrixx setup");
+
+  const { required, optional } = statuses();
+  const missingRequired = required.filter((dep) => !dep.found);
   if (missingRequired.length > 0) {
-    const report = formatDepReport(required);
-    return `✗ Missing required dependencies:\n${report}\n\nInstall them and re-run: bunx opencode-matrixx-v2 setup`;
+    for (const dep of missingRequired) {
+      warnUi(ui, `${dep.name} is required — ${dep.installHint || "see https://bun.sh"}`);
+    }
+    warnUi(ui, "Install the required tools, then re-run: bunx opencode-matrixx-v2 setup (https://bun.sh)");
+    finish(ui, "Setup stopped: missing required dependencies");
+    return earlyResult(false);
   }
 
-  const optional = checkOptionalDeps();
-  const report = [formatDepReport(required), "", "Optional:", formatDepReport(optional)].join("\n");
+  ui.note([formatDepReport(required), "", "Optional:", formatDepReport(optional)].join("\n"), "Dependencies");
 
-  const state = await runSetupPrompts(optional, { yes: opts.yes });
+  const outcomes: InstallOutcome[] = [];
+  const platform = getPlatform();
+  const missingOptional = optional.filter((dep) => !dep.found);
+  let chosen = selectInstallable(missingOptional, platform);
+  if (opts.installOptional) chosen = dedupeSpecs([...chosen, ...optInSpecs(missingOptional, platform)]);
 
-  const { path: matrixxPath } = resolveMatrixxConfigPath();
-  let existing: MatrixxConfig | null = null;
-  try {
-    existing = readJsoncFile<MatrixxConfig>(matrixxPath);
-  } catch {}
-  if (!existing) {
-    try {
-      const raw = readFileSync(matrixxPath, "utf-8");
-      if (raw.trim()) existing = JSON.parse(raw) as MatrixxConfig;
-    } catch {}
+  if (opts.noInstall) {
+    ui.note("Skipping dependency installs", "Installs");
+    chosen = [];
+  } else {
+    await runSpecs(chosen, runner, opts, outcomes, ui);
   }
 
+  const interactive = !opts.nonInteractive && isInteractive();
+  const prompted = await prompts(optional, { yes: opts.yes || !interactive, installable: chosen, ui });
+  const state = toState(prompted);
+
+  if (!opts.noInstall && prompted.installs.length > 0) {
+    const done = new Set(outcomes.map((outcome) => outcome.dep));
+    const extra = dedupeSpecs(
+      prompted.installs
+        .filter((dep) => !done.has(dep))
+        .map((dep) => specForDep(dep))
+        .filter((spec): spec is InstallSpec => spec !== undefined && platformCompatible(spec, platform)),
+    );
+    await runSpecs(extra, runner, opts, outcomes, ui);
+  }
+
+  const existing = readExistingConfig(matrixxPath);
   const presetResult = await runPresetWizard({
     skip: (opts.skipPresets ?? false) || opts.yes || Boolean(existing?.model_presets),
   });
   if (presetResult.status === "no-providers") {
-    return presetResult.error;
+    warnUi(ui, presetResult.error);
+    finish(ui, "Setup stopped: no connected providers");
+    return earlyResult(false, outcomes);
   }
   const stateWithPreset: SetupState =
     presetResult.status === "generated"
@@ -51,43 +127,50 @@ export async function executeSetup(opts: { dryRun: boolean; yes: boolean; skipPr
       : state;
 
   const nextConfig = buildMatrixxConfig(stateWithPreset, existing);
-
-  if (existing && !opts.yes && !opts.dryRun && existsSync(matrixxPath)) {
-    const existingContent = readFileSync(matrixxPath, "utf-8");
-    const nextContent = `${JSON.stringify(nextConfig, null, 2)}\n`;
-    p.note(previewDiff(existingContent, nextContent).slice(0, 2000), "Diff preview (existing → new)");
-    const ans = await p.confirm({ message: "Update existing matrixx.jsonc? (backup will be created)", initialValue: true });
-    if (p.isCancel(ans)) {
-      p.cancel("Cancelled");
-      process.exit(130);
-    }
-    if (!ans) {
-      await syncOpencodePlugins(state, { dryRun: opts.dryRun });
-      return `Skipped matrixx.jsonc update (kept existing at ${matrixxPath})\nRun with --yes to overwrite without prompt.`;
-    }
+  let wroteConfig = true;
+  if (existing && !opts.yes && !opts.dryRun) {
+    const changedKeys = diffTopLevelKeys(existing, nextConfig);
+    const summary = changedKeys.length > 0 ? changedKeys.map((key) => `• ${key}`).join("\n") : "no changes";
+    ui.note(summary, "Config changes (added/changed)");
+    wroteConfig = await ui.confirm({
+      message: "Update existing matrixx.jsonc? (backup will be created)",
+      initialValue: true,
+    });
+    if (!wroteConfig) ui.note(`Kept existing config at ${matrixxPath}`, "Config");
+  }
+  if (wroteConfig) {
+    await writeMatrixxConfig(matrixxPath, nextConfig, { dryRun: opts.dryRun, backup: true });
+    ui.note(`${opts.dryRun ? "would write" : "wrote"} ${matrixxPath}`, "Config");
   }
 
-  await writeMatrixxConfig(matrixxPath, nextConfig, { dryRun: opts.dryRun, backup: true });
-  await syncOpencodePlugins(state, { dryRun: opts.dryRun });
-  const dry = opts.dryRun ? " (DRY RUN — no files written)" : "";
-  const lines = [
-    "",
-    "┌──────────────────────────────────────┐",
-    `│  Matrixx Setup Complete${dry.padEnd(12)}│`,
-    "└──────────────────────────────────────┘",
-    "",
-    report,
-    "",
-    `✓ matrixx.jsonc → ${matrixxPath}${opts.dryRun ? " (preview)" : ""}`,
-    `  tasks.enabled: ${state.taskSystem}, headroom: ${state.headroom.enabled}, rtk: ${state.rtk.enabled}, dcp: ${state.dcp.enabled}, context-mode: ${state.contextMode}`,
-    stateWithPreset.preset ? `  model preset: ${stateWithPreset.preset.name} (active_preset)` : "",
-    "",
-    "Next steps:",
-    "  1. Restart OpenCode to load new config",
-    "  2. Verify with: bunx opencode-matrixx-v2 doctor",
-    state.headroom.enabled ? "  3. Headroom enabled — run: headroom wrap opencode" : "  3. Headroom disabled — enable later via setup or manual headroom.enabled:true",
-    state.contextMode ? "  4. context-mode enabled — plugin array updated in opencode.jsonc" : "  4. context-mode disabled — add \"context-mode\" to opencode.jsonc plugin array to enable",
-    "",
-  ];
-  return lines.join("\n");
+  const sync = await syncOpencodePlugins(state, { dryRun: opts.dryRun, local: opts.local, cwd: process.cwd() });
+  const syncLabel = sync.changed ? "registered" : "already up to date";
+  ui.note(`${sync.path}: ${syncLabel}${opts.dryRun ? " (dry run)" : ""}`, "OpenCode plugins");
+
+  const markitdownFound = optional.some((dep) => dep.name === MARKITDOWN_DEP && dep.found);
+  const wantsPrewarm =
+    opts.prewarm === true ||
+    (!opts.yes && interactive && !opts.dryRun && (await ui.confirm({
+      message: "Warm the MarkItDown cache now? (first run downloads ~100 MB)",
+      initialValue: false,
+    })));
+  if (!opts.noInstall && markitdownFound && wantsPrewarm) {
+    const prewarm = await prewarmMarkitdown(runner, { dryRun: opts.dryRun });
+    if (prewarm.ok) ui.note(prewarm.detail, "Prewarm");
+    else warnUi(ui, `Prewarm failed: ${prewarm.detail}`);
+  }
+
+  let doctorOk = true;
+  try {
+    const report = await doctor({ category: "installation" });
+    doctorOk = report.summary.failed === 0;
+    ui.note(formatDoctorReport(report), "Doctor (installation)");
+    if (!doctorOk) warnUi(ui, `Doctor reported ${report.summary.failed} failure(s)`);
+  } catch (err) {
+    doctorOk = false;
+    warnUi(ui, `Doctor failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  finish(ui, `Done${opts.dryRun ? " (dry run)" : ""}. Next: run \`opencode\`, then \`/start-work\`.`);
+  return { ok: true, configPath: matrixxPath, opencodeConfigPath: sync.path, outcomes, doctorOk };
 }
