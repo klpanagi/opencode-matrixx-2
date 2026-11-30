@@ -4,8 +4,8 @@
  *
  * Commands:
  *   doctor    - Environment diagnostics and health checks
- *   install   - Interactive setup wizard (--no-tui for CI)
- *   setup     - Standalone setup wizard for deps + matrixx.jsonc generation
+ *   install   - Compatibility alias for setup (plugin registration folded in)
+ *   setup     - Setup wizard for deps + matrixx.jsonc generation
  *   skill     - Manage external skill packs (add | remove | list)
  *   version   - Display version information
  *   help      - Display help information
@@ -15,8 +15,8 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { executeDoctor } from "./doctor"
-import { executeInstall } from "./install"
-import { executeSetup } from "./setup"
+import { executeInstall, type InstallOptions } from "./install"
+import { executeSetup, type SetupOptions, type SetupResult } from "./setup"
 import { runSkillCommand } from "./skill"
 
 function getVersion(): string {
@@ -40,36 +40,43 @@ function getVersion(): string {
 
 const VERSION = getVersion()
 
-function printHelp(): void {
-  console.log(`
+const ALIAS_NOTICE =
+  'Note: "install" is now an alias for "setup"; the plugin registration it used to do alone is folded into setup.'
+
+function printHelp(write: (line: string) => void): void {
+  write(`
 Matrixx CLI v${VERSION}
 
-Usage: bunx opencode-matrixx-v2-v2 <command> [options]
+Usage: bunx opencode-matrixx-v2 <command> [options]
+       bunx opencode-matrixx-v2 setup
 
 Commands:
   doctor     Environment diagnostics and health checks
-  install    Interactive setup wizard
-  setup      Standalone setup wizard for deps + matrixx.jsonc generation
+  install    Alias for setup (kept for compatibility)
+  setup      Setup wizard for deps + matrixx.jsonc generation
   skill      Manage external skill packs (add | remove | list)
   version    Display version information
   help       Display this help message
 
 Options:
-  --help, -h    Show help for any command
-  --json        (doctor) Output results as JSON; (skill) emit machine-readable output
-  --category    (doctor) Check specific category only
-  --no-tui      (install) Run in non-interactive mode (CI/CD)
-  --local       (install) Use local repo file:// path (dev only)
-  --verbose     (install) Display detailed logs
-  --yes, -y     (setup) Non-interactive defaults (no prompts)
-  --dry-run     (setup) Preview changes without writing; (skill add) verify without writing
-  --skip-presets (setup) Skip model preset generation (headless/CI)
-  --all         (skill add) Install every catalog pack
-  --version     (skill add|remove) Pin a pack version
-  --force       (skill add|remove) Replace or remove regardless of state
-  --allow-network  (skill add) Consent to packs that use the network
-  --allow-api-keys (skill add) Consent to packs that require provider API keys
-  --root        (skill) Override the skill-pack install root
+  --help, -h        Show help for any command
+  --yes, -y         (setup) Non-interactive defaults (no prompts)
+  --dry-run         (setup) Preview changes without writing; (skill add) verify without writing
+  --skip-presets    (setup) Skip model preset generation (headless/CI)
+  --no-install      (setup) Do not install any dependencies
+  --install-optional (setup) Also install optional dependencies
+  --prewarm         (setup) Warm the MarkItDown cache after setup
+  --local           (setup|install) Use local repo file:// path (dev only)
+  --no-tui          (install) Run in non-interactive mode (CI/CD)
+  --verbose         (install) Display detailed logs
+  --json            (doctor) Output results as JSON; (skill) emit machine-readable output
+  --category        (doctor) Check specific category only
+  --all             (skill add) Install every catalog pack
+  --version         (skill add|remove) Pin a pack version
+  --force           (skill add|remove) Replace or remove regardless of state
+  --allow-network   (skill add) Consent to packs that use the network
+  --allow-api-keys  (skill add) Consent to packs that require provider API keys
+  --root            (skill) Override the skill-pack install root
 
 Skill packs:
   ui-ux-pro-max  Core design-intelligence search skill (Python)
@@ -87,7 +94,7 @@ Doctor categories:
   dependencies   Runtime dependencies (Bun, Node, Git, Python)
   tools          Optional tools (ast-grep, Gitleaks, PyMuPDF, Playwright)
 
-Subscription flags (install --no-tui):
+Subscription flags (install):
   --claude=<yes|no|max20>
   --openai=<yes|no>
   --gemini=<yes|no>
@@ -108,6 +115,9 @@ interface ParsedArgs {
   yes: boolean
   dryRun: boolean
   skipPresets: boolean
+  noInstall: boolean
+  installOptional: boolean
+  prewarm: boolean
   claude?: "yes" | "no" | "max20"
   openai?: "yes" | "no"
   gemini?: "yes" | "no"
@@ -128,6 +138,9 @@ function parseArgs(argv: string[]): ParsedArgs {
     yes: false,
     dryRun: false,
     skipPresets: false,
+    noInstall: false,
+    installOptional: false,
+    prewarm: false,
     extra: [],
   }
 
@@ -138,6 +151,10 @@ function parseArgs(argv: string[]): ParsedArgs {
   }
 
   result.command = args[0]
+  if (result.command === "--help" || result.command === "-h") {
+    result.help = true
+    return result
+  }
   args = args.slice(1)
 
   for (let i = 0; i < args.length; i++) {
@@ -152,6 +169,12 @@ function parseArgs(argv: string[]): ParsedArgs {
       result.dryRun = true
     } else if (a === "--skip-presets") {
       result.skipPresets = true
+    } else if (a === "--no-install") {
+      result.noInstall = true
+    } else if (a === "--install-optional") {
+      result.installOptional = true
+    } else if (a === "--prewarm") {
+      result.prewarm = true
     } else if (a === "--no-tui") {
       result.noTui = true
     } else if (a === "--local") {
@@ -188,38 +211,69 @@ function parseArgs(argv: string[]): ParsedArgs {
   return result
 }
 
-async function main(): Promise<void> {
-  const args = parseArgs(process.argv)
+/** Injectable seams so tests can run the CLI without touching network, HOME, or a TTY. */
+export interface CliDeps {
+  executeSetup?: (opts: SetupOptions) => Promise<SetupResult>
+  executeInstall?: (opts: InstallOptions) => Promise<string>
+  /** Overrides `process.stdin.isTTY`; non-TTY forces non-interactive + yes. */
+  isTTY?: boolean
+  stdout?: (line: string) => void
+  stderr?: (line: string) => void
+}
+
+function toSetupOptions(args: ParsedArgs, isTTY: boolean): SetupOptions {
+  const nonInteractive = !isTTY
+  return {
+    dryRun: args.dryRun,
+    yes: nonInteractive ? true : args.yes,
+    skipPresets: args.skipPresets,
+    noInstall: args.noInstall,
+    installOptional: args.installOptional,
+    prewarm: args.prewarm,
+    local: args.local,
+    nonInteractive,
+  }
+}
+
+/**
+ * Parse argv and run the requested command, returning the process exit code.
+ * Never calls `process.exit`; the entry point does that so tests stay in-process.
+ */
+export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number> {
+  const out = deps.stdout ?? ((line: string) => console.log(line))
+  const err = deps.stderr ?? ((line: string) => console.error(line))
+  const isTTY = deps.isTTY ?? Boolean(process.stdin.isTTY)
+  const setup = deps.executeSetup ?? executeSetup
+  const install = deps.executeInstall ?? executeInstall
+
+  const args = parseArgs(argv)
 
   if (args.command === "skill") {
-    const code = await runSkillCommand(process.argv.slice(3))
-    if (code !== 0) {
-      process.exit(code)
-    }
-    return
+    return runSkillCommand(argv.slice(3))
   }
 
   if (!args.command || args.command === "help" || args.help) {
-    printHelp()
-    return
+    printHelp(out)
+    return 0
   }
 
   if (args.command === "version") {
-    console.log(VERSION)
-    return
+    out(VERSION)
+    return 0
   }
 
   if (args.command === "doctor") {
-    const output = await executeDoctor({
-      category: args.category,
-      json: args.json,
-    })
-    console.log(output)
-    return
+    out(
+      await executeDoctor({
+        category: args.category,
+        json: args.json,
+      }),
+    )
+    return 0
   }
 
   if (args.command === "install") {
-    const output = await executeInstall({
+    const output = await install({
       noTui: args.noTui,
       verbose: args.verbose,
       local: args.local,
@@ -230,27 +284,36 @@ async function main(): Promise<void> {
       opencodeZen: args.opencodeZen,
       zaiCodingPlan: args.zaiCodingPlan,
     })
-    console.log(output)
-    return
+    out(output)
+    out(ALIAS_NOTICE)
+    const opts = toSetupOptions(args, isTTY)
+    const result = await setup({ ...opts, skipPresets: true, yes: opts.yes })
+    return result.ok ? 0 : 1
   }
 
   if (args.command === "setup") {
-    const output = await executeSetup({ dryRun: args.dryRun, yes: args.yes, skipPresets: args.skipPresets })
-    console.log(output)
-    return
+    const result = await setup(toSetupOptions(args, isTTY))
+    return result.ok ? 0 : 1
   }
 
-  console.error(`Unknown command: ${args.command}\n`)
-  printHelp()
-  process.exit(1)
+  err(`Unknown command: ${args.command}\n`)
+  printHelp(out)
+  return 1
+}
+
+async function main(argv: string[] = process.argv): Promise<void> {
+  const code = await runCli(argv)
+  if (code !== 0) {
+    process.exit(code)
+  }
 }
 
 export { main, runSkillCommand }
 export default main
 
 if (import.meta.main) {
-  main().catch((err) => {
-    console.error("Fatal error:", err)
+  main().catch((error) => {
+    console.error("Fatal error:", error)
     process.exit(1)
   })
 }
