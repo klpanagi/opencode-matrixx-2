@@ -138,6 +138,7 @@ describe("syncOpencodePlugins", () => {
     const result = await syncOpencodePlugins(baseState({ contextMode: true }), {
       dryRun: false,
       cwd: project,
+      local: true,
     });
 
     //#then

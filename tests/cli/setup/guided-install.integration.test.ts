@@ -220,7 +220,7 @@ describe("guided install integration — CLI wiring", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ yes: true, noInstall: true, dryRun: false, nonInteractive: false });
   });
-  test("install runs the legacy installer plus setup and prints the alias notice once", async () => {
+  test("install delegates to setup and prints the alias notice once", async () => {
     //#given both seams wired and captured stdout
     const lines: string[] = [];
     let setupCalls = 0;
@@ -239,10 +239,10 @@ describe("guided install integration — CLI wiring", () => {
       stdout: (line) => lines.push(line),
       stderr: (line) => lines.push(line),
     });
-    //#then both run once, exit is 0, and the notice appears exactly once
+    //#then setup runs once, the legacy installer never runs, exit is 0, and the notice appears exactly once
     expect(code).toBe(0);
     expect(setupCalls).toBe(1);
-    expect(installCalls).toBe(1);
+    expect(installCalls).toBe(0);
     expect(lines.join("\n").split(ALIAS_NOTICE_FRAGMENT)).toHaveLength(2);
   });
 });

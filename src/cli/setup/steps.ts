@@ -3,7 +3,7 @@ import type { MatrixxConfig } from "../../config/schema/matrixx-config";
 import { readJsoncFile } from "../../shared/text/jsonc-parser";
 import type { DoctorReport } from "../doctor/types";
 import type { SpawnRunner } from "./dep-install";
-import { INSTALL_SPECS, type InstallSpec } from "./install-specs";
+import { getInstallSpecs, type InstallSpec } from "./install-specs";
 import type { runSetupPrompts } from "./prompts";
 import type { DepStatus, InstallOutcome, Platform, SetupState } from "./types";
 import type { Ui } from "./ui";
@@ -16,6 +16,7 @@ export type SetupDeps = {
   doctor?: (opts: { category: string }) => Promise<DoctorReport>;
   prompts?: typeof runSetupPrompts;
   statuses?: () => SetupStatuses;
+  verify?: (spec: InstallSpec) => boolean;
 };
 
 export type SetupOptions = {
@@ -82,7 +83,7 @@ export function platformCompatible(spec: InstallSpec, platform: Platform): boole
 
 export function optInSpecs(missing: DepStatus[], platform: Platform): InstallSpec[] {
   const names = new Set(missing.map((dep) => dep.name));
-  return INSTALL_SPECS.filter(
+  return getInstallSpecs().filter(
     (spec) => spec.optIn === true && names.has(spec.dep) && platformCompatible(spec, platform),
   );
 }
@@ -99,7 +100,7 @@ export function dedupeSpecs(specs: InstallSpec[]): InstallSpec[] {
 }
 
 export function specForDep(dep: string): InstallSpec | undefined {
-  return INSTALL_SPECS.find((spec) => spec.dep === dep);
+  return getInstallSpecs().find((spec) => spec.dep === dep);
 }
 
 export function toState(prompted: SetupState & { installs: string[] }): SetupState {

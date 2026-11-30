@@ -34,8 +34,8 @@ export async function syncOpencodePlugins(
   const result = await updatePluginEntries({
     cwd,
     path: resolveOpencodeConfigPath().path,
-    local: opts.local,
-    ensure: [resolvePluginEntry(cwd, { local: opts.local }), ...ensure],
+    local: opts.local === true,
+    ensure: [resolvePluginEntry(cwd, { local: opts.local === true }), ...ensure],
     remove,
     dryRun: opts.dryRun,
     backup: true,

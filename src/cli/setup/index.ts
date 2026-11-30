@@ -36,6 +36,22 @@ import { defaultUi, isInteractive, type Ui } from "./ui";
 
 const MARKITDOWN_DEP = "markitdown";
 
+/** Printed when a run cannot prompt and was not given explicit consent via --yes. */
+export const NO_TTY_SKIP_NOTICE =
+  "No TTY detected: skipped dependency installation and prewarm. Re-run with --yes to install automatically, or install manually (see docs/install.md).";
+
+const SYNC_WRITE_ERRORS = new Set(["EACCES", "EPERM", "EROFS", "ENOSPC"]);
+
+/** Human message for expected plugin-sync failures; null means the error is unexpected. */
+function describeSyncFailure(err: unknown): string | null {
+  if (err instanceof SyntaxError) return `invalid JSONC: ${err.message}`;
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && SYNC_WRITE_ERRORS.has(code)) {
+    return `${code}: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  return null;
+}
+
 async function runSpecs(
   specs: InstallSpec[],
   runner: SpawnRunner,
@@ -44,7 +60,7 @@ async function runSpecs(
   ui: Ui,
 ): Promise<void> {
   for (const spec of specs) {
-    const outcome = await runDepInstall(spec, runner, { dryRun: opts.dryRun });
+    const outcome = await runDepInstall(spec, runner, { dryRun: opts.dryRun, verify: opts.deps?.verify });
     outcomes.push(outcome);
     if (isFailed(outcome)) {
       warnUi(ui, `Failed to install ${spec.dep}: ${outcome.detail ?? outcome.status}`);
@@ -90,18 +106,29 @@ export async function executeSetup(opts: SetupOptions): Promise<SetupResult> {
   let chosen = selectInstallable(missingOptional, platform);
   if (opts.installOptional) chosen = dedupeSpecs([...chosen, ...optInSpecs(missingOptional, platform)]);
 
-  if (opts.noInstall) {
+  const missingConsent = opts.nonInteractive === true && !opts.yes && !opts.dryRun;
+
+  if (missingConsent) {
+    chosen = [];
+    ui.note(NO_TTY_SKIP_NOTICE, "Installs");
+  } else if (opts.noInstall) {
     ui.note("Skipping dependency installs", "Installs");
     chosen = [];
   } else {
     await runSpecs(chosen, runner, opts, outcomes, ui);
   }
 
+  const installedNow = new Set(outcomes.filter((outcome) => outcome.status === "installed").map((outcome) => outcome.dep));
   const interactive = !opts.nonInteractive && isInteractive();
-  const prompted = await prompts(optional, { yes: opts.yes || !interactive, installable: chosen, ui });
+  const installableForPrompts = chosen.filter((spec) => !installedNow.has(spec.dep));
+  const prompted = await prompts(optional, {
+    yes: opts.yes || !interactive,
+    installable: installableForPrompts,
+    ui,
+  });
   const state = toState(prompted);
 
-  if (!opts.noInstall && prompted.installs.length > 0) {
+  if (!missingConsent && !opts.noInstall && prompted.installs.length > 0) {
     const done = new Set(outcomes.map((outcome) => outcome.dep));
     const extra = dedupeSpecs(
       prompted.installs
@@ -128,7 +155,7 @@ export async function executeSetup(opts: SetupOptions): Promise<SetupResult> {
 
   const nextConfig = buildMatrixxConfig(stateWithPreset, existing);
   let wroteConfig = true;
-  if (existing && !opts.yes && !opts.dryRun) {
+  if (existing && !opts.yes && !opts.nonInteractive && !opts.dryRun) {
     const changedKeys = diffTopLevelKeys(existing, nextConfig);
     const summary = changedKeys.length > 0 ? changedKeys.map((key) => `• ${key}`).join("\n") : "no changes";
     ui.note(summary, "Config changes (added/changed)");
@@ -143,18 +170,37 @@ export async function executeSetup(opts: SetupOptions): Promise<SetupResult> {
     ui.note(`${opts.dryRun ? "would write" : "wrote"} ${matrixxPath}`, "Config");
   }
 
-  const sync = await syncOpencodePlugins(state, { dryRun: opts.dryRun, local: opts.local, cwd: process.cwd() });
-  const syncLabel = sync.changed ? "registered" : "already up to date";
-  ui.note(`${sync.path}: ${syncLabel}${opts.dryRun ? " (dry run)" : ""}`, "OpenCode plugins");
+  let syncPath = opencodePath;
+  try {
+    const sync = await syncOpencodePlugins(state, { dryRun: opts.dryRun, local: opts.local, cwd: process.cwd() });
+    syncPath = sync.path;
+    const syncLabel = sync.changed ? "registered" : "already up to date";
+    ui.note(`${sync.path}: ${syncLabel}${opts.dryRun ? " (dry run)" : ""}`, "OpenCode plugins");
+  } catch (err) {
+    const reason = describeSyncFailure(err);
+    if (reason === null) throw err;
+    warnUi(
+      ui,
+      `Matrixx config ${opts.dryRun ? "not written (dry run)" : `written to ${matrixxPath}`}. ` +
+        `OpenCode plugin NOT registered in ${opencodePath} — ${reason}. Fix that file and re-run setup.`,
+    );
+    finish(ui, "Setup incomplete: the OpenCode plugin was not registered");
+    return { ok: false, configPath: matrixxPath, opencodeConfigPath: opencodePath, outcomes, doctorOk: false };
+  }
 
-  const markitdownFound = optional.some((dep) => dep.name === MARKITDOWN_DEP && dep.found);
+  const refreshedOptional = (opts.deps?.statuses ? opts.deps.statuses().optional : optional).map((dep) =>
+    outcomes.some((outcome) => outcome.dep === dep.name && outcome.status === "installed")
+      ? { ...dep, found: true }
+      : dep,
+  );
+  const markitdownFound = refreshedOptional.some((dep) => dep.name === MARKITDOWN_DEP && dep.found);
   const wantsPrewarm =
     opts.prewarm === true ||
     (!opts.yes && interactive && !opts.dryRun && (await ui.confirm({
       message: "Warm the MarkItDown cache now? (first run downloads ~100 MB)",
       initialValue: false,
     })));
-  if (!opts.noInstall && markitdownFound && wantsPrewarm) {
+  if (!missingConsent && !opts.noInstall && !opts.dryRun && markitdownFound && wantsPrewarm) {
     const prewarm = await prewarmMarkitdown(runner, { dryRun: opts.dryRun });
     if (prewarm.ok) ui.note(prewarm.detail, "Prewarm");
     else warnUi(ui, `Prewarm failed: ${prewarm.detail}`);
@@ -172,5 +218,5 @@ export async function executeSetup(opts: SetupOptions): Promise<SetupResult> {
   }
 
   finish(ui, `Done${opts.dryRun ? " (dry run)" : ""}. Next: run \`opencode\`, then \`/start-work\`.`);
-  return { ok: true, configPath: matrixxPath, opencodeConfigPath: sync.path, outcomes, doctorOk };
+  return { ok: true, configPath: matrixxPath, opencodeConfigPath: syncPath, outcomes, doctorOk };
 }

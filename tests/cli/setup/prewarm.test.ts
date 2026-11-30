@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SpawnResult } from "../../../src/cli/setup/dep-install";
-import { INSTALL_SPECS } from "../../../src/cli/setup/install-specs";
+import { getInstallSpecs } from "../../../src/cli/setup/install-specs";
 import { PREWARM_TIMEOUT_MS, prewarmMarkitdown } from "../../../src/cli/setup/prewarm";
 
 type Call = { argv: string[]; timeoutMs: number };
@@ -19,7 +19,7 @@ function makeRunner(result: SpawnResult | Error = okResult()) {
   return { runner, calls };
 }
 
-const markitdownSpec = INSTALL_SPECS.find((spec) => spec.dep === "markitdown");
+const markitdownSpec = getInstallSpecs().find((spec) => spec.dep === "markitdown");
 
 describe("prewarmMarkitdown", () => {
   test("dry run returns would-prewarm without invoking the runner", async () => {

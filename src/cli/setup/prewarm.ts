@@ -1,5 +1,5 @@
 import type { SpawnRunner } from "./dep-install";
-import { INSTALL_SPECS, type InstallSpec } from "./install-specs";
+import { getInstallSpecs, type InstallSpec } from "./install-specs";
 
 export const PREWARM_TIMEOUT_MS = 180_000;
 export const MARKITDOWN_DEP = "markitdown";
@@ -7,7 +7,7 @@ export const MARKITDOWN_DEP = "markitdown";
 export type PrewarmResult = { ok: boolean; detail: string };
 
 function findMarkitdownSpec(): InstallSpec | undefined {
-  return INSTALL_SPECS.find((spec) => spec.dep === MARKITDOWN_DEP);
+  return getInstallSpecs().find((spec) => spec.dep === MARKITDOWN_DEP);
 }
 
 /**

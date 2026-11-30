@@ -1,4 +1,6 @@
-import { OPTIONAL_DEPS, PLATFORM_INSTALL_COMMANDS } from "./constants";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { dcpPluginDirHint, OPTIONAL_DEPS, PLATFORM_INSTALL_COMMANDS } from "./constants";
 import { BUN_REQUIRED, type DepStatus, OPENCODE_MIN, type Platform } from "./types";
 
 function parseVer(v: string): number[] {
@@ -110,8 +112,21 @@ export function checkRequiredDeps(): DepStatus[] {
   return [bunDepStatus(), opencodeDepStatus(), gitDepStatus()];
 }
 
+function dcpDepStatus(hint: string): DepStatus {
+  const pkgPath = join(dcpPluginDirHint(), "package.json");
+  if (!existsSync(pkgPath)) return { name: "dcp", required: false, found: false, installHint: hint };
+  let version: string | undefined;
+  try {
+    version = (JSON.parse(readFileSync(pkgPath, "utf-8")) as { version?: string }).version;
+  } catch {}
+  return { name: "dcp", required: false, found: true, version, installHint: "" };
+}
+
 function checkOneOptional(name: string): DepStatus {
   const hint = getInstallCommand(name, getPlatform());
+  if (name === "dcp") {
+    return dcpDepStatus(hint);
+  }
   if (name === "markitdown") {
     let found = false;
     let version: string | undefined;
@@ -145,15 +160,6 @@ function checkOneOptional(name: string): DepStatus {
       }
     }
   } catch {}
-  if (name === "dcp") {
-    try {
-      const which = Bun.which("opencode-dcp");
-      if (which) {
-        found = true;
-        version = which;
-      }
-    } catch {}
-  }
   return { name, required: false, found, version, installHint: found ? "" : hint };
 }
 

@@ -330,3 +330,147 @@ describe("executeSetup DCP", () => {
     expect(readPlugins(result.opencodeConfigPath)).toContain(DCP_PLUGIN);
   });
 });
+
+describe("executeSetup non-interactive consent", () => {
+  const NO_TTY_HINT =
+    "No TTY detected: skipped dependency installation and prewarm. Re-run with --yes to install automatically, or install manually (see docs/install.md).";
+
+  test("nonInteractive without --yes installs nothing, never prewarms, still writes config, and prints one hint", async () => {
+    //#given a non-TTY run without explicit consent and missing optional deps
+    const { ui, captured } = makeUi();
+    const { runner, calls } = makeRunner();
+
+    //#when running setup non-interactively
+    const result = await executeSetup({
+      dryRun: false,
+      yes: false,
+      nonInteractive: true,
+      skipPresets: true,
+      prewarm: true,
+      deps: { ui, runner, statuses: statuses(["ast-grep", "markitdown", "playwright"]), doctor: passedDoctor },
+    });
+
+    //#then no dependency install and no prewarm happened
+    expect(result.ok).toBe(true);
+    expect(calls).toHaveLength(0);
+    expect(result.outcomes).toEqual([]);
+    //#and the config was still written with the non-interactive defaults
+    expect(existsSync(join(configDir, "matrixx.jsonc"))).toBe(true);
+    //#and exactly one consent hint was printed
+    const notes = captured.notes.map((note) => note.message);
+    expect(notes.filter((note) => note === NO_TTY_HINT)).toHaveLength(1);
+  });
+});
+
+describe("executeSetup prewarm after install", () => {
+  test("prewarms when markitdown was installed during this same run", async () => {
+    //#given markitdown missing and prewarm requested
+    const { ui } = makeUi();
+    const { runner, calls } = makeRunner();
+
+    //#when setup installs markitdown and then reaches prewarm
+    const result = await executeSetup({
+      ...baseOpts(),
+      prewarm: true,
+      deps: { ui, runner, statuses: statuses(["markitdown"]), doctor: passedDoctor, verify: () => true },
+    });
+
+    //#then the install ran, then a second runner call prewarmed with the 180s timeout
+    expect(result.ok).toBe(true);
+    expect(calls).toHaveLength(2);
+    const [install, prewarm] = calls;
+    expect(install?.argv.join(" ")).toContain("markitdown[all]==0.1.9");
+    expect(prewarm?.argv).toEqual(["uvx", "--from", "markitdown[all]==0.1.9", "markitdown", "--version"]);
+    expect(prewarm?.timeoutMs).toBe(180000);
+  });
+});
+
+describe("executeSetup dcp idempotency", () => {
+  test("never respawns an install whose verifyPath already exists", async () => {
+    //#given the dcp package file is already in place but the dep report is stale
+    const pkgDir = join(configDir, "node_modules", "@tarquinen", "opencode-dcp");
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(join(pkgDir, "package.json"), '{"name":"@tarquinen/opencode-dcp","version":"3.2.1"}');
+    const { ui } = makeUi();
+    const { runner, calls } = makeRunner();
+
+    //#when running setup on what looks like a fresh machine
+    const result = await executeSetup({
+      ...baseOpts(),
+      deps: { ui, runner, statuses: statuses(["dcp"]), doctor: passedDoctor },
+    });
+
+    //#then no npm install spawn happens
+    expect(result.ok).toBe(true);
+    expect(calls.filter((call) => call.argv.join(" ").includes("@tarquinen/opencode-dcp"))).toHaveLength(0);
+  });
+});
+
+describe("executeSetup prompt installable list", () => {
+  test("does not offer dependencies that were installed earlier in the same run", async () => {
+    //#given ast-grep missing and a prompt seam that records its installable list
+    const { ui } = makeUi();
+    const { runner } = makeRunner();
+    const seen: string[][] = [];
+    const prompts = async (
+      _deps: unknown,
+      opts: { installable?: { dep: string }[] },
+    ): Promise<SetupState & { installs: string[] }> => {
+      seen.push((opts.installable ?? []).map((spec) => spec.dep));
+      return {
+        taskSystem: true,
+        headroom: { enabled: false },
+        rtk: { enabled: false },
+        dcp: { enabled: false },
+        contextMode: false,
+        documentsBackend: "auto",
+        installs: [],
+      };
+    };
+
+    //#when setup installs ast-grep and then prompts
+    await executeSetup({
+      ...baseOpts(),
+      deps: {
+        ui,
+        runner,
+        statuses: statuses(["ast-grep"]),
+        doctor: passedDoctor,
+        prompts: prompts as never,
+        verify: () => true,
+      },
+    });
+
+    //#then the prompt no longer lists the dependency installed moments ago
+    expect(seen[0]).not.toContain("ast-grep");
+  });
+});
+
+describe("executeSetup sync failure", () => {
+  test("a malformed opencode.jsonc fails setup with a specific message and no stack", async () => {
+    //#given a malformed opencode config
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(join(configDir, "opencode.jsonc"), "{ not json");
+    const { ui, captured } = makeUi();
+    const { runner } = makeRunner();
+
+    //#when running setup
+    const result = await executeSetup({
+      ...baseOpts(),
+      deps: { ui, runner, statuses: statuses(), doctor: passedDoctor },
+    });
+
+    //#then setup reports failure without pretending success
+    expect(result.ok).toBe(false);
+    const warned = captured.warn.join("\n");
+    expect(warned).toContain("opencode.jsonc");
+    expect(warned).toContain(configDir);
+    expect(warned).toMatch(/JSONC parse error/);
+    expect(warned).not.toMatch(/\n\s+at /);
+    //#and matrixx.jsonc was written before the failure, truthfully reported
+    expect(existsSync(join(configDir, "matrixx.jsonc"))).toBe(true);
+    //#and the doctor step never ran, and the outro does not claim success
+    expect(captured.notes.some((note) => note.title === "Doctor (installation)")).toBe(false);
+    expect(captured.outro.join("\n")).not.toContain("Done");
+  });
+});
