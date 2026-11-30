@@ -1,6 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
-import { join } from "node:path"
+import { existsSync, readFileSync } from "node:fs"
+import { getOpenCodeConfigPath, resolvePluginEntry, updatePluginEntries } from "./plugin-entry"
 
 export interface InstallOptions {
   noTui?: boolean
@@ -14,19 +13,11 @@ export interface InstallOptions {
   local?: boolean
 }
 
-function getOpenCodeConfigPath(): string {
-  const configDir = join(homedir(), ".config", "opencode")
-  const jsonPath = join(configDir, "opencode.json")
-  const jsoncPath = join(configDir, "opencode.jsonc")
-  if (existsSync(jsoncPath)) return jsoncPath
-  return jsonPath
-}
-
-function stripJsonComments(text: string): string {
+export function stripJsonComments(text: string): string {
   return text.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")
 }
 
-function parseOpenCodeConfig(content: string): { plugin?: string[] } {
+export function parseOpenCodeConfig(content: string): { plugin?: string[] } {
   try {
     const stripped = stripJsonComments(content)
     return JSON.parse(stripped)
@@ -35,7 +26,7 @@ function parseOpenCodeConfig(content: string): { plugin?: string[] } {
   }
 }
 
-function hasExistingPluginRegistration(configPath: string): boolean {
+export function hasExistingPluginRegistration(configPath: string): boolean {
   if (!existsSync(configPath)) return false
   try {
     const content = readFileSync(configPath, "utf-8")
@@ -46,55 +37,21 @@ function hasExistingPluginRegistration(configPath: string): boolean {
   }
 }
 
-function isLocalRepoCheckout(dir: string): boolean {
-  return existsSync(join(dir, "src", "index.ts")) && existsSync(join(dir, "package.json"))
-}
-
-function generatePluginEntry(absolutePath: string, forceLocal?: boolean): string {
-  const looksLocal = forceLocal || isLocalRepoCheckout(absolutePath)
-  if (looksLocal) {
-    const distEntry = join(absolutePath, "dist", "index.js")
-    if (existsSync(distEntry)) return `file://${distEntry}`
-    if (existsSync(absolutePath)) return `file://${absolutePath}`
-  }
-  return "opencode-matrixx-v2"
-}
-
 export async function executeInstall(options: InstallOptions): Promise<string> {
-  const configDir = join(homedir(), ".config", "opencode")
   const configPath = getOpenCodeConfigPath()
-
-  if (!existsSync(configDir)) {
-    mkdirSync(configDir, { recursive: true })
-  }
 
   if (hasExistingPluginRegistration(configPath)) {
     return `✓ Plugin already registered in ${configPath}`
   }
 
   const cwd = process.cwd()
-  const pluginEntry = generatePluginEntry(cwd, options.local)
-
-  let config: { plugin?: string[] }
-  if (existsSync(configPath)) {
-    try {
-      const content = readFileSync(configPath, "utf-8")
-      config = parseOpenCodeConfig(content)
-    } catch {
-      config = {}
-    }
-  } else {
-    config = {}
-  }
-
-  if (!config.plugin) {
-    config.plugin = []
-  }
-  if (!config.plugin.includes(pluginEntry)) {
-    config.plugin.push(pluginEntry)
-  }
-
-  writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`)
+  const { entry: pluginEntry } = await updatePluginEntries({
+    cwd,
+    local: options.local,
+    ensure: [resolvePluginEntry(cwd, { local: options.local })],
+    dryRun: false,
+    backup: true,
+  })
 
   const flags: string[] = []
   if (options.claude) flags.push(`Claude: ${options.claude}`)

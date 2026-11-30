@@ -26,12 +26,22 @@ const mockWriteFileSync = mock((path: string, data: string) => {
 const mockReadFileSync = mock((path: string, _encoding?: any) => {
   return mockFileContents.get(path) ?? ""
 })
+const mockRenameSync = mock((from: string, to: string) => {
+  const data = mockFileContents.get(from) ?? ""
+  mockFileContents.delete(from)
+  mockFiles.delete(from)
+  mockFiles.add(to)
+  mockFileContents.set(to, data)
+  capturedWritePath = to
+  capturedWriteData = data
+})
 
 mock.module("node:fs", () => ({
   existsSync: mockExistsSync,
   mkdirSync: mockMkdirSync,
   writeFileSync: mockWriteFileSync,
   readFileSync: mockReadFileSync,
+  renameSync: mockRenameSync,
 }))
 
 // Import after mocks
