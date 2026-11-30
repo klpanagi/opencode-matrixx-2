@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
-import type { InstallOptions } from "../../src/cli/install"
 import { type CliDeps, runCli } from "../../src/cli/index"
 import type { SetupOptions, SetupResult } from "../../src/cli/setup/steps"
 
@@ -112,8 +111,8 @@ describe("CLI runCli setup flags", () => {
     })
   })
 
-  test("non-TTY stdin forces nonInteractive and yes", async () => {
-    //#given a non-TTY stdin
+  test("non-TTY stdin forces nonInteractive but never implies consent", async () => {
+    //#given a non-TTY stdin and no --yes flag
     const calls: SetupOptions[] = []
     const { deps } = harness({
       isTTY: false,
@@ -123,45 +122,71 @@ describe("CLI runCli setup flags", () => {
       },
     })
 
-    //#when running setup without --yes
+    //#when running setup
     await runCli(["bun", "cli", "setup"], deps)
 
-    //#then nonInteractive and yes are both set
+    //#then the run is non-interactive but not consented
+    expect(calls[0].nonInteractive).toBe(true)
+    expect(calls[0].yes).toBe(false)
+  })
+
+  test("non-TTY stdin with --yes is explicit consent", async () => {
+    //#given a non-TTY stdin and an explicit --yes flag
+    const calls: SetupOptions[] = []
+    const { deps } = harness({
+      isTTY: false,
+      executeSetup: async (opts) => {
+        calls.push(opts)
+        return okResult()
+      },
+    })
+
+    //#when running setup --yes
+    await runCli(["bun", "cli", "setup", "--yes"], deps)
+
+    //#then both flags are set
     expect(calls[0].nonInteractive).toBe(true)
     expect(calls[0].yes).toBe(true)
   })
 })
 
 describe("CLI runCli install alias", () => {
-  test("install prints its output, then delegates to setup with skipPresets and one notice", async () => {
+  test("install delegates to setup once and never double-writes through executeInstall", async () => {
     //#given tracked install/setup handlers
-    const order: string[] = []
     const setupCalls: SetupOptions[] = []
-    const installCalls: InstallOptions[] = []
+    let installCalls = 0
     const { deps, lines } = harness({
-      executeInstall: async (opts) => {
-        order.push("install")
-        installCalls.push(opts)
+      executeInstall: async () => {
+        installCalls += 1
         return "INSTALL_OUTPUT"
       },
       executeSetup: async (opts) => {
-        order.push("setup")
         setupCalls.push(opts)
         return okResult()
       },
     })
 
-    //#when running the install alias
-    const code = await runCli(["bun", "cli", "install", "--yes"], deps)
+    //#when running the install alias with flags
+    const code = await runCli(["bun", "cli", "install", "--yes", "--no-install"], deps)
 
-    //#then install runs first, setup second with skipPresets true, and the notice prints once
+    //#then only setup runs, with the setup flag mapping plus skipPresets
     expect(code).toBe(0)
-    expect(order).toEqual(["install", "setup"])
-    expect(installCalls).toHaveLength(1)
-    expect(setupCalls[0].skipPresets).toBe(true)
-    expect(lines.some((line) => line.includes("INSTALL_OUTPUT"))).toBe(true)
-    const notices = lines.filter((line) => line.includes('"install" is now an alias'))
-    expect(notices).toHaveLength(1)
+    expect(installCalls).toBe(0)
+    expect(setupCalls).toEqual([
+      {
+        dryRun: false,
+        yes: true,
+        skipPresets: true,
+        noInstall: true,
+        installOptional: false,
+        prewarm: false,
+        local: false,
+        nonInteractive: false,
+      },
+    ])
+    //#and the alias notice prints exactly once, without a separate install banner
+    expect(lines.filter((line) => line.includes('"install" is now an alias'))).toHaveLength(1)
+    expect(lines.some((line) => line.includes("INSTALL_OUTPUT"))).toBe(false)
   })
 })
 
@@ -211,3 +236,23 @@ describe("CLI runCli help and leniency", () => {
     expect(code).toBe(0)
   })
 })
+
+describe("CLI runCli non-interactive sources", () => {
+  test("--no-tui makes setup non-interactive without implying consent", async () => {
+    //#given a TTY where --no-tui is passed explicitly
+    const calls: SetupOptions[] = []
+    const { deps } = harness({
+      executeSetup: async (opts) => {
+        calls.push(opts)
+        return okResult()
+      },
+    })
+
+    //#when running setup --no-tui
+    await runCli(["bun", "cli", "setup", "--no-tui"], deps)
+
+    //#then it runs non-interactively but has no consent
+    expect(calls[0].nonInteractive).toBe(true)
+    expect(calls[0].yes).toBe(false)
+  })
+});

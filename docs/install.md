@@ -19,7 +19,9 @@ The script:
 2. Uses your existing Bun, or installs it from [bun.sh](https://bun.sh) when missing.
 3. Runs `bunx opencode-matrixx-v2 setup` with your flags.
 
-It runs unprivileged, writes nothing outside `$HOME`, and makes no network request other than the Bun installer.
+It runs unprivileged and writes nothing outside `$HOME`. It uses the network to fetch Bun when it is missing and to download the pinned dependencies that setup installs.
+
+Piping the script into `bash` leaves no terminal to prompt on, so the wizard runs non-interactively: it writes your config with defaults but installs **no** dependencies. Pass `--yes` to consent to the optional tool installs (DCP, ast-grep, MarkItDown, Playwright), or install them yourself afterwards.
 
 Then verify and authenticate:
 
@@ -52,17 +54,19 @@ bash install.sh --dry-run
 
 ## Flags
 
-`install.sh` forwards every argument to `matrixx setup`.
+`install.sh` forwards every argument to `matrixx setup`. When stdin is not a TTY (piped or redirected) the wizard runs non-interactively and writes config with defaults; it installs dependencies only when you pass `--yes`.
 
 | Flag | Effect |
 |------|--------|
-| `--yes`, `-y` | Non-interactive: accept defaults, no prompts. Added automatically when stdin is not a TTY (piped or redirected). |
+| `--yes`, `-y` | Accept defaults and install missing dependencies automatically. This is the explicit consent flag: a piped run without it still configures Matrixx, but installs nothing. |
 | `--dry-run` | Show the changes the wizard would make without writing them. Use this first on an unfamiliar machine. |
 | `--no-install` | Do not run dependency installers. Print the install hints instead so you can run them yourself. |
-| `--install-optional` | Install optional dependencies that are missing without asking (still skips anything unavailable). |
+| `--install-optional` | Also install the opt-in extras such as Playwright. DCP, ast-grep, and MarkItDown are offered by default; unavailable tools are still skipped. |
 | `--prewarm` | Run post-install warm-up and validation after configuration is written. Slower, but surfaces problems up front. |
 | `--local` | Use the checkout's `bin/matrixx.ts` instead of the published package. See [Local development](#local-development). |
 | `--skip-presets` | Skip model preset generation. Useful for headless or CI installs. |
+
+Setup rewrites `matrixx.jsonc` as plain JSON: comments are dropped, but top-level keys it does not own are preserved.
 
 Examples:
 

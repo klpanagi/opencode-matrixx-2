@@ -5,6 +5,8 @@
 #   curl -LsSf https://raw.githubusercontent.com/klpanagi/opencode-matrixx-2/dev/install.sh | bash
 #
 # Ensures Bun is available, then hands off to the Matrixx setup wizard.
+# Piping into bash (no TTY) runs the wizard non-interactively: it writes config with
+# defaults but installs no dependencies unless you ask for them with --yes.
 # Runs unprivileged, writes nothing outside $HOME, and its only network call is https://bun.sh/install.
 set -euo pipefail
 trap 'echo "install failed (line $LINENO)" >&2; exit 1' ERR
@@ -38,21 +40,6 @@ fi
 
 # --- Arguments -------------------------------------------------------------
 args=("$@")
-
-# Non-interactive stdin: default every prompt to yes unless already requested.
-if [ ! -t 0 ]; then
-  has_yes=0
-  if [ "${#args[@]}" -gt 0 ]; then
-    for arg in "${args[@]}"; do
-      if [ "$arg" = "--yes" ] || [ "$arg" = "-y" ]; then
-        has_yes=1
-      fi
-    done
-  fi
-  if [ "$has_yes" -eq 0 ]; then
-    args+=("--yes")
-  fi
-fi
 
 # --- Local development path ------------------------------------------------
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

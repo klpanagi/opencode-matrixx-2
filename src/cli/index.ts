@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { executeDoctor } from "./doctor"
-import { executeInstall, type InstallOptions } from "./install"
+import type { InstallOptions } from "./install"
 import { executeSetup, type SetupOptions, type SetupResult } from "./setup"
 import { runSkillCommand } from "./skill"
 
@@ -60,7 +60,7 @@ Commands:
 
 Options:
   --help, -h        Show help for any command
-  --yes, -y         (setup) Non-interactive defaults (no prompts)
+  --yes, -y         (setup) Accept defaults and install dependencies automatically (explicit consent)
   --dry-run         (setup) Preview changes without writing; (skill add) verify without writing
   --skip-presets    (setup) Skip model preset generation (headless/CI)
   --no-install      (setup) Do not install any dependencies
@@ -215,23 +215,22 @@ function parseArgs(argv: string[]): ParsedArgs {
 export interface CliDeps {
   executeSetup?: (opts: SetupOptions) => Promise<SetupResult>
   executeInstall?: (opts: InstallOptions) => Promise<string>
-  /** Overrides `process.stdin.isTTY`; non-TTY forces non-interactive + yes. */
+  /** Overrides `process.stdin.isTTY`; non-TTY forces non-interactive mode (never implies consent). */
   isTTY?: boolean
   stdout?: (line: string) => void
   stderr?: (line: string) => void
 }
 
 function toSetupOptions(args: ParsedArgs, isTTY: boolean): SetupOptions {
-  const nonInteractive = !isTTY
   return {
     dryRun: args.dryRun,
-    yes: nonInteractive ? true : args.yes,
+    yes: args.yes,
     skipPresets: args.skipPresets,
     noInstall: args.noInstall,
     installOptional: args.installOptional,
     prewarm: args.prewarm,
     local: args.local,
-    nonInteractive,
+    nonInteractive: !isTTY || args.noTui,
   }
 }
 
@@ -244,7 +243,6 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number
   const err = deps.stderr ?? ((line: string) => console.error(line))
   const isTTY = deps.isTTY ?? Boolean(process.stdin.isTTY)
   const setup = deps.executeSetup ?? executeSetup
-  const install = deps.executeInstall ?? executeInstall
 
   const args = parseArgs(argv)
 
@@ -273,21 +271,8 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number
   }
 
   if (args.command === "install") {
-    const output = await install({
-      noTui: args.noTui,
-      verbose: args.verbose,
-      local: args.local,
-      claude: args.claude,
-      openai: args.openai,
-      gemini: args.gemini,
-      copilot: args.copilot,
-      opencodeZen: args.opencodeZen,
-      zaiCodingPlan: args.zaiCodingPlan,
-    })
-    out(output)
     out(ALIAS_NOTICE)
-    const opts = toSetupOptions(args, isTTY)
-    const result = await setup({ ...opts, skipPresets: true, yes: opts.yes })
+    const result = await setup({ ...toSetupOptions(args, isTTY), skipPresets: true })
     return result.ok ? 0 : 1
   }
 

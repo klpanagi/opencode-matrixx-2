@@ -86,7 +86,7 @@ function runScript(sb: Sandbox, args: string[] = [], extraEnv: Record<string, st
 }
 
 describe("install.sh", () => {
-  test("non-TTY run with no flags appends exactly one --yes", () => {
+  test("non-TTY run with no flags forwards no --yes", () => {
     //#given bun and bunx shims on PATH and no stdin attached
     const sb = makeSandbox()
     writeLoggingShim(sb, "bun")
@@ -95,9 +95,11 @@ describe("install.sh", () => {
     //#when the script runs with --dry-run and no --yes
     const result = runScript(sb, ["--dry-run"])
 
-    //#then it execs bunx with a single appended --yes
+    //#then piping never implies consent: no --yes is appended
     expect(result.status).toBe(0)
-    expect(readLog(sb)).toContain(`bunx\t${PKG} setup --dry-run --yes`)
+    const log = readLog(sb)
+    expect(log).toContain(`bunx\t${PKG} setup --dry-run`)
+    expect(log).not.toContain("--yes")
   })
 
   test("explicit --yes is not duplicated", () => {
@@ -129,7 +131,8 @@ describe("install.sh", () => {
     //#then bun runs the repository source path (never bunx)
     expect(result.status).toBe(0)
     const log = readLog(sb)
-    expect(log).toContain(`bun\t${join(REPO_ROOT, "bin/matrixx.ts")} setup --yes`)
+    expect(log).toContain(`bun\t${join(REPO_ROOT, "bin/matrixx.ts")} setup`)
+    expect(log).not.toContain("--yes")
     expect(log).not.toContain("bunx")
   })
 
@@ -144,7 +147,7 @@ describe("install.sh", () => {
 
     //#then it takes the local source path, forwarding the flag
     expect(result.status).toBe(0)
-    expect(readLog(sb)).toContain(`bun\t${join(REPO_ROOT, "bin/matrixx.ts")} setup --local --yes`)
+    expect(readLog(sb)).toContain(`bun\t${join(REPO_ROOT, "bin/matrixx.ts")} setup --local`)
   })
 
   test("windows-like uname exits 1 pointing at bunx setup", () => {
@@ -191,7 +194,7 @@ describe("install.sh", () => {
     const log = readLog(sb)
     const curlLine = log.split("\n").find((line) => line.startsWith("curl\t"))
     expect(curlLine).toBe("curl\t-fsSL https://bun.sh/install")
-    expect(log).toContain(`bunx\t${PKG} setup --yes`)
+    expect(log).toContain(`bunx\t${PKG} setup`)
   })
 
   test("script parses cleanly and never escalates with sudo", () => {

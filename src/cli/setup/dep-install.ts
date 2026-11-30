@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { existsSync } from "node:fs";
-import { INSTALL_SPECS, type InstallSpec } from "./install-specs";
+import { getInstallSpecs, type InstallSpec } from "./install-specs";
 import type { InstallOutcome, Platform } from "./types";
 
 export type SpawnResult = {
@@ -64,14 +64,22 @@ function isPlatformCompatible(spec: InstallSpec, platform: Platform): boolean {
   return !spec.platform || spec.platform.includes(platform);
 }
 
+function hasVerification(spec: InstallSpec): boolean {
+  return Boolean(spec.verifyPath) || (spec.verify?.length ?? 0) > 0;
+}
+
 export function selectInstallable(
   missing: { name: string }[],
   platform: Platform,
-  specs: InstallSpec[] = INSTALL_SPECS,
+  specs: InstallSpec[] = getInstallSpecs(),
 ): InstallSpec[] {
   const names = new Set(missing.map((dep) => dep.name));
   return specs.filter(
-    (spec) => names.has(spec.dep) && !spec.optIn && isPlatformCompatible(spec, platform),
+    (spec) =>
+      names.has(spec.dep) &&
+      !spec.optIn &&
+      isPlatformCompatible(spec, platform) &&
+      !(hasVerification(spec) && verifyInstall(spec)),
   );
 }
 
@@ -101,7 +109,7 @@ function tail(text: string, maxChars: number): string {
 export async function runDepInstall(
   spec: InstallSpec,
   runner: SpawnRunner,
-  opts: { dryRun: boolean },
+  opts: { dryRun: boolean; verify?: (spec: InstallSpec) => boolean },
 ): Promise<InstallOutcome> {
   if (opts.dryRun) return { dep: spec.dep, status: "dry-run" };
 
@@ -126,7 +134,8 @@ export async function runDepInstall(
     return { dep: spec.dep, status: "failed", detail: detail || `exit code ${result.code}` };
   }
 
-  if (!verifyInstall(spec)) {
+  const verify = opts.verify ?? verifyInstall;
+  if (!verify(spec)) {
     return {
       dep: spec.dep,
       status: "verification-failed",

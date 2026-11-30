@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { type SpawnRunner, runDepInstall, verifyInstall } from "../../../src/cli/setup/dep-install";
+import { type SpawnRunner, runDepInstall, selectInstallable, verifyInstall } from "../../../src/cli/setup/dep-install";
 import type { InstallSpec } from "../../../src/cli/setup/install-specs";
 
 const baseSpec: InstallSpec = {
@@ -143,5 +143,35 @@ describe("verifyInstall", () => {
     });
     //#then
     expect(ok).toBe(false);
+  });
+});
+
+describe("selectInstallable already-satisfied guard", () => {
+  test("skips a spec whose verifyPath already exists, so no spawn happens", () => {
+    //#given a spec that verifies an existing package file
+    const spec: InstallSpec = {
+      dep: "dcp",
+      argv: ["npm", "install", "@tarquinen/opencode-dcp@3.2.1"],
+      network: true,
+      timeoutMs: 1,
+      verifyPath: import.meta.path,
+    };
+
+    //#when the dependency report still lists it as missing
+    const selected = selectInstallable([{ name: "dcp" }], "linux", [spec]);
+
+    //#then it is not selected for installation
+    expect(selected).toEqual([]);
+  });
+
+  test("keeps a spec that carries no verification information", () => {
+    //#given a spec with nothing to verify
+    const spec: InstallSpec = { dep: "dcp", argv: [], network: true, timeoutMs: 1 };
+
+    //#when
+    const selected = selectInstallable([{ name: "dcp" }], "linux", [spec]);
+
+    //#then the report is still trusted
+    expect(selected).toEqual([spec]);
   });
 });
