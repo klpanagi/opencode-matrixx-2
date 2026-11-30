@@ -5,7 +5,7 @@ import type { ModelPresets } from "../../config/schema/model-presets";
 import { deepMerge } from "../../shared/config/deep-merge";
 import { getOpenCodeConfigDir } from "../../shared/config/opencode-config-dir";
 import { log } from "../../shared/runtime/logger";
-import { detectConfigFile, parseJsonc, parseJsoncSafe } from "../../shared/text/jsonc-parser";
+import { detectOrPreferredConfigFile, parseJsonc, parseJsoncSafe } from "../../shared/text/jsonc-parser";
 import type { SetupState } from "./types";
 
 export const PRESETS_FILENAME = "matrixx.presets.jsonc";
@@ -13,7 +13,7 @@ export const AGENTS_FILENAME = "matrixx.agents.jsonc";
 
 export function resolveMatrixxConfigPath(): { format: "json" | "jsonc" | "none"; path: string } {
   const dir = getOpenCodeConfigDir({ binary: "opencode" });
-  return detectConfigFile(join(dir, "matrixx"));
+  return detectOrPreferredConfigFile(join(dir, "matrixx"));
 }
 
 export function buildMatrixxConfig(state: SetupState, existing: MatrixxConfig | null): MatrixxConfig {
@@ -36,6 +36,12 @@ export function buildMatrixxConfig(state: SetupState, existing: MatrixxConfig | 
     ...(existing?.dcp as Record<string, unknown> ?? {}),
     enabled: state.dcp.enabled,
   } as unknown as MatrixxConfig["dcp"];
+  if (state.documentsBackend !== undefined) {
+    next.tool_gating = {
+      ...(existing?.tool_gating ?? {}),
+      documents_backend: state.documentsBackend,
+    };
+  }
   if (state.preset) {
     next.model_presets = {
       ...(existing?.model_presets ?? {}),
@@ -67,6 +73,7 @@ export function writePresetsFile(
     console.log(nextContent);
     return presetsPath;
   }
+  if (existsSync(presetsPath) && readFileSync(presetsPath, "utf-8") === nextContent) return presetsPath;
   if (!existsSync(dirname(presetsPath))) mkdirSync(dirname(presetsPath), { recursive: true });
   if (existsSync(presetsPath) && opts.backup) {
     const bak = `${presetsPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
@@ -95,6 +102,7 @@ export function writeAgentsFile(
     console.log(nextContent);
     return agentsPath;
   }
+  if (existsSync(agentsPath) && readFileSync(agentsPath, 'utf-8') === nextContent) return agentsPath;
   if (!existsSync(dirname(agentsPath))) mkdirSync(dirname(agentsPath), { recursive: true });
   if (existsSync(agentsPath) && opts.backup) {
     const bak = `${agentsPath}.bak.${new Date().toISOString().replace(/[:.]/g, '-')}`;
@@ -217,22 +225,24 @@ export async function writeMatrixxConfig(
     return;
   }
 
-  if (existingContent && opts.backup) {
-    const bak = `${targetPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    writeFileSync(bak, existingContent);
-  }
-
+  let finalContent = nextContent;
   if (existingContent) {
     try {
       const existing = parseJsonc<MatrixxConfig>(existingContent);
       const merged = deepMerge(existing as unknown as Record<string, unknown>, config as unknown as Record<string, unknown>) as unknown as MatrixxConfig;
       const parsed = MatrixxConfigSchema.safeParse(merged);
       if (parsed.success) {
-        writeFileSync(targetPath, `${JSON.stringify(parsed.data, null, 2)}\n`);
-        return;
+        finalContent = `${JSON.stringify(parsed.data, null, 2)}\n`;
       }
     } catch {}
   }
 
-  writeFileSync(targetPath, nextContent);
+  if (existingContent !== null && finalContent === existingContent) return;
+
+  if (existingContent && opts.backup) {
+    const bak = `${targetPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    writeFileSync(bak, existingContent);
+  }
+
+  writeFileSync(targetPath, finalContent);
 }
