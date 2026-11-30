@@ -1,137 +1,138 @@
 import { basename } from "node:path";
-import * as p from "@clack/prompts";
-import type { DepStatus, SetupState } from "./types";
+import type { InstallSpec } from "./install-specs";
+import type { DepStatus, DocumentsBackend, SetupState } from "./types";
+import { defaultUi, isInteractive, type Ui } from "./ui";
 
-export async function runSetupPrompts(deps: DepStatus[], opts: { yes: boolean }): Promise<SetupState> {
-  if (opts.yes) {
+export type PromptResult = SetupState & { installs: string[] };
+
+export type SetupPromptOpts = {
+  yes: boolean;
+  installable?: InstallSpec[];
+  ui?: Ui;
+};
+
+const DEFAULT_PROXY_URL = "http://127.0.0.1:8787";
+
+export async function runSetupPrompts(deps: DepStatus[], opts: SetupPromptOpts): Promise<PromptResult> {
+  if (opts.yes || (!opts.ui && !isInteractive())) {
     return {
       taskSystem: true,
       headroom: { enabled: false },
       rtk: { enabled: false },
       dcp: { enabled: false },
       contextMode: false,
+      documentsBackend: "auto",
+      installs: [],
     };
   }
 
-  p.intro("Matrixx Setup");
+  const ui = opts.ui ?? defaultUi;
+  const installable = opts.installable ?? [];
 
-  const missing = deps.filter((d) => !d.required && !d.found);
-  for (const dep of missing) {
-    const ans = await p.confirm({
-      message: `Install ${dep.name}? (${dep.installHint.split("\n")[0]?.slice(0, 60) ?? ""})`,
-      initialValue: false,
-    });
-    if (p.isCancel(ans)) {
-      p.cancel("Cancelled");
-      process.exit(130);
+  const missing = deps.filter((dep) => !dep.required && !dep.found);
+  const missingNames = new Set(missing.map((dep) => dep.name));
+  const installableMissing = installable.filter((spec) => missingNames.has(spec.dep));
+  const installableNames = new Set(installableMissing.map((spec) => spec.dep));
+
+  let installs: string[] = [];
+  if (missing.length > 0) {
+    if (installableMissing.length > 0) {
+      const selected = await ui.multiselect({
+        message: "Select dependencies to install:",
+        options: installableMissing.map((spec) => ({ value: spec.dep, label: spec.dep })),
+        initialValue: [],
+      });
+      if (selected.length > 0) {
+        const runNow = await ui.confirm({ message: "Run selected installs now?", initialValue: true });
+        installs = runNow ? selected : [];
+      }
     }
-    if (ans) {
-      p.note(dep.installHint, `Run manually: ${dep.name}`);
+    for (const dep of missing) {
+      if (!installableNames.has(dep.name)) {
+        ui.note(dep.installHint, `Run manually: ${dep.name}`);
+      }
     }
   }
 
-  const taskSystemAns = await p.confirm({
+  const taskSystem = await ui.confirm({
     message: "Enable task system (tasks.enabled)?",
     initialValue: true,
   });
-  if (p.isCancel(taskSystemAns)) {
-    p.cancel("Cancelled");
-    process.exit(130);
-  }
 
-  const headroomEnabled = await p.confirm({
+  const headroomEnabled = await ui.confirm({
     message: "Enable Headroom proxy compression?",
     initialValue: false,
   });
-  if (p.isCancel(headroomEnabled)) {
-    p.cancel("Cancelled");
-    process.exit(130);
-  }
   let headroomProxyUrl: string | undefined;
   let headroomProject: string | undefined;
   if (headroomEnabled) {
-    const proxyAns = await p.text({
+    headroomProxyUrl = await ui.text({
       message: "Headroom proxyUrl?",
-      initialValue: "http://127.0.0.1:8787",
-      validate: (v) => {
-        if (!v) return undefined;
+      initialValue: DEFAULT_PROXY_URL,
+      validate: (value) => {
+        if (!value) return undefined;
         try {
-          new URL(v);
+          new URL(value);
           return undefined;
         } catch {
           return "Invalid URL";
         }
       },
     });
-    if (p.isCancel(proxyAns)) {
-      p.cancel("Cancelled");
-      process.exit(130);
-    }
-    headroomProxyUrl = proxyAns as string;
-    const projAns = await p.text({
+    headroomProject = await ui.text({
       message: "Headroom project?",
       initialValue: basename(process.cwd()),
     });
-    if (p.isCancel(projAns)) {
-      p.cancel("Cancelled");
-      process.exit(130);
-    }
-    headroomProject = projAns as string;
   }
 
-  const rtkEnabled = await p.confirm({
+  const rtkEnabled = await ui.confirm({
     message: "Enable RTK bash rewriter?",
     initialValue: false,
   });
-  if (p.isCancel(rtkEnabled)) {
-    p.cancel("Cancelled");
-    process.exit(130);
-  }
   let rtkBinaryPath: string | undefined;
   if (rtkEnabled) {
-    const binAns = await p.text({
+    rtkBinaryPath = await ui.text({
       message: "RTK binary path?",
       initialValue: "rtk",
     });
-    if (p.isCancel(binAns)) {
-      p.cancel("Cancelled");
-      process.exit(130);
-    }
-    rtkBinaryPath = binAns as string;
   }
 
-  const dcpEnabled = await p.confirm({
+  const dcpEnabled = await ui.confirm({
     message: "Enable DCP pruning tiers?",
     initialValue: false,
   });
-  if (p.isCancel(dcpEnabled)) {
-    p.cancel("Cancelled");
-    process.exit(130);
-  }
 
-  const contextModeEnabled = await p.confirm({
+  const contextMode = await ui.confirm({
     message: "Enable context-mode plugin?",
     initialValue: false,
   });
-  if (p.isCancel(contextModeEnabled)) {
-    p.cancel("Cancelled");
-    process.exit(130);
-  }
 
-  p.outro("Setup choices collected");
+  const documentsBackend = await resolveDocumentsBackend(ui, deps);
 
   return {
-    taskSystem: taskSystemAns as boolean,
-    headroom: {
-      enabled: headroomEnabled as boolean,
-      proxyUrl: headroomProxyUrl,
-      project: headroomProject,
-    },
-    rtk: {
-      enabled: rtkEnabled as boolean,
-      binaryPath: rtkBinaryPath,
-    },
-    dcp: { enabled: dcpEnabled as boolean },
-    contextMode: contextModeEnabled as boolean,
+    taskSystem,
+    headroom: { enabled: headroomEnabled, proxyUrl: headroomProxyUrl, project: headroomProject },
+    rtk: { enabled: rtkEnabled, binaryPath: rtkBinaryPath },
+    dcp: { enabled: dcpEnabled },
+    contextMode,
+    documentsBackend,
+    installs,
   };
+}
+
+async function resolveDocumentsBackend(ui: Ui, deps: DepStatus[]): Promise<DocumentsBackend> {
+  const markitdown = deps.find((dep) => dep.name === "markitdown");
+  if (!markitdown?.found) {
+    ui.note("uvx not found; document conversion will use the builtin backend");
+    return "auto";
+  }
+  return ui.select<DocumentsBackend>({
+    message: "Document conversion backend?",
+    options: [
+      { value: "auto", label: "auto (recommended)", hint: "prefer MarkItDown via uvx, fall back to builtin" },
+      { value: "markitdown", label: "markitdown", hint: "require MarkItDown; conversion fails without uvx" },
+      { value: "builtin", label: "builtin", hint: "always in-process TypeScript backend" },
+    ],
+    initialValue: "auto",
+  });
 }
