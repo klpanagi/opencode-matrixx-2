@@ -17,6 +17,8 @@ export type SetupDeps = {
   prompts?: typeof runSetupPrompts;
   statuses?: () => SetupStatuses;
   verify?: (spec: InstallSpec) => boolean;
+  isInstalled?: (spec: InstallSpec) => boolean;
+  binaries?: (name: string) => boolean;
 };
 
 export type SetupOptions = {

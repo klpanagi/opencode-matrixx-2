@@ -72,6 +72,7 @@ export function selectInstallable(
   missing: { name: string }[],
   platform: Platform,
   specs: InstallSpec[] = getInstallSpecs(),
+  isInstalled: (spec: InstallSpec) => boolean = verifyInstall,
 ): InstallSpec[] {
   const names = new Set(missing.map((dep) => dep.name));
   return specs.filter(
@@ -79,7 +80,7 @@ export function selectInstallable(
       names.has(spec.dep) &&
       !spec.optIn &&
       isPlatformCompatible(spec, platform) &&
-      !(hasVerification(spec) && verifyInstall(spec)),
+      !(hasVerification(spec) && isInstalled(spec)),
   );
 }
 
@@ -109,11 +110,12 @@ function tail(text: string, maxChars: number): string {
 export async function runDepInstall(
   spec: InstallSpec,
   runner: SpawnRunner,
-  opts: { dryRun: boolean; verify?: (spec: InstallSpec) => boolean },
+  opts: { dryRun: boolean; verify?: (spec: InstallSpec) => boolean; hasBinary?: (name: string) => boolean },
 ): Promise<InstallOutcome> {
   if (opts.dryRun) return { dep: spec.dep, status: "dry-run" };
 
-  if (spec.requires && !Bun.which(spec.requires)) {
+  const hasBinary = opts.hasBinary ?? ((name: string) => Boolean(Bun.which(name)));
+  if (spec.requires && !hasBinary(spec.requires)) {
     return { dep: spec.dep, status: "failed", detail: `missing ${spec.requires}` };
   }
 

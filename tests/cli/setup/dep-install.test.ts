@@ -66,6 +66,31 @@ describe("runDepInstall", () => {
     expect(calls).toHaveLength(0);
   });
 
+  test("injected hasBinary reporting a missing binary fails without spawning the runner", async () => {
+    //#given a spec requiring uvx and an injected binary probe that says it is absent
+    const spec: InstallSpec = { ...baseSpec, requires: "uvx" };
+    const calls: string[][] = [];
+    const runner = fakeRunner({ code: 0, stdout: "", stderr: "", timedOut: false }, calls);
+    //#when
+    const outcome = await runDepInstall(spec, runner, { dryRun: false, hasBinary: () => false });
+    //#then
+    expect(outcome.status).toBe("failed");
+    expect(outcome.detail).toContain("uvx");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("injected hasBinary reporting a present binary runs the runner", async () => {
+    //#given a spec requiring uvx and an injected binary probe that says it is present
+    const spec: InstallSpec = { ...baseSpec, requires: "uvx" };
+    const calls: string[][] = [];
+    const runner = fakeRunner({ code: 0, stdout: "", stderr: "", timedOut: false }, calls);
+    //#when
+    const outcome = await runDepInstall(spec, runner, { dryRun: false, hasBinary: () => true });
+    //#then
+    expect(outcome).toEqual({ dep: "ast-grep", status: "installed" });
+    expect(calls).toHaveLength(1);
+  });
+
   test("successful spawn with failing verification reports verification-failed", async () => {
     //#given a spec whose verifyPath does not exist
     const spec: InstallSpec = {

@@ -60,7 +60,11 @@ async function runSpecs(
   ui: Ui,
 ): Promise<void> {
   for (const spec of specs) {
-    const outcome = await runDepInstall(spec, runner, { dryRun: opts.dryRun, verify: opts.deps?.verify });
+    const outcome = await runDepInstall(spec, runner, {
+      dryRun: opts.dryRun,
+      verify: opts.deps?.verify,
+      hasBinary: opts.deps?.binaries,
+    });
     outcomes.push(outcome);
     if (isFailed(outcome)) {
       warnUi(ui, `Failed to install ${spec.dep}: ${outcome.detail ?? outcome.status}`);
@@ -103,7 +107,7 @@ export async function executeSetup(opts: SetupOptions): Promise<SetupResult> {
   const outcomes: InstallOutcome[] = [];
   const platform = getPlatform();
   const missingOptional = optional.filter((dep) => !dep.found);
-  let chosen = selectInstallable(missingOptional, platform);
+  let chosen = selectInstallable(missingOptional, platform, undefined, opts.deps?.isInstalled);
   if (opts.installOptional) chosen = dedupeSpecs([...chosen, ...optInSpecs(missingOptional, platform)]);
 
   const missingConsent = opts.nonInteractive === true && !opts.yes && !opts.dryRun;

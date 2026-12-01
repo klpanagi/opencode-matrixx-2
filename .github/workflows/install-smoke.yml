@@ -87,13 +87,17 @@ jobs:
           export HOME=$(mktemp -d)
           mkdir -p "$HOME/.config/opencode"
           echo "HOME=$HOME"
-          bun run dist/cli.js install --no-tui --claude=no --openai=no --gemini=no --copilot=no 2>&1 | tail -20
-          cat "$HOME/.config/opencode/opencode.json" 2>&1 | head -30
-          # install writes a file://...dist/index.js entry (no package-name string), so match dist/index.js
-          grep -q "dist/index.js" "$HOME/.config/opencode/opencode.json" || (echo "plugin entry not registered" && cat "$HOME/.config/opencode/opencode.json" && exit 1)
+          bun run dist/cli.js install --local --no-tui --claude=no --openai=no --gemini=no --copilot=no 2>&1 | tail -20
+          test -f "$HOME/.config/opencode/opencode.jsonc" || (echo "opencode.jsonc was not created" && ls -la "$HOME/.config/opencode" && exit 1)
+          cat "$HOME/.config/opencode/opencode.jsonc" | head -30
+          # --local install writes a file://...dist/index.js entry
+          grep -q "dist/index.js" "$HOME/.config/opencode/opencode.jsonc" || (echo "plugin entry not registered" && cat "$HOME/.config/opencode/opencode.jsonc" && exit 1)
           echo "plugin registration OK"
-          # Second run should detect already registered
-          bun run dist/cli.js install --no-tui --claude=no --openai=no --gemini=no --copilot=no 2>&1 | grep -q "already registered" && echo "idempotent OK"
+          # Second run must stay idempotent: exactly one Matrixx entry, no duplicates
+          bun run dist/cli.js install --local --no-tui --claude=no --openai=no --gemini=no --copilot=no 2>&1 | tail -5
+          COUNT=$(grep -o "dist/index.js" "$HOME/.config/opencode/opencode.jsonc" | wc -l | tr -d ' ')
+          test "$COUNT" = "1" || (echo "expected exactly one dist/index.js entry, found $COUNT" && cat "$HOME/.config/opencode/opencode.jsonc" && exit 1)
+          echo "idempotent OK ($COUNT entry)"
 
       - name: Test doctor categories
         run: |

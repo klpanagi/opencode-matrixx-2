@@ -385,6 +385,29 @@ describe("updatePluginEntries normalization", () => {
     expect(result.plugins).toEqual([otherEntry, "opencode-matrixx-v2"])
   })
 
+  test("keeps an unrelated file:// plugin even when its path contains a matrixx-like directory name", async () => {
+    //#given an existing local plugin whose directory name merely contains "matrixx"
+    const cfgPath = getOpenCodeConfigPath()
+    mkdirSync(join(sandbox, "xdg", "opencode"), { recursive: true })
+    const otherDir = join(sandbox, "opencode-matrixx-2", "plugins")
+    mkdirSync(otherDir, { recursive: true })
+    const otherFile = join(otherDir, "some-plugin.ts")
+    writeFileSync(otherFile, "export const plugin = () => ({})\n")
+    const otherEntry = `file://${otherFile}`
+    writeFileSync(cfgPath, JSON.stringify({ plugin: [otherEntry] }))
+
+    //#when ensuring the npm package
+    const result = await updatePluginEntries({
+      cwd: join(sandbox, "project"),
+      ensure: ["opencode-matrixx-v2"],
+      dryRun: false,
+      backup: true,
+    })
+
+    //#then the unrelated local plugin survives regardless of directory names
+    expect(result.plugins).toEqual([otherEntry, "opencode-matrixx-v2"])
+  })
+
   test("replaces a legacy @klpanagi scoped v1 id", async () => {
     //#given a scoped v1 id in the list
     const cfgPath = getOpenCodeConfigPath()

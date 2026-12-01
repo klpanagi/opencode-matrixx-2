@@ -53,13 +53,26 @@ function isLegacyPluginId(entry: string): boolean {
   return LEGACY_PLUGIN_IDS.some((id) => lower === id || lower.startsWith(`${id}@`))
 }
 
-/** A local `file://` entry for Matrixx that is not the one we are ensuring (or points at nothing). */
+/** True when `target` is a built Matrixx plugin entry (`<pkg>/dist/index.js` of an `opencode-matrixx*` package). */
+function isMatrixxDistEntry(target: string): boolean {
+  const normalized = target.replace(/\\/g, "/")
+  if (!normalized.endsWith("/dist/index.js")) return false
+  try {
+    const pkgPath = join(dirname(dirname(target)), "package.json")
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as { name?: unknown }
+    return typeof pkg.name === "string" && pkg.name.startsWith("opencode-matrixx")
+  } catch {
+    return false
+  }
+}
+
+/** A local `file://` entry that either points at nothing or is a different Matrixx build than the one we ensure. */
 function isStaleMatrixxFileEntry(entry: string, ensure: string[]): boolean {
   const lower = entry.toLowerCase()
   if (!lower.startsWith("file://")) return false
   if (ensure.includes(entry)) return false
-  if (lower.includes("matrixx")) return true
-  return !existsSync(entry.slice("file://".length))
+  const target = entry.slice("file://".length)
+  return !existsSync(target) || isMatrixxDistEntry(target)
 }
 
 function computeNextPlugins(existing: string[], ensure: string[], remove: string[]): string[] {

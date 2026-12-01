@@ -372,7 +372,15 @@ describe("executeSetup prewarm after install", () => {
     const result = await executeSetup({
       ...baseOpts(),
       prewarm: true,
-      deps: { ui, runner, statuses: statuses(["markitdown"]), doctor: passedDoctor, verify: () => true },
+      deps: {
+        ui,
+        runner,
+        statuses: statuses(["markitdown"]),
+        doctor: passedDoctor,
+        verify: () => true,
+        isInstalled: () => false,
+        binaries: () => true,
+      },
     });
 
     //#then the install ran, then a second runner call prewarmed with the 180s timeout
