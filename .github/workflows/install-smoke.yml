@@ -86,6 +86,10 @@ jobs:
         run: |
           export HOME=$(mktemp -d)
           mkdir -p "$HOME/.config/opencode"
+          # Pin the config dir: matrixx resolves it from OPENCODE_CONFIG_DIR, while
+          # os.homedir() on the runner can ignore an exported HOME.
+          export OPENCODE_CONFIG_DIR="$HOME/.config/opencode"
+          echo "config dir: $OPENCODE_CONFIG_DIR"
           # `install` is an alias for `setup`, which gates on the required CLI.
           # This step verifies config writing, so provide a stub that reports a
           # supported version instead of installing OpenCode from the network.
