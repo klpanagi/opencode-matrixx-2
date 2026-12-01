@@ -1,63 +1,135 @@
-import { describe, expect, mock, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as realDeps from "../../../src/cli/setup/deps";
-import type { DepStatus } from "../../../src/cli/setup/types";
+import type { DoctorReport } from "../../../src/cli/doctor/types";
+import type { SpawnResult } from "../../../src/cli/setup/dep-install";
+import { executeSetup } from "../../../src/cli/setup/index";
+import type { SetupOptions } from "../../../src/cli/setup/index";
+import type { Ui } from "../../../src/cli/setup/ui";
 
-const presentDeps: DepStatus[] = [
-  { name: "bun", required: true, found: true, version: "1.4.0", installHint: "" },
-  { name: "opencode", required: true, found: true, version: "1.0.150", installHint: "" },
-  { name: "git", required: true, found: true, version: "2.55.0", installHint: "" },
-];
+const REQUIRED_NAMES = ["bun", "opencode", "git"];
+const OPTIONAL_NAMES = ["headroom", "rtk", "dcp", "gitleaks", "ast-grep", "playwright", "markitdown"];
 
-mock.module("../../../src/cli/setup/deps", () => ({ ...realDeps, checkRequiredDeps: () => presentDeps }));
+let sandbox: string;
+let configDir: string;
+let prevXdg: string | undefined;
+let prevOpencodeDir: string | undefined;
 
-const { executeSetup } = await import("../../../src/cli/setup/index");
+beforeEach(() => {
+  sandbox = mkdtempSync(join(tmpdir(), "setup-"));
+  prevXdg = process.env.XDG_CONFIG_HOME;
+  prevOpencodeDir = process.env.OPENCODE_CONFIG_DIR;
+  configDir = join(sandbox, ".config", "opencode");
+  process.env.XDG_CONFIG_HOME = join(sandbox, ".config");
+  process.env.OPENCODE_CONFIG_DIR = configDir;
+});
+
+afterEach(() => {
+  if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+  else process.env.XDG_CONFIG_HOME = prevXdg;
+  if (prevOpencodeDir === undefined) delete process.env.OPENCODE_CONFIG_DIR;
+  else process.env.OPENCODE_CONFIG_DIR = prevOpencodeDir;
+  rmSync(sandbox, { recursive: true, force: true });
+});
+
+function makeDeps() {
+  const notes: string[] = [];
+  const ui: Ui = {
+    async confirm() {
+      return false;
+    },
+    async text(args) {
+      return args.initialValue ?? "";
+    },
+    async select(args) {
+      return (args.initialValue ?? "") as never;
+    },
+    async multiselect() {
+      return [];
+    },
+    note(message) {
+      notes.push(message);
+    },
+    spinner() {
+      return { start() {}, stop() {}, cancel() {}, error() {}, message() {}, clear() {} };
+    },
+    intro() {},
+    outro() {},
+    warn() {},
+  };
+  const status = (name: string, required: boolean) => ({ name, required, found: true, installHint: "" });
+  const runner = async (): Promise<SpawnResult> => ({ code: 0, stdout: "", stderr: "", timedOut: false });
+  const doctor = async (): Promise<DoctorReport> => ({
+    timestamp: new Date().toISOString(),
+    checks: [],
+    summary: { total: 0, passed: 0, warnings: 0, failed: 0 },
+  });
+  const deps: NonNullable<SetupOptions["deps"]> = {
+    ui,
+    runner,
+    doctor,
+    statuses: () => ({
+      required: REQUIRED_NAMES.map((name) => status(name, true)),
+      optional: OPTIONAL_NAMES.map((name) => status(name, false)),
+    }),
+  };
+  return { deps, notes };
+}
 
 describe("executeSetup --yes --dry-run", () => {
   test("does not write files in dryRun", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "setup-dry-"));
-    const orig = process.env.XDG_CONFIG_HOME;
-    process.env.XDG_CONFIG_HOME = dir;
-    const out = await executeSetup({ dryRun: true, yes: true });
-    expect(out).toContain("DRY RUN");
-    expect(existsSync(join(dir, "opencode", "matrixx.jsonc"))).toBe(false);
-    process.env.XDG_CONFIG_HOME = orig;
-    rmSync(dir, { recursive: true, force: true });
+    //#given
+    const { deps, notes } = makeDeps();
+
+    //#when
+    const result = await executeSetup({ dryRun: true, yes: true, skipPresets: true, deps });
+
+    //#then
+    expect(result.ok).toBe(true);
+    expect(existsSync(join(configDir, "matrixx.jsonc"))).toBe(false);
+    expect(existsSync(join(configDir, "matrixx.json"))).toBe(false);
+    expect(notes.join("\n")).toContain("dry run");
   });
 
-  test("creates matrixx.jsonc with --yes", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "setup-real-"));
-    const _orig = process.env.XDG_CONFIG_HOME;
-    process.env.XDG_CONFIG_HOME = dir;
-    const out = await executeSetup({ dryRun: false, yes: true });
-    expect(out).toContain("Setup Complete");
-    expect(out).toContain("matrixx");
-    const hasFile = existsSync(join(dir, "opencode", "matrixx.jsonc")) || existsSync(join(dir, "opencode", "matrixx.json"));
+  test("creates matrixx config with --yes", async () => {
+    //#given
+    const { deps } = makeDeps();
+
+    //#when
+    const result = await executeSetup({ dryRun: false, yes: true, skipPresets: true, deps });
+
+    //#then
+    expect(result.ok).toBe(true);
+    const hasFile = existsSync(join(configDir, "matrixx.jsonc")) || existsSync(join(configDir, "matrixx.json"));
     expect(hasFile).toBe(true);
-    rmSync(dir, { recursive: true, force: true });
   });
 
-  test("help path via executeSetup contains systems", async () => {
-    const out = await executeSetup({ dryRun: true, yes: true });
-    expect(out).toContain("tasks.enabled");
-    expect(out).toContain("headroom");
+  test("dependency report path via executeSetup contains systems", async () => {
+    //#given
+    const { deps, notes } = makeDeps();
+
+    //#when
+    await executeSetup({ dryRun: true, yes: true, skipPresets: true, deps });
+
+    //#then
+    expect(notes.join("\n")).toContain("headroom");
   });
 });
 
 describe("setup idempotency", () => {
-  test("re-run does not duplicate and creates backup", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "setup-idem-"));
-    const orig = process.env.XDG_CONFIG_HOME;
-    process.env.XDG_CONFIG_HOME = dir;
-    await executeSetup({ dryRun: false, yes: true });
-    await executeSetup({ dryRun: false, yes: true });
-    const { readdirSync } = await import("node:fs");
-    const files = readdirSync(join(dir, "opencode"));
-    const hasBak = files.some((f: string) => f.includes("matrixx") && f.includes(".bak."));
-    expect(hasBak).toBe(true);
-    process.env.XDG_CONFIG_HOME = orig;
-    rmSync(dir, { recursive: true, force: true });
+  test("re-run does not duplicate and creates no backup", async () => {
+    //#given
+    const { deps } = makeDeps();
+    mkdirSync(configDir, { recursive: true });
+
+    //#when
+    await executeSetup({ dryRun: false, yes: true, skipPresets: true, deps });
+    await executeSetup({ dryRun: false, yes: true, skipPresets: true, deps });
+
+    //#then
+    const files = readdirSync(configDir);
+    const hasBak = files.some((file) => file.includes("matrixx") && file.includes(".bak."));
+    expect(hasBak).toBe(false);
   });
 });

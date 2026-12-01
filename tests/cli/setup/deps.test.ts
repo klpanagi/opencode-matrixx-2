@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkOptionalDeps, checkRequiredDeps, getInstallCommand, getPlatform, isBunVersionOk, isOpenCodeVersionOk } from "../../../src/cli/setup/deps";
 
 describe("getPlatform", () => {
@@ -76,5 +79,35 @@ describe("markitdown optional dependency", () => {
     const md = deps.find((d) => d.name === "markitdown");
     expect(md).toBeDefined();
     expect(md?.required).toBe(false);
+  });
+});
+
+describe("dcp optional dependency detection", () => {
+  test("is found from the installed package file and missing when it is absent", () => {
+    //#given a config dir where the plugin is not installed
+    const dir = mkdtempSync(join(tmpdir(), "matrixx-dcp-deps-"));
+    const prev = process.env.OPENCODE_CONFIG_DIR;
+    try {
+      process.env.OPENCODE_CONFIG_DIR = dir;
+      //#when
+      const missing = checkOptionalDeps().find((dep) => dep.name === "dcp");
+      //#then it is reported missing
+      expect(missing?.found).toBe(false);
+
+      //#given the package lands in the config dir
+      const pkgDir = join(dir, "node_modules", "@tarquinen", "opencode-dcp");
+      mkdirSync(pkgDir, { recursive: true });
+      writeFileSync(join(pkgDir, "package.json"), '{"name":"@tarquinen/opencode-dcp","version":"3.2.1"}');
+
+      //#when re-checking
+      const found = checkOptionalDeps().find((dep) => dep.name === "dcp");
+      //#then it is reported found with the installed version
+      expect(found?.found).toBe(true);
+      expect(found?.version).toBe("3.2.1");
+    } finally {
+      if (prev === undefined) delete process.env.OPENCODE_CONFIG_DIR;
+      else process.env.OPENCODE_CONFIG_DIR = prev;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

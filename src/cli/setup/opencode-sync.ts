@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { getOpenCodeConfigDir } from "../../shared/config/opencode-config-dir";
-import { detectConfigFile, parseJsoncSafe } from "../../shared/text/jsonc-parser";
+import { detectOrPreferredConfigFile } from "../../shared/text/jsonc-parser";
+import { resolvePluginEntry, updatePluginEntries } from "../install/plugin-entry";
 import type { SetupState } from "./types";
 
 const CONTEXT_VARIANTS = ["context-mode", "@tarquinen/context-mode", "opencode-context-mode"];
@@ -9,66 +9,38 @@ const DCP_PLUGIN = "@tarquinen/opencode-dcp";
 
 export function resolveOpencodeConfigPath(): { format: "json" | "jsonc" | "none"; path: string } {
   const dir = getOpenCodeConfigDir({ binary: "opencode" });
-  return detectConfigFile(join(dir, "opencode"));
+  return detectOrPreferredConfigFile(join(dir, "opencode"));
 }
 
-function normalizePlugins(plugins: string[], state: SetupState): string[] {
-  const set = new Set(plugins);
-  const hasContext = CONTEXT_VARIANTS.some((v) => set.has(v));
+export function normalizePlugins(state: SetupState): { ensure: string[]; remove: string[] } {
+  const ensure: string[] = [];
+  const remove: string[] = [];
   if (state.contextMode) {
-    if (!hasContext) set.add("context-mode");
-    for (const v of CONTEXT_VARIANTS) {
-      if (v !== "context-mode" && set.has(v)) set.delete(v);
-    }
+    ensure.push("context-mode");
+    remove.push("@tarquinen/context-mode", "opencode-context-mode");
   } else {
-    for (const v of CONTEXT_VARIANTS) set.delete(v);
+    remove.push(...CONTEXT_VARIANTS);
   }
-  if (state.dcp.enabled) {
-    if (!set.has(DCP_PLUGIN)) {
-    }
-  }
-  return [...set];
+  if (state.dcp.enabled) ensure.push(DCP_PLUGIN);
+  return { ensure, remove };
 }
 
-export async function syncOpencodePlugins(state: SetupState, opts: { dryRun: boolean }): Promise<void> {
-  const { path: cfgPath } = resolveOpencodeConfigPath();
-  const dir = dirname(cfgPath);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-
-  let raw: Record<string, unknown> = {};
-  let existingContent: string | null = null;
-  if (existsSync(cfgPath)) {
-    existingContent = readFileSync(cfgPath, "utf-8");
-    const parsed = parseJsoncSafe<Record<string, unknown>>(existingContent);
-    if (parsed.data) raw = parsed.data;
-  } else {
-    const fallback = join(dir, "opencode.jsonc");
-    if (existsSync(fallback)) {
-      const c = readFileSync(fallback, "utf-8");
-      const p = parseJsoncSafe<Record<string, unknown>>(c);
-      if (p.data) raw = p.data;
-    }
-  }
-
-  const plugins = Array.isArray(raw.plugin) ? (raw.plugin as string[]) : [];
-  const nextPlugins = normalizePlugins(plugins, state);
-  const nextRaw = { ...raw, plugin: nextPlugins };
-
-  if (opts.dryRun) {
-    console.log("[dry-run] opencode plugin sync:", cfgPath);
-    console.log("  before:", JSON.stringify(plugins));
-    console.log("  after: ", JSON.stringify(nextPlugins));
-    return;
-  }
-
-  if (existingContent) {
-    const bak = `${cfgPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    writeFileSync(bak, existingContent);
-  }
-
-  const outPath = cfgPath.includes(".jsonc") || !existsSync(cfgPath) ? join(dir, "opencode.jsonc") : cfgPath;
-  if (JSON.stringify(plugins) === JSON.stringify(nextPlugins) && existsSync(outPath)) return;
-  writeFileSync(outPath, `${JSON.stringify(nextRaw, null, 2)}\n`);
+export async function syncOpencodePlugins(
+  state: SetupState,
+  opts: { dryRun: boolean; local?: boolean; cwd?: string },
+): Promise<{ path: string; changed: boolean; plugins: string[] }> {
+  const cwd = opts.cwd ?? process.cwd();
+  const { ensure, remove } = normalizePlugins(state);
+  const result = await updatePluginEntries({
+    cwd,
+    path: resolveOpencodeConfigPath().path,
+    local: opts.local === true,
+    ensure: [resolvePluginEntry(cwd, { local: opts.local === true }), ...ensure],
+    remove,
+    dryRun: opts.dryRun,
+    backup: true,
+  });
+  return { path: result.path, changed: result.changed, plugins: result.plugins };
 }
 
 export function hasContextModePlugin(plugins: string[]): boolean {

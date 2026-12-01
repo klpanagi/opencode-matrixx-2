@@ -4,8 +4,9 @@ import { type MatrixxConfig, MatrixxConfigSchema } from "../../config/schema/mat
 import type { ModelPresets } from "../../config/schema/model-presets";
 import { deepMerge } from "../../shared/config/deep-merge";
 import { getOpenCodeConfigDir } from "../../shared/config/opencode-config-dir";
+import { writeBackupFile } from "../../shared/io/secure-write";
 import { log } from "../../shared/runtime/logger";
-import { detectConfigFile, parseJsonc, parseJsoncSafe } from "../../shared/text/jsonc-parser";
+import { detectOrPreferredConfigFile, parseJsonc, parseJsoncSafe } from "../../shared/text/jsonc-parser";
 import type { SetupState } from "./types";
 
 export const PRESETS_FILENAME = "matrixx.presets.jsonc";
@@ -13,7 +14,7 @@ export const AGENTS_FILENAME = "matrixx.agents.jsonc";
 
 export function resolveMatrixxConfigPath(): { format: "json" | "jsonc" | "none"; path: string } {
   const dir = getOpenCodeConfigDir({ binary: "opencode" });
-  return detectConfigFile(join(dir, "matrixx"));
+  return detectOrPreferredConfigFile(join(dir, "matrixx"));
 }
 
 export function buildMatrixxConfig(state: SetupState, existing: MatrixxConfig | null): MatrixxConfig {
@@ -36,6 +37,12 @@ export function buildMatrixxConfig(state: SetupState, existing: MatrixxConfig | 
     ...(existing?.dcp as Record<string, unknown> ?? {}),
     enabled: state.dcp.enabled,
   } as unknown as MatrixxConfig["dcp"];
+  if (state.documentsBackend !== undefined) {
+    next.tool_gating = {
+      ...(existing?.tool_gating ?? {}),
+      documents_backend: state.documentsBackend,
+    };
+  }
   if (state.preset) {
     next.model_presets = {
       ...(existing?.model_presets ?? {}),
@@ -67,10 +74,11 @@ export function writePresetsFile(
     console.log(nextContent);
     return presetsPath;
   }
+  if (existsSync(presetsPath) && readFileSync(presetsPath, "utf-8") === nextContent) return presetsPath;
   if (!existsSync(dirname(presetsPath))) mkdirSync(dirname(presetsPath), { recursive: true });
   if (existsSync(presetsPath) && opts.backup) {
     const bak = `${presetsPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    writeFileSync(bak, readFileSync(presetsPath, "utf-8"));
+    writeBackupFile(bak, readFileSync(presetsPath, "utf-8"), presetsPath);
   }
   writeFileSync(presetsPath, nextContent);
   return presetsPath;
@@ -95,10 +103,11 @@ export function writeAgentsFile(
     console.log(nextContent);
     return agentsPath;
   }
+  if (existsSync(agentsPath) && readFileSync(agentsPath, 'utf-8') === nextContent) return agentsPath;
   if (!existsSync(dirname(agentsPath))) mkdirSync(dirname(agentsPath), { recursive: true });
   if (existsSync(agentsPath) && opts.backup) {
     const bak = `${agentsPath}.bak.${new Date().toISOString().replace(/[:.]/g, '-')}`;
-    writeFileSync(bak, readFileSync(agentsPath, 'utf-8'));
+    writeBackupFile(bak, readFileSync(agentsPath, 'utf-8'), agentsPath);
   }
   writeFileSync(agentsPath, nextContent);
   return agentsPath;
@@ -131,7 +140,7 @@ export function migrateAgentsToFile(
   const nextContent = `${JSON.stringify(parsed.success ? parsed.data : next, null, 2)}\n`;
   if (opts.backup) {
     const bak = `${configPath}.bak.${new Date().toISOString().replace(/[:.]/g, '-')}`;
-    writeFileSync(bak, readFileSync(configPath, 'utf-8'));
+    writeBackupFile(bak, readFileSync(configPath, 'utf-8'), configPath);
   }
   writeFileSync(configPath, nextContent);
   return { migrated: true, agentsPath };
@@ -160,7 +169,7 @@ export function migratePresetsToFile(
   const nextContent = `${JSON.stringify(parsed.success ? parsed.data : next, null, 2)}\n`;
   if (opts.backup) {
     const bak = `${configPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    writeFileSync(bak, readFileSync(configPath, "utf-8"));
+    writeBackupFile(bak, readFileSync(configPath, "utf-8"), configPath);
   }
   writeFileSync(configPath, nextContent);
   return { migrated: true, presetsPath };
@@ -182,14 +191,19 @@ export function previewDiff(existing: string, next: string): string {
   return out.join("\n");
 }
 
+function unknownTopLevelKeys(source: Record<string, unknown>, known: Record<string, unknown>): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  for (const key of Object.keys(source)) {
+    if (!(key in known)) extra[key] = source[key];
+  }
+  return extra;
+}
+
 export async function writeMatrixxConfig(
   targetPath: string,
   config: MatrixxConfig,
   opts: { dryRun: boolean; backup: boolean },
 ): Promise<void> {
-  const dir = dirname(targetPath);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-
   if (config.model_presets && Object.keys(config.model_presets).length > 0) {
     writePresetsFile(targetPath, config.model_presets, opts);
   }
@@ -217,22 +231,28 @@ export async function writeMatrixxConfig(
     return;
   }
 
-  if (existingContent && opts.backup) {
-    const bak = `${targetPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    writeFileSync(bak, existingContent);
-  }
-
+  let finalContent = nextContent;
   if (existingContent) {
     try {
-      const existing = parseJsonc<MatrixxConfig>(existingContent);
-      const merged = deepMerge(existing as unknown as Record<string, unknown>, config as unknown as Record<string, unknown>) as unknown as MatrixxConfig;
+      const existingRaw = parseJsonc<Record<string, unknown>>(existingContent);
+      const merged = deepMerge(existingRaw, config as unknown as Record<string, unknown>);
       const parsed = MatrixxConfigSchema.safeParse(merged);
-      if (parsed.success) {
-        writeFileSync(targetPath, `${JSON.stringify(parsed.data, null, 2)}\n`);
-        return;
-      }
+      const finalValue = parsed.success
+        ? { ...unknownTopLevelKeys(existingRaw, parsed.data as Record<string, unknown>), ...(parsed.data as Record<string, unknown>) }
+        : merged;
+      finalContent = `${JSON.stringify(finalValue, null, 2)}\n`;
     } catch {}
   }
 
-  writeFileSync(targetPath, nextContent);
+  if (existingContent !== null && finalContent === existingContent) return;
+
+  const dir = dirname(targetPath);
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+
+  if (existingContent && opts.backup) {
+    const bak = `${targetPath}.bak.${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    writeBackupFile(bak, existingContent, targetPath);
+  }
+
+  writeFileSync(targetPath, finalContent);
 }

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { getOpenCodeConfigPaths } from "../../../shared/config/opencode-config-dir"
 import { compareVersions } from "../../../shared/config/opencode-version"
@@ -41,10 +41,15 @@ function isMatrixxPlugin(entry: string): boolean {
   return false
 }
 
-function validateFilePlugin(entry: string): string | null {
+export function validateFilePlugin(entry: string): string | null {
   if (!entry.toLowerCase().startsWith("file://")) return null
   const filePath = entry.slice(7)
   if (!existsSync(filePath)) return `file:// target not found: ${filePath} → fix: reinstall or correct path`
+  // A local install registers the bundle itself (file://.../dist/index.js).
+  // Accept that shape directly instead of treating it as a plugin directory.
+  try {
+    if (statSync(filePath).isFile()) return null
+  } catch { void 0 }
   const distIndex = join(filePath, "dist", "index.js")
   const altIndex = join(filePath, "index.js")
   if (!existsSync(distIndex) && !existsSync(altIndex)) return `file:// target missing dist/index.js: ${filePath} → fix: run bun run build in plugin dir`

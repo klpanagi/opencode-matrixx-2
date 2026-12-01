@@ -64,3 +64,15 @@ export function detectConfigFile(basePath: string): {
   }
   return { format: "none", path: jsonPath }
 }
+
+export function detectOrPreferredConfigFile(
+  basePath: string,
+  preferred: "jsonc" | "json" = "jsonc",
+): {
+  format: "json" | "jsonc" | "none"
+  path: string
+} {
+  const detected = detectConfigFile(basePath)
+  if (detected.format !== "none") return detected
+  return { format: preferred, path: `${basePath}.${preferred}` }
+}
