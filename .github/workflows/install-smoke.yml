@@ -86,6 +86,13 @@ jobs:
         run: |
           export HOME=$(mktemp -d)
           mkdir -p "$HOME/.config/opencode"
+          # `install` is an alias for `setup`, which gates on the required CLI.
+          # This step verifies config writing, so provide a stub that reports a
+          # supported version instead of installing OpenCode from the network.
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\necho 1.2.3\n' > "$HOME/bin/opencode"
+          chmod +x "$HOME/bin/opencode"
+          export PATH="$HOME/bin:$PATH"
           echo "HOME=$HOME"
           bun run dist/cli.js install --local --no-tui --claude=no --openai=no --gemini=no --copilot=no 2>&1 | tail -20
           test -f "$HOME/.config/opencode/opencode.jsonc" || (echo "opencode.jsonc was not created" && ls -la "$HOME/.config/opencode" && exit 1)
