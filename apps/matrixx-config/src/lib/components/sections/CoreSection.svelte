@@ -18,7 +18,7 @@
   <h2 class="section-title">Core Configuration</h2>
   <p class="section-desc">Global settings, model defaults, and feature toggles.</p>
 
-  <FieldEditor label="Global Model" description="Override model for ALL agents and categories. Format: provider/model">
+  <FieldEditor label="Global Model" description="Fallback model for agents/categories with no explicit or preset model. Format: provider/model">
     <StringEditor
       value={config.global_model ?? ""}
       onChange={(v) => update("global_model", v || undefined)}
@@ -55,7 +55,7 @@
     />
   </FieldEditor>
 
-  <FieldEditor label="Legacy task flag" description="Deprecated fallback for tasks.enabled. Prefer the Tasks section." advanced>
+  <FieldEditor label="Legacy task flag (new_task_system_enabled)" description="Older alias for the task system switch. Prefer experimental.task_system or the Tasks section." advanced>
     <BooleanEditor
       value={config.new_task_system_enabled ?? false}
       onChange={(v) => update("new_task_system_enabled", v || undefined)}

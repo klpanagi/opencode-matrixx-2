@@ -84,11 +84,11 @@ are excluded from Prettier via `.prettierignore` — do not hand-edit them.
 
 The app reads/writes the user's real config files (never the repo's):
 
-| OS | Location |
-|----|----------|
-| Linux | `~/.config/opencode/` (or `$OPENCODE_CONFIG_DIR`) |
-| macOS | `~/Library/Application Support/ai.opencode.desktop/` |
-| Windows | `%APPDATA%/ai.opencode.desktop/` |
+| OS      | Location                                             |
+| ------- | ---------------------------------------------------- |
+| Linux   | `~/.config/opencode/` (or `$OPENCODE_CONFIG_DIR`)    |
+| macOS   | `~/Library/Application Support/ai.opencode.desktop/` |
+| Windows | `%APPDATA%/ai.opencode.desktop/`                     |
 
 Files: `matrixx.jsonc` (Matrixx plugin settings) and `opencode.jsonc`
 (OpenCode native settings). Writes validate first, rotate numbered `.bak`
@@ -112,13 +112,13 @@ Linux/macOS/Windows. Root CI never touches `apps/`.
 
 ## Troubleshooting
 
-| Symptom | Cause / Fix |
-|---------|-------------|
-| `GET /` → 500 `TypeError: css is not a function` | `@sveltejs/vite-plugin-svelte` v4 does not support Vite 6 (its peer range is `vite ^5`). Keep it at `^5`. |
-| `bun run lint` flags `schema.json` / `schema-version.ts` | These are generated — they belong in `.prettierignore`. Re-run `bun run sync:schema` instead of formatting them. |
-| Dev server 200 but empty/stale sections | Re-run `bun run sync:schema` — the bundled `schema.json` is older than the root schema. |
-| `cargo tauri dev` fails on Linux | Missing WebKit system libs: `sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev`. |
-| Window dies with `Gdk-Message: Error 71 ... Wayland display` | Broken display stack. Use `bun run dev:desktop` (retries via XWayland, else web fallback) or `GDK_BACKEND=x11 cargo tauri dev`. |
-| `Failed to create GBM buffer` / black window (VMs, headless GPUs) | `bun run dev:desktop` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` automatically. Manual: export it before `cargo tauri dev`. |
-| `command not found: tauri` | `cargo install tauri-cli --version "^2" --locked`, ensure `~/.cargo/bin` is on `PATH`. |
-| App can't find config dir | Override with the `OPENCODE_CONFIG_DIR` env var. |
+| Symptom                                                           | Cause / Fix                                                                                                                                                                       |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /` → 500 `TypeError: css is not a function`                  | `@sveltejs/vite-plugin-svelte` v4 does not support Vite 6 (its peer range is `vite ^5`). Keep it at `^5`.                                                                         |
+| `bun run lint` flags `schema.json` / `schema-version.ts`          | These are generated — they belong in `.prettierignore`. Re-run `bun run sync:schema` instead of formatting them.                                                                  |
+| Dev server 200 but empty/stale sections                           | Re-run `bun run sync:schema` — the bundled `schema.json` is older than the root schema.                                                                                           |
+| `cargo tauri dev` fails on Linux                                  | Missing WebKit system libs: `sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev`. |
+| Window dies with `Gdk-Message: Error 71 ... Wayland display`      | Broken display stack. Use `bun run dev:desktop` (retries via XWayland, else web fallback) or `GDK_BACKEND=x11 cargo tauri dev`.                                                   |
+| `Failed to create GBM buffer` / black window (VMs, headless GPUs) | `bun run dev:desktop` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` automatically. Manual: export it before `cargo tauri dev`.                                                          |
+| `command not found: tauri`                                        | `cargo install tauri-cli --version "^2" --locked`, ensure `~/.cargo/bin` is on `PATH`.                                                                                            |
+| App can't find config dir                                         | Override with the `OPENCODE_CONFIG_DIR` env var.                                                                                                                                  |

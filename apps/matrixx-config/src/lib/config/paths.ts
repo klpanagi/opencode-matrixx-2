@@ -40,14 +40,6 @@ export async function resolveConfigPaths(): Promise<ConfigPaths> {
   }
 }
 
-/**
- * Resolve paths synchronously using environment hints.
- * Useful for SSR or contexts where Tauri is unavailable.
- */
-export function resolveConfigPathsSync(): ConfigPaths {
-  return getFallbackPaths();
-}
-
 function getFallbackPaths(): ConfigPaths {
   const platform = getPlatform();
   const configDir = getDefaultConfigDir(platform);

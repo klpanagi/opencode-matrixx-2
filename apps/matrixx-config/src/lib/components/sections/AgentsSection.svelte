@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { ChevronDown, RotateCcw, Search } from "lucide-svelte"
   import { configStore } from "$lib/store/config-store"
+  import { AGENT_NAMES } from "$lib/config/validator"
   import type { AgentOverrideConfig } from "$lib/types"
   import FieldEditor from "$lib/components/config/FieldEditor.svelte"
   import StringEditor from "$lib/components/config/StringEditor.svelte"
@@ -7,16 +9,8 @@
   import EnumEditor from "$lib/components/config/EnumEditor.svelte"
   import NumberEditor from "$lib/components/config/NumberEditor.svelte"
   import ArrayEditor from "$lib/components/config/ArrayEditor.svelte"
-  import ThinkingEditor from "$lib/components/config/ThinkingEditor.svelte"
-  import PermissionEditor from "$lib/components/config/PermissionEditor.svelte"
-  import ToolsEditor from "$lib/components/config/ToolsEditor.svelte"
+  import PermissionsEditor from "$lib/components/config/PermissionsEditor.svelte"
   import FallbackChainEditor from "$lib/components/config/FallbackChainEditor.svelte"
-
-  const BUILTIN_AGENTS = [
-    "morpheus", "keymaker", "oracle", "merovingian", "operator", "trinity",
-    "construct", "seraph", "smith", "niobe", "cipher", "sentinel", "sati",
-    "bdd-contract", "build", "plan", "mouse", "OpenCode-Builder",
-  ] as const
 
   let config = $state(configStore.getSnapshot())
   configStore.subscribe((v) => (config = v))
@@ -30,26 +24,13 @@
     { value: "all", label: "All" },
   ]
 
-  const EFFORT_OPTIONS = [
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
-    { value: "xhigh", label: "X-High" },
-  ]
-
-  const VERBOSITY_OPTIONS = [
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
-  ]
-
   let filteredAgents = $derived(
-    BUILTIN_AGENTS.filter((a) =>
-      !searchQuery.trim() || a.toLowerCase().includes(searchQuery.toLowerCase()),
+    AGENT_NAMES.filter(
+      (a) => !searchQuery.trim() || a.toLowerCase().includes(searchQuery.trim().toLowerCase()),
     ),
   )
 
-  function toggleAgent(name: string) {
+  function toggle(name: string) {
     const next = new Set(expanded)
     if (next.has(name)) next.delete(name)
     else next.add(name)
@@ -61,249 +42,139 @@
   }
 
   function updateAgent(name: string, patch: Partial<AgentOverrideConfig>) {
-    const current = config.agents ?? {}
-    const agent = current[name] ?? {}
-    configStore.updateConfig((c) => ({
-      ...c,
-      agents: { ...c.agents, [name]: { ...agent, ...patch } },
-    }))
+    configStore.updateConfig((c) => {
+      const current = { ...(c.agents?.[name] ?? {}) }
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) delete current[key as keyof AgentOverrideConfig]
+        else (current as Record<string, unknown>)[key] = value
+      }
+      const agents = { ...(c.agents ?? {}) }
+      if (Object.keys(current).length === 0) delete agents[name]
+      else agents[name] = current
+      return { ...c, agents: Object.keys(agents).length > 0 ? agents : undefined }
+    })
+  }
+
+  function clearAgent(name: string) {
+    configStore.updateConfig((c) => {
+      const next = { ...(c.agents ?? {}) }
+      delete next[name]
+      return { ...c, agents: next }
+    })
+  }
+
+  function overrideCount(agent: AgentOverrideConfig): number {
+    return Object.values(agent).filter((v) => v !== undefined).length
   }
 </script>
 
 <div class="section">
-  <h2 class="section-title">Agents</h2>
-  <p class="section-desc">Override model, temperature, permissions, and other settings for each agent.</p>
-
-  <div class="search-bar">
-    <input
-      type="search"
-      bind:value={searchQuery}
-      class="search-input"
-      placeholder="Search agents..."
-      aria-label="Search agents"
-    />
-    <span class="search-count">{filteredAgents.length} agents</span>
-  </div>
+  <header class="section-head">
+    <div>
+      <h2>Agents</h2>
+      <p>Per-agent overrides. Unset fields inherit from the agent's category.</p>
+    </div>
+    <div class="search-bar">
+      <Search size={14} aria-hidden="true" />
+      <input
+        type="search"
+        bind:value={searchQuery}
+        class="search-input"
+        placeholder="Filter agents…"
+        aria-label="Filter agents"
+      />
+      <span class="search-count">{filteredAgents.length}</span>
+    </div>
+  </header>
 
   <div class="agent-list">
     {#each filteredAgents as name}
       {@const agent = getAgentConfig(name)}
       {@const isExpanded = expanded.has(name)}
+      {@const count = overrideCount(agent)}
       <div class="agent-card">
-        <button
-          class="agent-header"
-          onclick={() => toggleAgent(name)}
-          aria-expanded={isExpanded}
-        >
-          <div class="agent-info">
-            <span class="agent-name">{name}</span>
-            {#if agent.model}
-              <span class="agent-tier">{agent.model}</span>
-            {/if}
-            {#if agent.disable}
-              <span class="agent-badge agent-badge--disabled">Disabled</span>
-            {/if}
-          </div>
-          <span class="agent-chevron">{isExpanded ? "▲" : "▼"}</span>
+        <button class="agent-header" type="button" onclick={() => toggle(name)} aria-expanded={isExpanded}>
+          <span class="chevron" class:chevron--open={isExpanded}><ChevronDown size={15} aria-hidden="true" /></span>
+          <span class="agent-name">{name}</span>
+          {#if agent.model}<span class="tag tag--model">{agent.model}</span>{/if}
+          {#if count > 0}<span class="tag">{count} override{count === 1 ? "" : "s"}</span>{/if}
+          {#if agent.disabled}<span class="tag tag--danger">Disabled</span>{/if}
         </button>
-
         {#if isExpanded}
           <div class="agent-body">
-            <FieldEditor label="Model" description="Provider/model string override">
-              <StringEditor
-                value={agent.model ?? ""}
-                onChange={(v) => updateAgent(name, { model: v || undefined })}
-                label="Model"
-                placeholder="provider/model"
-                monospace
-              />
-            </FieldEditor>
+            <div class="body-toolbar">
+              <span class="body-hint">Edits apply to the “{name}” agent only.</span>
+              {#if count > 0}
+                <button class="clear-btn" type="button" onclick={() => clearAgent(name)}>
+                  <RotateCcw size={13} aria-hidden="true" /> Clear overrides
+                </button>
+              {/if}
+            </div>
 
-            <FieldEditor label="Variant" description="Model variant string (provider-specific)">
-              <StringEditor
-                value={agent.variant ?? ""}
-                onChange={(v) => updateAgent(name, { variant: v || undefined })}
-                label="Variant"
-                placeholder="variant…"
-                monospace
-              />
-            </FieldEditor>
+            <div class="two-col">
+              <FieldEditor label="Model" description="provider/model (deprecated: prefer category)">
+                <StringEditor value={agent.model ?? ""} onChange={(v) => updateAgent(name, { model: v || undefined })} label="Model" placeholder="provider/model" monospace />
+              </FieldEditor>
+              <FieldEditor label="Variant" description="Provider-specific model variant">
+                <StringEditor value={agent.variant ?? ""} onChange={(v) => updateAgent(name, { variant: v || undefined })} label="Variant" placeholder="e.g. high" monospace />
+              </FieldEditor>
+            </div>
 
-            <FieldEditor label="Category" description="Inherit model and settings from a category">
-              <StringEditor
-                value={agent.category ?? ""}
-                onChange={(v) => updateAgent(name, { category: v || undefined })}
-                label="Category"
-                placeholder="Category name…"
-                monospace
-              />
+            <FieldEditor label="Category" description="Inherit model and behaviour from a category">
+              <StringEditor value={agent.category ?? ""} onChange={(v) => updateAgent(name, { category: v || undefined })} label="Category" placeholder="construct" monospace />
             </FieldEditor>
 
             <FieldEditor label="Skills" description="Skill names injected into the agent prompt">
-              <ArrayEditor
-                value={agent.skills ?? []}
-                onChange={(v) => updateAgent(name, { skills: v.length > 0 ? v : undefined })}
-                label="Skills"
-                placeholder="Skill name…"
-              />
+              <ArrayEditor value={agent.skills ?? []} onChange={(v) => updateAgent(name, { skills: v.length > 0 ? v : undefined })} label="Skills" placeholder="Skill name…" />
             </FieldEditor>
 
-            <FieldEditor label="Temperature" description="Sampling temperature (0-2)">
-              <NumberEditor
-                value={agent.temperature ?? 0.1}
-                onChange={(v) => updateAgent(name, { temperature: v })}
-                label="Temperature"
-                min={0}
-                max={2}
-                step={0.05}
-                showSlider
-              />
+            <FieldEditor label="Description" description="Shown in agent listings">
+              <StringEditor value={agent.description ?? ""} onChange={(v) => updateAgent(name, { description: v || undefined })} label="Description" multiline />
             </FieldEditor>
 
-            <FieldEditor label="Mode" description="Agent invocation mode">
-              <EnumEditor
-                value={agent.mode ?? ""}
-                options={MODE_OPTIONS}
-                onChange={(v) => updateAgent(name, { mode: (v || undefined) as typeof agent.mode })}
-                label="Mode"
-                placeholder="Default"
-              />
+            <div class="two-col">
+              <FieldEditor label="Mode" description="How the agent can be invoked">
+                <EnumEditor value={agent.mode ?? ""} options={MODE_OPTIONS} onChange={(v) => updateAgent(name, { mode: (v || undefined) as AgentOverrideConfig["mode"] })} label="Mode" placeholder="Default" />
+              </FieldEditor>
+              <FieldEditor label="Steps" description="Max agentic steps (positive integer)" advanced>
+                <NumberEditor value={agent.steps ?? 1} onChange={(v) => updateAgent(name, { steps: v })} label="Steps" min={1} max={1000} step={1} />
+              </FieldEditor>
+            </div>
+
+            <FieldEditor label="Color" description="Agent badge color (#RRGGBB)" advanced>
+              <StringEditor value={agent.color ?? ""} onChange={(v) => updateAgent(name, { color: v || undefined })} label="Color" placeholder="#1E40AF" monospace />
             </FieldEditor>
 
-            <FieldEditor label="Disable" description="Disable this agent">
-              <BooleanEditor
-                value={agent.disable ?? false}
-                onChange={(v) => updateAgent(name, { disable: v || undefined })}
-                label="Disable agent"
-              />
+            <FieldEditor label="Disabled" description="Disable this agent entirely">
+              <BooleanEditor value={agent.disabled ?? false} onChange={(v) => updateAgent(name, { disabled: v || undefined })} label="Disable agent" />
             </FieldEditor>
 
-            <FieldEditor label="Prompt Append" description="Text to append to agent prompt. Supports file:// URIs." advanced>
+            <FieldEditor label="System prompt" description="Replace the agent system prompt" advanced>
+              <StringEditor value={agent.system ?? ""} onChange={(v) => updateAgent(name, { system: v || undefined })} label="System prompt" multiline monospace />
+            </FieldEditor>
+
+            <FieldEditor label="System append" description="Append to the system prompt. Supports file:// URIs" advanced>
+              <StringEditor value={agent.system_append ?? ""} onChange={(v) => updateAgent(name, { system_append: v || undefined })} label="System append" multiline monospace />
+            </FieldEditor>
+
+            <FieldEditor label="Permissions" description="Ordered allow / ask / deny rules" advanced>
+              <PermissionsEditor value={agent.permissions} onChange={(v) => updateAgent(name, { permissions: v.length > 0 ? v : undefined })} label="Agent permissions" />
+            </FieldEditor>
+
+            <FieldEditor label="Fallback chain" description="Model fallback chain for this agent" advanced>
+              <FallbackChainEditor value={agent.fallbackChain} onChange={(v) => updateAgent(name, { fallbackChain: v })} />
+            </FieldEditor>
+
+            <FieldEditor label="Request options (JSON)" description="Provider request settings, headers and body" advanced>
               <StringEditor
-                value={agent.prompt_append ?? ""}
-                onChange={(v) => updateAgent(name, { prompt_append: v || undefined })}
-                label="Prompt append"
-                multiline
-                monospace
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Description" description="Agent description" advanced>
-              <StringEditor
-                value={agent.description ?? ""}
-                onChange={(v) => updateAgent(name, { description: v || undefined })}
-                label="Description"
-                multiline
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Color" description="Agent color (hex)" advanced>
-              <StringEditor
-                value={agent.color ?? ""}
-                onChange={(v) => updateAgent(name, { color: v || undefined })}
-                label="Color"
-                placeholder="#RRGGBB"
-                monospace
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Max Tokens" description="Maximum response tokens" advanced>
-              <NumberEditor
-                value={agent.maxTokens ?? 4096}
-                onChange={(v) => updateAgent(name, { maxTokens: v })}
-                label="Max tokens"
-                min={256}
-                max={128000}
-                step={1024}
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Reasoning Effort" description="OpenAI reasoning effort level" advanced>
-              <EnumEditor
-                value={agent.reasoningEffort ?? ""}
-                options={EFFORT_OPTIONS}
-                onChange={(v) => updateAgent(name, { reasoningEffort: (v || undefined) as typeof agent.reasoningEffort })}
-                label="Reasoning effort"
-                placeholder="Default"
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Top P" description="Nucleus sampling threshold (0-1)" advanced>
-              <NumberEditor
-                value={agent.top_p ?? 1}
-                onChange={(v) => updateAgent(name, { top_p: v })}
-                label="Top P"
-                min={0}
-                max={1}
-                step={0.05}
-                showSlider
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Prompt" description="Full prompt override (replaces built-in prompt)" advanced>
-              <StringEditor
-                value={agent.prompt ?? ""}
-                onChange={(v) => updateAgent(name, { prompt: v || undefined })}
-                label="Prompt"
-                multiline
-                monospace
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Tools" description="Per-tool enable/disable overrides" advanced>
-              <ToolsEditor
-                value={agent.tools}
-                onChange={(v) => updateAgent(name, { tools: v })}
-                label="Agent tools"
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Permission" description="Tool permission policy per capability" advanced>
-              <PermissionEditor
-                value={agent.permission}
-                onChange={(v) => updateAgent(name, { permission: v })}
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Thinking" description="Extended thinking config (Anthropic)" advanced>
-              <ThinkingEditor
-                value={agent.thinking}
-                onChange={(v) => updateAgent(name, { thinking: v })}
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Fallback chain" description="Custom model fallback chain for this agent" advanced>
-              <FallbackChainEditor
-                value={agent.fallbackChain}
-                onChange={(v) => updateAgent(name, { fallbackChain: v })}
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Provider Options (JSON)" description="Provider-specific options passed to the SDK" advanced>
-              <StringEditor
-                value={agent.providerOptions ? JSON.stringify(agent.providerOptions, null, 2) : ""}
+                value={agent.request ? JSON.stringify(agent.request, null, 2) : ""}
                 onChange={(v) => {
-                  if (!v.trim()) {
-                    updateAgent(name, { providerOptions: undefined })
-                    return
-                  }
-                  try {
-                    updateAgent(name, { providerOptions: JSON.parse(v) as Record<string, unknown> })
-                  } catch { /* keep draft */ }
+                  if (!v.trim()) { updateAgent(name, { request: undefined }); return }
+                  try { updateAgent(name, { request: JSON.parse(v) }) } catch { /* keep draft */ }
                 }}
-                label="Provider options"
+                label="Request options"
                 multiline
                 monospace
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Text Verbosity" description="Text verbosity level" advanced>
-              <EnumEditor
-                value={agent.textVerbosity ?? ""}
-                options={VERBOSITY_OPTIONS}
-                onChange={(v) => updateAgent(name, { textVerbosity: (v || undefined) as typeof agent.textVerbosity })}
-                label="Text verbosity"
-                placeholder="Default"
               />
             </FieldEditor>
           </div>
@@ -314,129 +185,87 @@
 </div>
 
 <style>
-  .section {
-    max-width: 48rem;
+  .section { max-width: 52rem; }
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
   }
-
-  .section-title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--color-text-primary);
-    margin: 0 0 0.25rem;
-  }
-
-  .section-desc {
-    font-size: 0.875rem;
-    color: var(--color-text-secondary);
-    margin: 0 0 1rem;
-  }
-
+  .section-head h2 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text); }
+  .section-head p { margin: 0.2rem 0 0; font-size: 0.8125rem; color: var(--text-secondary); }
   .search-bar {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
+    gap: 0.375rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text-muted);
   }
-
   .search-input {
-    flex: 1;
-    max-width: 20rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: 0.375rem;
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-    font-size: 0.875rem;
-  }
-
-  .search-input:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
-  }
-
-  .search-count {
+    border: none;
+    background: transparent;
+    color: var(--text);
     font-size: 0.8125rem;
-    color: var(--color-text-secondary);
+    outline: none;
+    width: 10rem;
   }
-
-  .agent-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
+  .search-count { font-size: 0.6875rem; color: var(--text-muted); }
+  .agent-list { display: flex; flex-direction: column; gap: 0.5rem; }
   .agent-card {
-    border: 1px solid var(--color-border);
-    border-radius: 0.5rem;
-    background: var(--color-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
     overflow: hidden;
   }
-
   .agent-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 0.5rem;
     width: 100%;
-    padding: 0.75rem 1rem;
+    padding: 0.6rem 0.75rem;
     border: none;
     background: none;
     cursor: pointer;
     font-family: inherit;
     text-align: left;
   }
-
-  .agent-header:hover {
-    background: oklch(0.96 0 0);
+  .agent-header:hover { background: var(--hover); }
+  .chevron { display: inline-flex; color: var(--text-muted); transition: transform 0.15s ease; }
+  .chevron--open { transform: rotate(0deg); }
+  .chevron:not(.chevron--open) { transform: rotate(-90deg); }
+  .agent-name { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+  .tag {
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    font-size: 0.625rem;
+    color: var(--text-secondary);
+    font-family: ui-monospace, monospace;
   }
-
-  .agent-header:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
-  }
-
-  .agent-info {
-    display: flex;
+  .tag--model { color: var(--primary); border-color: var(--border-accent); }
+  .tag--danger { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+  .agent-body { padding: 0.75rem; border-top: 1px solid var(--border); background: var(--bg-subtle); }
+  .body-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+  .body-hint { font-size: 0.6875rem; color: var(--text-muted); }
+  .clear-btn {
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-  }
-
-  .agent-name {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--color-text-primary);
-  }
-
-  .agent-tier {
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-secondary);
     font-size: 0.6875rem;
-    font-weight: 500;
-    padding: 0.125rem 0.375rem;
-    border-radius: 0.25rem;
-    background: oklch(0.55 0.18 265 / 0.1);
-    color: var(--color-accent);
-    text-transform: uppercase;
+    cursor: pointer;
   }
-
-  .agent-badge {
-    font-size: 0.6875rem;
-    padding: 0.125rem 0.375rem;
-    border-radius: 0.25rem;
-    text-transform: uppercase;
-    font-weight: 500;
-  }
-
-  .agent-badge--disabled {
-    background: oklch(0.92 0.03 25 / 0.3);
-    color: oklch(0.5 0.15 25);
-  }
-
-  .agent-chevron {
-    font-size: 0.6875rem;
-    color: var(--color-text-secondary);
-  }
-
-  .agent-body {
-    padding: 0 1rem 0.75rem;
-    border-top: 1px solid var(--color-border);
-    padding-top: 0.75rem;
-  }
+  .clear-btn:hover { color: var(--danger); border-color: var(--danger); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  @media (max-width: 720px) { .two-col { grid-template-columns: 1fr; } }
 </style>

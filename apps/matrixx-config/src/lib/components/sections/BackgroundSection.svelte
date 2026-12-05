@@ -59,15 +59,6 @@
   <FieldEditor label="Consecutive Threshold" advanced>
     <NumberEditor value={config.background_task?.circuitBreaker?.consecutiveThreshold ?? 5} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, circuitBreaker: { ...c.background_task?.circuitBreaker, consecutiveThreshold: v } } }))} label="Threshold" min={5} max={100} step={1} />
   </FieldEditor>
-  <FieldEditor label="Nested Admission" description="Prevents self-deadlock for managed children" advanced>
-    <BooleanEditor value={config.background_task?.nestedAdmission?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, nestedAdmission: { ...c.background_task?.nestedAdmission, enabled: v } } }))} label="Nested" />
-  </FieldEditor>
-  <FieldEditor label="Nested Mode" advanced>
-    <EnumEditor value={config.background_task?.nestedAdmission?.mode ?? ""} options={[{ value: "bypass", label: "Bypass" }, { value: "reserve", label: "Reserve" }]} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, nestedAdmission: { ...c.background_task?.nestedAdmission, mode: (v || undefined) as "bypass" | "reserve" | undefined } } }))} label="Nested mode" placeholder="Default" />
-  </FieldEditor>
-  <FieldEditor label="Nested Max Depth (1-5)" advanced>
-    <NumberEditor value={config.background_task?.nestedAdmission?.maxDepth ?? 2} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, nestedAdmission: { ...c.background_task?.nestedAdmission, maxDepth: v } } }))} label="Depth" min={1} max={5} step={1} showSlider />
-  </FieldEditor>
   <FieldEditor label="Wake Interval (ms)" advanced>
     <NumberEditor value={config.background_task?.wakeScheduler?.intervalMs ?? 300000} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, wakeScheduler: { ...c.background_task?.wakeScheduler, intervalMs: v } } }))} label="Interval" min={60000} max={3600000} step={60000} />
   </FieldEditor>
@@ -76,9 +67,6 @@
   </FieldEditor>
   <FieldEditor label="Job Strategy" advanced>
     <EnumEditor value={config.background_task?.jobBoard?.strategy ?? ""} options={[{ value: "latest", label: "Latest" }, { value: "checkpoint-compatible", label: "Checkpoint compatible" }]} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, jobBoard: { ...c.background_task?.jobBoard, strategy: (v || undefined) as "latest" | "checkpoint-compatible" | undefined } } }))} label="Strategy" placeholder="Default (latest)" />
-  </FieldEditor>
-  <FieldEditor label="Admission Timeout (ms)" description="0 means unbounded" advanced>
-    <NumberEditor value={config.background_task?.admissionTimeoutMs ?? 0} onChange={(v) => bg({ admissionTimeoutMs: v })} label="Admission" min={0} max={3600000} step={60000} />
   </FieldEditor>
   <FieldEditor label="Wall-Clock Timeout (ms)" description="0 means off" advanced>
     <NumberEditor value={config.background_task?.wallClockTimeoutMs ?? 0} onChange={(v) => bg({ wallClockTimeoutMs: v })} label="Wall clock" min={0} max={2147483647} step={60000} />

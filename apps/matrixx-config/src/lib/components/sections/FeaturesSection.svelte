@@ -15,10 +15,6 @@
     { value: "dev-browser", label: "Dev Browser" },
     { value: "playwright-cli", label: "Playwright CLI" },
   ]
-  const WEBSEARCH_OPTIONS = [
-    { value: "exa", label: "Exa" },
-    { value: "tavily", label: "Tavily" },
-  ]
   const TMUX_OPTIONS = [
     { value: "main-horizontal", label: "Main horizontal" },
     { value: "main-vertical", label: "Main vertical" },
@@ -49,7 +45,7 @@
   <FieldEditor label="Truncate All Tool Outputs" advanced>
     <BooleanEditor value={config.experimental?.truncate_all_tool_outputs ?? false} onChange={(v) => exp({ truncate_all_tool_outputs: v || undefined })} label="Truncate all" />
   </FieldEditor>
-  <FieldEditor label="Legacy Task System Flag" description="Deprecated fallback for tasks.enabled" advanced>
+  <FieldEditor label="Task System (experimental.task_system)" description="Legacy toggle for the task system; prefer the Tasks section" advanced>
     <BooleanEditor value={config.experimental?.task_system ?? true} onChange={(v) => exp({ task_system: v })} label="Task system" />
   </FieldEditor>
   <FieldEditor label="Plugin Load Timeout (ms)" advanced>
@@ -84,6 +80,9 @@
   <FieldEditor label="Force Notifications" advanced>
     <BooleanEditor value={config.notification?.force_enable ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, notification: { ...c.notification, force_enable: v || undefined } }))} label="Force notifications" />
   </FieldEditor>
+  <FieldEditor label="Persistent Injection Notices" description="Keep context-injection notices visible until dismissed" advanced>
+    <BooleanEditor value={config.notification?.injection_notices?.persistent ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, notification: { ...c.notification, injection_notices: { ...c.notification?.injection_notices, persistent: v || undefined } } }))} label="Persistent injection notices" />
+  </FieldEditor>
   <FieldEditor label="Babysitting Timeout (ms)" advanced>
     <NumberEditor value={config.babysitting?.timeout_ms ?? 120000} onChange={(v) => configStore.updateConfig((c) => ({ ...c, babysitting: { timeout_ms: v } }))} label="Babysit timeout" min={10000} max={3600000} step={10000} />
   </FieldEditor>
@@ -94,9 +93,6 @@
   <h3 class="group">Providers & Terminal</h3>
   <FieldEditor label="Browser Automation" description="Provider for the playwright skill">
     <EnumEditor value={config.browser_automation_engine?.provider ?? ""} options={BROWSER_OPTIONS} onChange={(v) => configStore.updateConfig((c) => ({ ...c, browser_automation_engine: { provider: (v || undefined) as "playwright" | "agent-browser" | "dev-browser" | "playwright-cli" | undefined } }))} label="Browser provider" placeholder="Default (playwright)" />
-  </FieldEditor>
-  <FieldEditor label="Websearch Provider" description="Exa works without a key; Tavily needs TAVILY_API_KEY">
-    <EnumEditor value={config.websearch?.provider ?? ""} options={WEBSEARCH_OPTIONS} onChange={(v) => configStore.updateConfig((c) => ({ ...c, websearch: { provider: (v || undefined) as "exa" | "tavily" | undefined } }))} label="Websearch" placeholder="Default (exa)" />
   </FieldEditor>
   <FieldEditor label="Tmux Enabled">
     <BooleanEditor value={config.tmux?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, tmux: { ...c.tmux, enabled: v } }))} label="Tmux" />
