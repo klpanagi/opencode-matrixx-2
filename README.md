@@ -4,6 +4,8 @@
 
 **A multi-model agent team for [OpenCode](https://opencode.ai/docs).**
 
+<img src=".github/assets/matrixx_thematic.png" alt="Matrixx — one orchestrator commanding a team of specialist agents for OpenCode" width="100%" />
+
 [![npm](https://img.shields.io/npm/v/opencode-matrixx-v2.svg)](https://www.npmjs.com/package/opencode-matrixx-v2)
 [![License: SUL-1.0](https://img.shields.io/badge/license-SUL--1.0-blue.svg)](LICENSE.md)
 [![Built for OpenCode](https://img.shields.io/badge/built_for-OpenCode-black.svg)](https://opencode.ai/docs)
