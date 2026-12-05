@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronDown } from "lucide-svelte"
   import { configStore } from "$lib/store/config-store"
   import type { DcpProfileDefinition } from "$lib/types"
   import FieldEditor from "$lib/components/config/FieldEditor.svelte"
@@ -11,7 +12,10 @@
   let config = $state(configStore.getSnapshot())
   configStore.subscribe((v) => (config = v))
 
-  let expanded = $state<Set<string>>(new Set(["balanced"]))
+  // svelte-ignore state_referenced_locally (initial accordion snapshot)
+  let expanded = $state<Set<string>>(
+    new Set(config.dcp?.default_profile ? [config.dcp.default_profile] : []),
+  )
   let newProfile = $state("")
 
   const PRUNE_OPTIONS = [
@@ -80,9 +84,11 @@
     </div>
     {#each Object.entries(profiles()) as [pname, p]}
       <div class="preset-card">
-        <button class="preset-header" type="button" onclick={() => toggle(pname)}>
+        <button class="preset-header" type="button" onclick={() => toggle(pname)} aria-expanded={expanded.has(pname)}>
           <span class="preset-name">{pname}</span>
-          <span class="preset-chevron">{expanded.has(pname) ? "▲" : "▼"}</span>
+          <span class="preset-chevron" class:preset-chevron--open={expanded.has(pname)}>
+            <ChevronDown size={15} aria-hidden="true" />
+          </span>
         </button>
         {#if expanded.has(pname)}
           <div class="preset-body">
@@ -130,6 +136,24 @@
       </div>
     {/each}
   </FieldEditor>
+  <FieldEditor label="Watchdog" description="Warns when context usage stays above the threshold; can trigger compression" advanced>
+    <BooleanEditor value={config.dcp?.watchdog?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, watchdog: { ...c.dcp?.watchdog, enabled: v } } }))} label="Watchdog enabled" />
+    <div class="split">
+      <FieldEditor label="Above (%)" description="Usage percent that starts the warning">
+        <NumberEditor value={config.dcp?.watchdog?.abovePercent ?? 25} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, watchdog: { ...c.dcp?.watchdog, abovePercent: v } } }))} label="Above percent" min={1} max={95} step={1} />
+      </FieldEditor>
+      <FieldEditor label="Target (%)" description="Usage percent the watchdog aims for">
+        <NumberEditor value={config.dcp?.watchdog?.targetPercent ?? 10} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, watchdog: { ...c.dcp?.watchdog, targetPercent: v } } }))} label="Target percent" min={1} max={94} step={1} />
+      </FieldEditor>
+    </div>
+    <FieldEditor label="Cooldown (turns)" description="Minimum turns between watchdog actions">
+      <NumberEditor value={config.dcp?.watchdog?.cooldownTurns ?? 2} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, watchdog: { ...c.dcp?.watchdog, cooldownTurns: v } } }))} label="Cooldown turns" min={1} max={100} step={1} />
+    </FieldEditor>
+    <FieldEditor label="Keyword trigger" description="Also allow explicit keyword-triggered compression">
+      <BooleanEditor value={config.dcp?.watchdog?.keywordTrigger?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, watchdog: { ...c.dcp?.watchdog, keywordTrigger: { ...c.dcp?.watchdog?.keywordTrigger, enabled: v } } } }))} label="Keyword trigger" />
+      <ArrayEditor value={config.dcp?.watchdog?.keywordTrigger?.keywords ?? []} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, watchdog: { ...c.dcp?.watchdog, keywordTrigger: { ...c.dcp?.watchdog?.keywordTrigger, keywords: v.length > 0 ? v : undefined } } } }))} label="Keyword list" placeholder="dcp-compress…" />
+    </FieldEditor>
+  </FieldEditor>
 </div>
 
 <style>
@@ -142,6 +166,14 @@
   .preset-card { border: 1px solid var(--color-border); border-radius: 0.5rem; margin-bottom: 0.5rem; overflow: hidden; }
   .preset-header { display: flex; justify-content: space-between; width: 100%; padding: 0.625rem 0.875rem; border: none; background: none; cursor: pointer; font-family: inherit; }
   .preset-name { font-weight: 600; font-family: monospace; font-size: 0.875rem; }
-  .preset-chevron { font-size: 0.6875rem; color: var(--color-text-secondary); }
+  .preset-chevron {
+    display: inline-flex;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+    transform: rotate(-90deg);
+  }
+  .preset-chevron--open {
+    transform: rotate(0deg);
+  }
   .preset-body { padding: 0 0.875rem 0.75rem; border-top: 1px solid var(--color-border); padding-top: 0.75rem; }
 </style>

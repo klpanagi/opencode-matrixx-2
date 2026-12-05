@@ -1,37 +1,50 @@
 <script lang="ts">
+  import { ChevronDown, RotateCcw } from "lucide-svelte"
   import { configStore } from "$lib/store/config-store"
   import type { CategoryConfig } from "$lib/types"
   import FieldEditor from "$lib/components/config/FieldEditor.svelte"
   import StringEditor from "$lib/components/config/StringEditor.svelte"
   import BooleanEditor from "$lib/components/config/BooleanEditor.svelte"
-  import EnumEditor from "$lib/components/config/EnumEditor.svelte"
   import NumberEditor from "$lib/components/config/NumberEditor.svelte"
   import ArrayEditor from "$lib/components/config/ArrayEditor.svelte"
-  import ThinkingEditor from "$lib/components/config/ThinkingEditor.svelte"
-  import ToolsEditor from "$lib/components/config/ToolsEditor.svelte"
+  import PermissionsEditor from "$lib/components/config/PermissionsEditor.svelte"
 
   const BUILTIN_CATEGORIES = [
-    "construct", "source", "rabbit-hole", "glitch",
-    "bullet-time", "blue-pill", "the-one", "transmission",
+    "construct",
+    "source",
+    "rabbit-hole",
+    "glitch",
+    "bullet-time",
+    "blue-pill",
+    "the-one",
+    "transmission",
   ] as const
 
   let config = $state(configStore.getSnapshot())
   configStore.subscribe((v) => (config = v))
-
   let expanded = $state<Set<string>>(new Set())
+  let newCategory = $state("")
+  let extraCategories = $state<string[]>([])
 
-  const EFFORT_OPTIONS = [
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
-    { value: "xhigh", label: "X-High" },
-  ]
+  const categoryNames = $derived([
+    ...new Set([
+      ...BUILTIN_CATEGORIES,
+      ...Object.keys(config.categories ?? {}),
+      ...extraCategories,
+    ]),
+  ])
 
-  const VERBOSITY_OPTIONS = [
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
-  ]
+  function addCategory() {
+    const name = newCategory.trim()
+    if (!name) return
+    if (!extraCategories.includes(name)) {
+      extraCategories = [...extraCategories, name]
+    }
+    const next = new Set(expanded)
+    next.add(name)
+    expanded = next
+    newCategory = ""
+  }
 
   function toggle(name: string) {
     const next = new Set(expanded)
@@ -45,197 +58,147 @@
   }
 
   function updateCategory(name: string, patch: Partial<CategoryConfig>) {
-    const current = config.categories ?? {}
-    const cat = current[name] ?? {}
-    configStore.updateConfig((c) => ({
-      ...c,
-      categories: { ...c.categories, [name]: { ...cat, ...patch } },
-    }))
+    configStore.updateConfig((c) => {
+      const current = { ...(c.categories?.[name] ?? {}) }
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) delete current[key as keyof CategoryConfig]
+        else (current as Record<string, unknown>)[key] = value
+      }
+      const categories = { ...(c.categories ?? {}) }
+      if (Object.keys(current).length === 0) delete categories[name]
+      else categories[name] = current
+      return {
+        ...c,
+        categories: Object.keys(categories).length > 0 ? categories : undefined,
+      }
+    })
+  }
+
+  function clearCategory(name: string) {
+    configStore.updateConfig((c) => {
+      const next = { ...(c.categories ?? {}) }
+      delete next[name]
+      return { ...c, categories: next }
+    })
+  }
+
+  function overrideCount(cat: CategoryConfig): number {
+    return Object.values(cat).filter((v) => v !== undefined).length
   }
 </script>
 
 <div class="section">
-  <h2 class="section-title">Categories</h2>
-  <p class="section-desc">Domain-specific task delegation categories with model and behavior overrides.</p>
+  <header class="section-head">
+    <h2>Categories</h2>
+    <p>Model and behaviour overrides for the eight task-delegation categories.</p>
+  </header>
 
+  <div class="add-row">
+    <input
+      class="search-input"
+      bind:value={newCategory}
+      placeholder="Add a category override…"
+      aria-label="New category name"
+    />
+    <button class="add-btn" type="button" onclick={addCategory} disabled={!newCategory.trim()}>
+      Add category
+    </button>
+  </div>
   <div class="category-list">
-    {#each BUILTIN_CATEGORIES as name}
+    {#each categoryNames as name}
       {@const cat = getCategoryConfig(name)}
       {@const isExpanded = expanded.has(name)}
+      {@const count = overrideCount(cat)}
       <div class="category-card">
-        <button
-          class="category-header"
-          onclick={() => toggle(name)}
-          aria-expanded={isExpanded}
-        >
-          <div class="category-info">
+        <button class="category-header" type="button" onclick={() => toggle(name)} aria-expanded={isExpanded}>
+          <span class="left">
+            <span class="chevron" class:chevron--open={isExpanded}><ChevronDown size={15} aria-hidden="true" /></span>
             <span class="category-name">{name}</span>
-            {#if cat.model}
-              <span class="category-tier">{cat.model}</span>
-            {/if}
-            {#if cat.disable}
-              <span class="cat-badge cat-badge--disabled">Disabled</span>
-            {/if}
-            {#if cat.is_unstable_agent}
-              <span class="cat-badge cat-badge--unstable">Unstable</span>
-            {/if}
-          </div>
-          <span class="cat-chevron">{isExpanded ? "▲" : "▼"}</span>
+            {#if cat.model}<span class="tag tag--model">{cat.model}</span>{/if}
+            {#if count > 0}<span class="tag">{count} override{count === 1 ? "" : "s"}</span>{/if}
+            {#if cat.disabled}<span class="tag tag--danger">Disabled</span>{/if}
+            {#if cat.is_unstable_agent}<span class="tag tag--warn">Unstable</span>{/if}
+          </span>
         </button>
-
         {#if isExpanded}
           <div class="category-body">
-            <FieldEditor label="Description">
-              <StringEditor
-                value={cat.description ?? ""}
-                onChange={(v) => updateCategory(name, { description: v || undefined })}
-                label="Description"
-                multiline
-              />
+            <div class="body-toolbar">
+              <span class="body-hint">Applies to every agent using the “{name}” category.</span>
+              {#if count > 0}
+                <button class="clear-btn" type="button" onclick={() => clearCategory(name)}>
+                  <RotateCcw size={13} aria-hidden="true" /> Clear overrides
+                </button>
+              {/if}
+            </div>
+
+            <FieldEditor label="Description" description="Shown in the task delegation prompt">
+              <StringEditor value={cat.description ?? ""} onChange={(v) => updateCategory(name, { description: v || undefined })} label="Description" multiline />
             </FieldEditor>
 
-            <FieldEditor label="Model" description="Provider/model string override">
-              <StringEditor
-                value={cat.model ?? ""}
-                onChange={(v) => updateCategory(name, { model: v || undefined })}
-                label="Model"
-                placeholder="provider/model"
-                monospace
-              />
-            </FieldEditor>
+            <div class="two-col">
+              <FieldEditor label="Model" description="Provider/model override">
+                <StringEditor value={cat.model ?? ""} onChange={(v) => updateCategory(name, { model: v || undefined })} label="Model" placeholder="provider/model" monospace />
+              </FieldEditor>
+              <FieldEditor label="Variant" description="Provider-specific variant">
+                <StringEditor value={cat.variant ?? ""} onChange={(v) => updateCategory(name, { variant: v || undefined })} label="Variant" placeholder="e.g. high" monospace />
+              </FieldEditor>
+            </div>
 
-            <FieldEditor label="Variant" description="Model variant string">
-              <StringEditor
-                value={cat.variant ?? ""}
-                onChange={(v) => updateCategory(name, { variant: v || undefined })}
-                label="Variant"
-                placeholder="variant…"
-                monospace
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Temperature" description="Sampling temperature (0-2)">
-              <NumberEditor
-                value={cat.temperature ?? 0.3}
-                onChange={(v) => updateCategory(name, { temperature: v })}
-                label="Temperature"
-                min={0}
-                max={2}
-                step={0.05}
-                showSlider
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Disable" description="Exclude this category from task delegation">
-              <BooleanEditor
-                value={cat.disable ?? false}
-                onChange={(v) => updateCategory(name, { disable: v || undefined })}
-                label="Disable category"
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Unstable Agent" description="Force background mode for monitoring" advanced>
-              <BooleanEditor
-                value={cat.is_unstable_agent ?? false}
-                onChange={(v) => updateCategory(name, { is_unstable_agent: v || undefined })}
-                label="Unstable agent"
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Reasoning Effort" description="OpenAI reasoning effort" advanced>
-              <EnumEditor
-                value={cat.reasoningEffort ?? ""}
-                options={EFFORT_OPTIONS}
-                onChange={(v) => updateCategory(name, { reasoningEffort: (v || undefined) as typeof cat.reasoningEffort })}
-                label="Reasoning effort"
-                placeholder="Default"
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Prompt Append" description="Appended prompt text" advanced>
-              <StringEditor
-                value={cat.prompt_append ?? ""}
-                onChange={(v) => updateCategory(name, { prompt_append: v || undefined })}
-                label="Prompt append"
-                multiline
-                monospace
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Top P" description="Nucleus sampling threshold (0-1)" advanced>
-              <NumberEditor
-                value={cat.top_p ?? 1}
-                onChange={(v) => updateCategory(name, { top_p: v })}
-                label="Top P"
-                min={0}
-                max={1}
-                step={0.05}
-                showSlider
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Max Tokens" description="Maximum response tokens" advanced>
-              <NumberEditor
-                value={cat.maxTokens ?? 4096}
-                onChange={(v) => updateCategory(name, { maxTokens: v })}
-                label="Max tokens"
-                min={256}
-                max={128000}
-                step={1024}
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Thinking" description="Extended thinking config" advanced>
-              <ThinkingEditor
-                value={cat.thinking}
-                onChange={(v) => updateCategory(name, { thinking: v })}
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Text Verbosity" description="Text verbosity level" advanced>
-              <EnumEditor
-                value={cat.textVerbosity ?? ""}
-                options={VERBOSITY_OPTIONS}
-                onChange={(v) => updateCategory(name, { textVerbosity: (v || undefined) as typeof cat.textVerbosity })}
-                label="Text verbosity"
-                placeholder="Default"
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Tools" description="Per-tool enable/disable overrides" advanced>
-              <ToolsEditor
-                value={cat.tools}
-                onChange={(v) => updateCategory(name, { tools: v })}
-                label="Category tools"
-              />
-            </FieldEditor>
-
-            <FieldEditor label="Fallback Models" description="Ordered fallback models (string or list)" advanced>
+            <FieldEditor label="Fallback models" description="Ordered fallbacks when the primary model fails">
               <ArrayEditor
-                value={Array.isArray(cat.fallback_models)
-                  ? cat.fallback_models
-                  : cat.fallback_models
-                    ? [cat.fallback_models]
-                    : []}
+                value={Array.isArray(cat.fallback_models) ? cat.fallback_models : cat.fallback_models ? [cat.fallback_models] : []}
                 onChange={(v) => updateCategory(name, { fallback_models: v.length > 0 ? v : undefined })}
                 label="Fallback models"
                 placeholder="provider/model…"
               />
             </FieldEditor>
 
-            <FieldEditor label="Complexity Downgrades" description="JSON map of level to model" advanced>
+            <FieldEditor label="Complexity downgrades" description="JSON map of complexity level (1-5) to model" advanced>
               <StringEditor
                 value={cat.complexity_downgrades ? JSON.stringify(cat.complexity_downgrades, null, 2) : ""}
                 onChange={(v) => {
-                  if (!v.trim()) {
-                    updateCategory(name, { complexity_downgrades: undefined })
-                    return
-                  }
-                  try {
-                    updateCategory(name, { complexity_downgrades: JSON.parse(v) })
-                  } catch { /* keep draft */ }
+                  if (!v.trim()) { updateCategory(name, { complexity_downgrades: undefined }); return }
+                  try { updateCategory(name, { complexity_downgrades: JSON.parse(v) }) } catch { /* keep draft */ }
                 }}
                 label="Downgrades JSON"
+                multiline
+                monospace
+              />
+            </FieldEditor>
+
+            <FieldEditor label="System prompt" description="Replace the category system prompt" advanced>
+              <StringEditor value={cat.system ?? ""} onChange={(v) => updateCategory(name, { system: v || undefined })} label="System prompt" multiline monospace />
+            </FieldEditor>
+
+            <FieldEditor label="System append" description="Append to the system prompt. Supports file:// URIs" advanced>
+              <StringEditor value={cat.system_append ?? ""} onChange={(v) => updateCategory(name, { system_append: v || undefined })} label="System append" multiline monospace />
+            </FieldEditor>
+
+            <div class="two-col">
+              <FieldEditor label="Steps" description="Max agentic steps" advanced>
+                <NumberEditor value={cat.steps ?? 1} onChange={(v) => updateCategory(name, { steps: v })} label="Steps" min={1} max={1000} step={1} />
+              </FieldEditor>
+              <FieldEditor label="Disabled" description="Exclude from task delegation">
+                <BooleanEditor value={cat.disabled ?? false} onChange={(v) => updateCategory(name, { disabled: v || undefined })} label="Disable category" />
+              </FieldEditor>
+            </div>
+
+            <FieldEditor label="Unstable agent" description="Force background mode for monitoring" advanced>
+              <BooleanEditor value={cat.is_unstable_agent ?? false} onChange={(v) => updateCategory(name, { is_unstable_agent: v || undefined })} label="Unstable agent" />
+            </FieldEditor>
+
+            <FieldEditor label="Permissions" description="Ordered allow / ask / deny rules" advanced>
+              <PermissionsEditor value={cat.permissions} onChange={(v) => updateCategory(name, { permissions: v.length > 0 ? v : undefined })} label="Category permissions" />
+            </FieldEditor>
+
+            <FieldEditor label="Request options (JSON)" description="Provider request settings, headers and body" advanced>
+              <StringEditor
+                value={cat.request ? JSON.stringify(cat.request, null, 2) : ""}
+                onChange={(v) => {
+                  if (!v.trim()) { updateCategory(name, { request: undefined }); return }
+                  try { updateCategory(name, { request: JSON.parse(v) }) } catch { /* keep draft */ }
+                }}
+                label="Request options"
                 multiline
                 monospace
               />
@@ -248,25 +211,50 @@
 </div>
 
 <style>
-  .section { max-width: 48rem; }
-  .section-title { font-size: 1.25rem; font-weight: 700; color: var(--color-text-primary); margin: 0 0 0.25rem; }
-  .section-desc { font-size: 0.875rem; color: var(--color-text-secondary); margin: 0 0 1rem; }
-
+  .section { max-width: 52rem; }
+  .section-head { margin-bottom: 1rem; }
+  .section-head h2 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text); }
+  .section-head p { margin: 0.2rem 0 0; font-size: 0.8125rem; color: var(--text-secondary); }
+  .add-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+  .search-input { flex: 1; max-width: 18rem; padding: 0.4rem 0.55rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 0.8125rem; }
+  .add-btn { padding: 0.4rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--primary); font-size: 0.8125rem; cursor: pointer; }
+  .add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .category-list { display: flex; flex-direction: column; gap: 0.5rem; }
-  .category-card { border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--color-surface); overflow: hidden; }
-
-  .category-header { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.75rem 1rem; border: none; background: none; cursor: pointer; font-family: inherit; text-align: left; }
-  .category-header:hover { background: oklch(0.96 0 0); }
-  .category-header:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-
-  .category-info { display: flex; align-items: center; gap: 0.5rem; }
-  .category-name { font-size: 0.875rem; font-weight: 600; color: var(--color-text-primary); }
-  .category-tier { font-size: 0.6875rem; font-weight: 500; padding: 0.125rem 0.375rem; border-radius: 0.25rem; background: oklch(0.55 0.18 265 / 0.1); color: var(--color-accent); text-transform: uppercase; }
-
-  .cat-badge { font-size: 0.6875rem; padding: 0.125rem 0.375rem; border-radius: 0.25rem; text-transform: uppercase; font-weight: 500; }
-  .cat-badge--disabled { background: oklch(0.92 0.03 25 / 0.3); color: oklch(0.5 0.15 25); }
-  .cat-badge--unstable { background: oklch(0.92 0.08 50 / 0.3); color: oklch(0.5 0.15 50); }
-
-  .cat-chevron { font-size: 0.6875rem; color: var(--color-text-secondary); }
-  .category-body { padding: 0 1rem 0.75rem; border-top: 1px solid var(--color-border); padding-top: 0.75rem; }
+  .category-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+  .category-header { display: flex; align-items: center; width: 100%; padding: 0.6rem 0.75rem; border: none; background: none; cursor: pointer; font-family: inherit; text-align: left; }
+  .category-header:hover { background: var(--hover); }
+  .left { display: flex; align-items: center; gap: 0.5rem; }
+  .chevron { display: inline-flex; color: var(--text-muted); transition: transform 0.15s ease; }
+  .chevron:not(.chevron--open) { transform: rotate(-90deg); }
+  .category-name { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+  .tag {
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    font-size: 0.625rem;
+    color: var(--text-secondary);
+    font-family: ui-monospace, monospace;
+  }
+  .tag--model { color: var(--primary); border-color: var(--border-accent); }
+  .tag--danger { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+  .tag--warn { color: var(--warning); background: var(--warning-soft); border-color: transparent; }
+  .category-body { padding: 0.75rem; border-top: 1px solid var(--border); background: var(--bg-subtle); }
+  .body-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+  .body-hint { font-size: 0.6875rem; color: var(--text-muted); }
+  .clear-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 0.6875rem;
+    cursor: pointer;
+  }
+  .clear-btn:hover { color: var(--danger); border-color: var(--danger); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  @media (max-width: 720px) { .two-col { grid-template-columns: 1fr; } }
 </style>

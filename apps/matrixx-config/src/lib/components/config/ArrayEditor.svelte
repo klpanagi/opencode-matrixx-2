@@ -98,8 +98,8 @@
     align-items: center;
     gap: 0.25rem;
     padding: 0.1875rem 0.5rem;
-    background: oklch(0.93 0.02 265 / 0.25);
-    border: 1px solid oklch(0.88 0.03 265 / 0.3);
+    background: var(--accent-soft);
+    border: 1px solid var(--border-accent);
     border-radius: 0.25rem;
     font-size: 0.8125rem;
     font-family: monospace;
@@ -121,7 +121,7 @@
   }
 
   .array-item-remove:hover {
-    color: oklch(0.5 0.2 25);
+    color: var(--danger);
   }
 
   .array-empty {
@@ -156,7 +156,7 @@
     border: 1px solid var(--color-accent);
     border-radius: 0.375rem;
     background: var(--color-accent);
-    color: white;
+    color: var(--on-primary);
     font-size: 0.8125rem;
     cursor: pointer;
     transition: background 0.15s;

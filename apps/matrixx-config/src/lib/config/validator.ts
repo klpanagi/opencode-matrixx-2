@@ -11,273 +11,284 @@ export interface ValidationResult {
   errors: ValidationError[];
 }
 
-const VALID_MODES = ["subagent", "primary", "all"] as const;
-const VALID_PERMISSIONS = ["ask", "allow", "deny"] as const;
-const VALID_REASONING = ["low", "medium", "high", "xhigh"] as const;
-const VALID_VERBOSITY = ["low", "medium", "high"] as const;
+interface JsonSchema {
+  type?: string | string[];
+  enum?: unknown[];
+  const?: unknown;
+  anyOf?: JsonSchema[];
+  allOf?: JsonSchema[];
+  items?: JsonSchema;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  additionalProperties?: boolean | JsonSchema;
+  propertyNames?: JsonSchema;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  exclusiveMaximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  description?: string;
+}
 
-const AGENT_NAMES = new Set([
-  "build",
-  "plan",
-  "morpheus",
-  "keymaker",
-  "mouse",
-  "OpenCode-Builder",
-  "oracle",
-  "seraph",
-  "smith",
-  "merovingian",
-  "operator",
-  "trinity",
-  "construct",
-  "niobe",
-  "cipher",
-  "sentinel",
-  "sati",
-  "bdd-contract",
-]);
+const ROOT = schemaJson as JsonSchema;
 
-const OBJECT_PROPS = new Set([
-  "experimental",
-  "dcp",
-  "morpheus_agent",
-  "morpheus",
-  "tdd_enforcer",
-  "matrix_loop",
-  "tmux",
-  "background_task",
-  "security",
-  "runtime_fallback",
-  "context_mode",
-  "categories",
-  "skills",
-  "assembly",
-  "notification",
-  "babysitting",
-  "model_presets",
-  "tasks",
-  "task",
-  "knowledge",
-  "headroom",
-  "rtk",
-  "comment_checker",
-  "websearch",
-  "matrixx_self_config",
-  "modelRequirements",
-  "complexityDowngrades",
-]);
+function typeOf(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
 
-function e(
+function matchesType(value: unknown, type: string): boolean {
+  switch (type) {
+    case "integer":
+      return typeof value === "number" && Number.isInteger(value);
+    case "number":
+      return typeof value === "number" && Number.isFinite(value);
+    case "object":
+      return (
+        value !== null && typeof value === "object" && !Array.isArray(value)
+      );
+    case "array":
+      return Array.isArray(value);
+    default:
+      return typeof value === type;
+  }
+}
+
+/** A required key is optional at runtime when Zod supplies a default. */
+function isImplicitlyOptional(prop: JsonSchema | undefined): boolean {
+  if (!prop) return false;
+  if ("default" in prop) return true;
+  if (
+    prop.type === "object" &&
+    Array.isArray(prop.required) &&
+    prop.required.length > 0
+  ) {
+    const childProps = prop.properties ?? {};
+    return prop.required.every(
+      (key) =>
+        childProps[key] !== undefined &&
+        "default" in (childProps[key] as object),
+    );
+  }
+  return false;
+}
+
+function label(path: string): string {
+  return path.length > 0 ? path : "config";
+}
+
+function validateNode(
+  schema: JsonSchema,
+  value: unknown,
+  path: string,
   errors: ValidationError[],
-  path: string,
-  message: string,
-  value?: unknown,
 ): void {
-  errors.push({ path, message, value });
-}
+  if (!schema || typeof schema !== "object") return;
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null;
-}
-
-function inSet<T>(s: ReadonlySet<T> | readonly T[], v: unknown): v is T {
-  return s instanceof Set
-    ? s.has(v as T)
-    : (s as readonly T[]).includes(v as T);
-}
-
-function validateAgent(
-  path: string,
-  cfg: unknown,
-  errs: ValidationError[],
-): void {
-  if (!isRecord(cfg)) {
-    e(errs, path, "Must be an object", cfg);
+  if ("const" in schema && !deepEqual(schema.const, value)) {
+    errors.push({
+      path,
+      message: `${label(path)} must equal ${JSON.stringify(schema.const)}`,
+      value,
+    });
     return;
   }
-  const a = cfg as Record<string, unknown>;
 
-  if (a.mode !== undefined && !inSet(VALID_MODES, a.mode))
-    e(
-      errs,
-      `${path}.mode`,
-      `Must be one of: ${VALID_MODES.join(", ")}`,
-      a.mode,
-    );
-  if (
-    a.color !== undefined &&
-    !(typeof a.color === "string" && /^#[0-9A-Fa-f]{6}$/.test(a.color))
-  )
-    e(errs, `${path}.color`, "Must be hex (#RRGGBB)", a.color);
-  if (
-    a.reasoningEffort !== undefined &&
-    !inSet(VALID_REASONING, a.reasoningEffort)
-  )
-    e(
-      errs,
-      `${path}.reasoningEffort`,
-      `Must be one of: ${VALID_REASONING.join(", ")}`,
-      a.reasoningEffort,
-    );
-  if (a.textVerbosity !== undefined && !inSet(VALID_VERBOSITY, a.textVerbosity))
-    e(
-      errs,
-      `${path}.textVerbosity`,
-      `Must be one of: ${VALID_VERBOSITY.join(", ")}`,
-      a.textVerbosity,
-    );
-
-  if (
-    a.temperature !== undefined &&
-    (typeof a.temperature !== "number" ||
-      a.temperature < 0 ||
-      a.temperature > 2)
-  )
-    e(errs, `${path}.temperature`, "Must be 0–2", a.temperature);
-  if (
-    a.top_p !== undefined &&
-    (typeof a.top_p !== "number" || a.top_p < 0 || a.top_p > 1)
-  )
-    e(errs, `${path}.top_p`, "Must be 0–1", a.top_p);
-
-  if (a.permission !== undefined) {
-    if (!isRecord(a.permission)) {
-      e(errs, `${path}.permission`, "Must be an object", a.permission);
-    } else {
-      for (const pk of [
-        "edit",
-        "webfetch",
-        "task",
-        "doom_loop",
-        "external_directory",
-      ] as const) {
-        const pv = (a.permission as Record<string, unknown>)[pk];
-        if (pv !== undefined && !inSet(VALID_PERMISSIONS, pv))
-          e(errs, `${path}.permission.${pk}`, "Must be ask/allow/deny", pv);
-      }
-      const bashPerm = (a.permission as Record<string, unknown>).bash;
-      if (bashPerm !== undefined) {
-        if (typeof bashPerm === "string" && !inSet(VALID_PERMISSIONS, bashPerm))
-          e(
-            errs,
-            `${path}.permission.bash`,
-            "Must be ask/allow/deny",
-            bashPerm,
-          );
-        else if (isRecord(bashPerm)) {
-          for (const [cmd, cp] of Object.entries(bashPerm)) {
-            if (!inSet(VALID_PERMISSIONS, cp))
-              e(
-                errs,
-                `${path}.permission.bash.${cmd}`,
-                "Must be ask/allow/deny",
-                cp,
-              );
-          }
-        } else
-          e(
-            errs,
-            `${path}.permission.bash`,
-            "Must be a string or object",
-            bashPerm,
-          );
-      }
-    }
+  if (schema.enum && !schema.enum.some((item) => deepEqual(item, value))) {
+    errors.push({
+      path,
+      message: `${label(path)} must be one of: ${schema.enum
+        .map((v) => JSON.stringify(v))
+        .join(", ")}`,
+      value,
+    });
+    return;
   }
 
-  if (a.thinking !== undefined) {
-    if (!isRecord(a.thinking)) {
-      e(errs, `${path}.thinking`, "Must be an object", a.thinking);
-    } else {
-      const tt = (a.thinking as Record<string, unknown>).type;
-      if (tt === undefined)
-        e(errs, `${path}.thinking.type`, "Required (enabled/disabled)");
-      else if (tt !== "enabled" && tt !== "disabled")
-        e(errs, `${path}.thinking.type`, "Must be 'enabled' or 'disabled'", tt);
-    }
-  }
-
-  if (a.fallbackChain !== undefined) {
-    if (!Array.isArray(a.fallbackChain)) {
-      e(errs, `${path}.fallbackChain`, "Must be an array", a.fallbackChain);
-    } else {
-      a.fallbackChain.forEach((entry: unknown, i: number) => {
-        if (!isRecord(entry)) {
-          e(errs, `${path}.fallbackChain[${i}]`, "Must be an object", entry);
-          return;
-        }
-        const fe = entry as Record<string, unknown>;
-        if (fe.providers !== undefined && !Array.isArray(fe.providers))
-          e(
-            errs,
-            `${path}.fallbackChain[${i}].providers`,
-            "Must be array of strings",
-            fe.providers,
-          );
-        if (fe.model !== undefined && typeof fe.model !== "string")
-          e(
-            errs,
-            `${path}.fallbackChain[${i}].model`,
-            "Must be a string",
-            fe.model,
-          );
+  if (schema.anyOf && schema.anyOf.length > 0) {
+    const matched = schema.anyOf.some((branch) => {
+      const branchErrors: ValidationError[] = [];
+      validateNode(branch, value, path, branchErrors);
+      return branchErrors.length === 0;
+    });
+    if (!matched) {
+      errors.push({
+        path,
+        message:
+          schema.description ??
+          `${label(path)} does not match any allowed variant`,
+        value,
       });
+      return;
     }
+  }
+
+  if (schema.allOf) {
+    for (const branch of schema.allOf)
+      validateNode(branch, value, path, errors);
+  }
+
+  if (schema.type) {
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (!types.some((t) => matchesType(value, t))) {
+      errors.push({
+        path,
+        message: `${label(path)} must be ${types.join(" or ")} (got ${typeOf(value)})`,
+        value,
+      });
+      return;
+    }
+  }
+
+  if (matchesType(value, "object")) {
+    const obj = value as Record<string, unknown>;
+    const properties = schema.properties ?? {};
+
+    for (const required of schema.required ?? []) {
+      // Zod `.default()` / `.prefault({})` make a key optional at runtime even
+      // though the generated JSON Schema lists it as required. Skip such keys.
+      if (isImplicitlyOptional(properties[required])) {
+        continue;
+      }
+      if (!(required in obj) || obj[required] === undefined) {
+        errors.push({
+          path: joinPath(path, required),
+          message: `${joinPath(path, required)} is required`,
+        });
+      }
+    }
+
+    for (const [key, child] of Object.entries(obj)) {
+      if (child === undefined) continue;
+      const childPath = joinPath(path, key);
+      if (properties[key]) {
+        validateNode(properties[key], child, childPath, errors);
+      } else if (schema.additionalProperties === false) {
+        // Zod strips unknown keys at the config root; only flag unknown keys
+        // inside known objects (agents, categories, nested settings).
+        if (path === "") continue;
+        errors.push({
+          path: childPath,
+          message: `Unknown property "${key}"`,
+          value: child,
+        });
+      } else if (
+        schema.additionalProperties &&
+        typeof schema.additionalProperties === "object"
+      ) {
+        validateNode(schema.additionalProperties, child, childPath, errors);
+      } else if (schema.propertyNames) {
+        validateNode(schema.propertyNames, key, childPath, errors);
+      }
+    }
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    if (schema.items) {
+      value.forEach((item, index) =>
+        validateNode(
+          schema.items as JsonSchema,
+          item,
+          `${path}[${index}]`,
+          errors,
+        ),
+      );
+    }
+    return;
+  }
+
+  if (typeof value === "number") {
+    if (schema.minimum !== undefined && value < schema.minimum)
+      errors.push({
+        path,
+        message: `${label(path)} must be ≥ ${schema.minimum}`,
+        value,
+      });
+    if (schema.maximum !== undefined && value > schema.maximum)
+      errors.push({
+        path,
+        message: `${label(path)} must be ≤ ${schema.maximum}`,
+        value,
+      });
+    if (
+      schema.exclusiveMinimum !== undefined &&
+      value <= schema.exclusiveMinimum
+    )
+      errors.push({
+        path,
+        message: `${label(path)} must be > ${schema.exclusiveMinimum}`,
+        value,
+      });
+    if (
+      schema.exclusiveMaximum !== undefined &&
+      value >= schema.exclusiveMaximum
+    )
+      errors.push({
+        path,
+        message: `${label(path)} must be < ${schema.exclusiveMaximum}`,
+        value,
+      });
+    return;
+  }
+
+  if (typeof value === "string") {
+    if (schema.minLength !== undefined && value.length < schema.minLength)
+      errors.push({
+        path,
+        message: `${label(path)} must be at least ${schema.minLength} characters`,
+        value,
+      });
+    if (schema.maxLength !== undefined && value.length > schema.maxLength)
+      errors.push({
+        path,
+        message: `${label(path)} must be at most ${schema.maxLength} characters`,
+        value,
+      });
+    if (schema.pattern) {
+      try {
+        if (!new RegExp(schema.pattern).test(value))
+          errors.push({
+            path,
+            message: `${label(path)} does not match ${schema.pattern}`,
+            value,
+          });
+      } catch {
+        /* invalid pattern in schema — ignore */
+      }
+    }
+  }
+}
+
+function joinPath(path: string, key: string): string {
+  return path.length > 0 ? `${path}.${key}` : key;
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== typeof b) return false;
+  if (typeof a !== "object" || a === null || b === null) return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
   }
 }
 
 export function validateConfig(data: unknown): ValidationResult {
-  const errs: ValidationError[] = [];
-
-  if (!isRecord(data)) {
-    e(errs, "", "Config must be a non-null object", data);
-    return { ok: false, errors: errs };
-  }
-
-  const config = data as Record<string, unknown>;
-
-  if (config.agents !== undefined) {
-    if (!isRecord(config.agents)) {
-      e(errs, "agents", "Must be an object");
-    } else {
-      for (const [name, agentCfg] of Object.entries(
-        config.agents as Record<string, unknown>,
-      )) {
-        if (!AGENT_NAMES.has(name)) {
-          e(
-            errs,
-            `agents.${name}`,
-            `Unknown agent. Valid: ${[...AGENT_NAMES].join(", ")}`,
-            name,
-          );
-          continue;
-        }
-        validateAgent(`agents.${name}`, agentCfg, errs);
-      }
-    }
-  }
-
-  if (config.disabled_agents !== undefined) {
-    if (!Array.isArray(config.disabled_agents)) {
-      e(errs, "disabled_agents", "Must be an array", config.disabled_agents);
-    } else {
-      (config.disabled_agents as unknown[]).forEach((v, i) => {
-        if (!AGENT_NAMES.has(v as string))
-          e(
-            errs,
-            `disabled_agents[${i}]`,
-            `Unknown agent. Valid: ${[...AGENT_NAMES].join(", ")}`,
-            v,
-          );
-      });
-    }
-  }
-
-  for (const prop of OBJECT_PROPS) {
-    if (config[prop] !== undefined && !isRecord(config[prop])) {
-      e(errs, prop, "Must be an object if specified", config[prop]);
-    }
-  }
-
-  return { ok: errs.length === 0, errors: errs };
+  const errors: ValidationError[] = [];
+  validateNode(ROOT, data, "", errors);
+  return { ok: errors.length === 0, errors };
 }
+
+/** Canonical agent names derived from the schema — never hand-maintained. */
+export const AGENT_NAMES: string[] = Object.keys(
+  (ROOT.properties?.agents?.properties ?? {}) as Record<string, unknown>,
+);
+
+export const CATEGORY_FIELDS: string[] = Object.keys(
+  (ROOT.properties?.categories?.properties ?? {}) as Record<string, unknown>,
+);

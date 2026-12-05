@@ -12,13 +12,16 @@ export interface FallbackChainEntry {
   variant?: string;
 }
 
-export interface AgentPermission {
-  edit?: "ask" | "allow" | "deny";
-  bash?: "ask" | "allow" | "deny" | Record<string, "ask" | "allow" | "deny">;
-  webfetch?: "ask" | "allow" | "deny";
-  task?: "ask" | "allow" | "deny";
-  doom_loop?: "ask" | "allow" | "deny";
-  external_directory?: "ask" | "allow" | "deny";
+export interface PermissionRule {
+  action: string;
+  resource: string;
+  effect: "allow" | "deny" | "ask";
+}
+
+export interface AgentRequest {
+  settings?: Record<string, unknown>;
+  headers?: Record<string, string>;
+  body?: Record<string, unknown>;
 }
 
 export interface AgentOverrideConfig {
@@ -26,21 +29,15 @@ export interface AgentOverrideConfig {
   variant?: string;
   category?: string;
   skills?: string[];
-  temperature?: number;
-  top_p?: number;
-  prompt?: string;
-  prompt_append?: string;
-  tools?: Record<string, boolean>;
-  disable?: boolean;
+  request?: AgentRequest;
+  system?: string;
+  system_append?: string;
+  disabled?: boolean;
+  steps?: number;
+  permissions?: PermissionRule[];
   description?: string;
   mode?: "subagent" | "primary" | "all";
   color?: string;
-  permission?: AgentPermission;
-  maxTokens?: number;
-  thinking?: ThinkingConfig;
-  reasoningEffort?: "low" | "medium" | "high" | "xhigh";
-  textVerbosity?: "low" | "medium" | "high";
-  providerOptions?: Record<string, unknown>;
   fallbackChain?: FallbackChainEntry[];
 }
 
@@ -50,16 +47,13 @@ export interface CategoryConfig {
   description?: string;
   model?: string;
   variant?: string;
-  temperature?: number;
-  top_p?: number;
-  maxTokens?: number;
-  thinking?: ThinkingConfig;
-  reasoningEffort?: "low" | "medium" | "high" | "xhigh";
-  textVerbosity?: "low" | "medium" | "high";
-  tools?: Record<string, boolean>;
-  prompt_append?: string;
+  request?: AgentRequest;
+  system?: string;
+  system_append?: string;
+  disabled?: boolean;
+  steps?: number;
+  permissions?: PermissionRule[];
   is_unstable_agent?: boolean;
-  disable?: boolean;
   fallback_models?: string | string[];
   complexity_downgrades?: Record<string, string>;
 }
@@ -150,7 +144,14 @@ export interface DcpProfileSettings {
   compress?: DcpCompressOverride;
   turnProtection?: DcpTurnProtection;
   experimental?: DcpExperimental;
-  strategies?: { deduplication?: { enabled?: boolean; protectedTools?: string[] }; purgeErrors?: { enabled?: boolean; turns?: number; protectedTools?: string[] } };
+  strategies?: {
+    deduplication?: { enabled?: boolean; protectedTools?: string[] };
+    purgeErrors?: {
+      enabled?: boolean;
+      turns?: number;
+      protectedTools?: string[];
+    };
+  };
   commands?: { enabled?: boolean; protectedTools?: string[] };
   manualMode?: { enabled?: boolean; automaticStrategies?: boolean };
   protectedFilePatterns?: string[];
@@ -158,10 +159,24 @@ export interface DcpProfileSettings {
 
 export type DcpProfileDefinition = DcpProfileSettings;
 
+export interface DcpKeywordTrigger {
+  enabled?: boolean;
+  keywords?: string[];
+}
+
+export interface DcpWatchdogConfig {
+  enabled?: boolean;
+  abovePercent?: number;
+  targetPercent?: number;
+  cooldownTurns?: number;
+  keywordTrigger?: DcpKeywordTrigger;
+}
+
 export interface DcpConfig {
   enabled?: boolean;
   default_profile?: string;
   profiles?: Record<string, DcpProfileSettings>;
+  watchdog?: DcpWatchdogConfig;
   handoffCompression?: {
     enabled?: boolean;
     maxMessages?: number;
@@ -201,12 +216,6 @@ export interface BackgroundTaskConfig {
     maxToolCalls?: number;
     consecutiveThreshold?: number;
   };
-  admissionTimeoutMs?: number;
-  nestedAdmission?: {
-    enabled?: boolean;
-    mode?: "bypass" | "reserve";
-    maxDepth?: number;
-  };
   wakeScheduler?: { enabled?: boolean; intervalMs?: number };
   jobBoard?: {
     enabled?: boolean;
@@ -223,6 +232,7 @@ export interface CommentCheckerConfig {
 
 export interface NotificationConfig {
   force_enable?: boolean;
+  injection_notices?: { persistent?: boolean };
 }
 
 export interface BabysittingConfig {
@@ -234,10 +244,6 @@ export interface TddEnforcerConfig {
 }
 
 export interface BrowserAutomationConfig {
-  provider?: string;
-}
-
-export interface WebsearchConfig {
   provider?: string;
 }
 
@@ -327,6 +333,7 @@ export interface TasksConfig {
   storage_path?: string;
   task_list_id?: string;
   stale_after_hours?: number;
+  background_stale_after_hours?: number;
   session_scoped?: boolean;
   pollTimeoutMs?: number;
 }
@@ -381,7 +388,6 @@ export interface MatrixxConfig {
   knowledge?: KnowledgeConfig;
   tdd_enforcer?: TddEnforcerConfig;
   browser_automation_engine?: BrowserAutomationConfig;
-  websearch?: WebsearchConfig;
   tmux?: TmuxConfig;
   assembly?: AssemblyConfig;
   security?: SecurityConfig;
@@ -390,6 +396,14 @@ export interface MatrixxConfig {
   matrixx_self_config?: MatrixxSelfConfig;
   matrix_loop?: MatrixLoopConfig;
   skills?: SkillsConfig | string[];
+  agents_file?: string;
+  model_presets_file?: string;
+  effort?: Record<string, unknown>;
+  memory?: Record<string, unknown>;
+  plans?: Record<string, unknown>;
+  skill_packs?: Record<string, unknown>;
+  softwareDevEnforcement?: Record<string, unknown>;
+  tool_gating?: Record<string, unknown>;
   _migrations?: string[];
   modelRequirements?: ModelRequirements;
   complexityDowngrades?: Record<string, Record<string, string>>;
@@ -406,6 +420,7 @@ export type SectionId =
   | "background"
   | "security"
   | "dcp"
+  | "context-mode"
   | "knowledge"
   | "advanced";
 

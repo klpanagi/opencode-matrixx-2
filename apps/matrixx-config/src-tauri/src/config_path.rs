@@ -9,24 +9,24 @@ fn config_dir() -> PathBuf {
 
     #[cfg(target_os = "linux")]
     {
-        PathBuf::from(
-            env::var("XDG_CONFIG_HOME")
-                .unwrap_or_else(|_| format!("{}/.config", env::var("HOME").unwrap())),
-        )
-        .join("opencode")
+        let home = env::var("HOME")
+            .or_else(|_| env::var("USERPROFILE"))
+            .unwrap_or_else(|_| ".".to_string());
+        let base = env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{}/.config", home));
+        PathBuf::from(base).join("opencode")
     }
     #[cfg(target_os = "macos")]
     {
-        PathBuf::from(
-            env::var("HOME")
-                .unwrap_or_else(|_| "/Users/default".to_string()),
-        )
-        .join("Library/Application Support/ai.opencode.desktop")
+        PathBuf::from(env::var("HOME").unwrap_or_else(|_| "/Users/default".to_string()))
+            .join("Library/Application Support/ai.opencode.desktop")
     }
     #[cfg(target_os = "windows")]
     {
-        PathBuf::from(env::var("APPDATA").unwrap_or_else(|_| "C:\\Users\\Default\\AppData\\Roaming".to_string()))
-            .join("ai.opencode.desktop")
+        PathBuf::from(
+            env::var("APPDATA")
+                .unwrap_or_else(|_| "C:\\Users\\Default\\AppData\\Roaming".to_string()),
+        )
+        .join("ai.opencode.desktop")
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
     {

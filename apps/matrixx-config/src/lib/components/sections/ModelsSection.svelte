@@ -1,14 +1,18 @@
 <script lang="ts">
+  import { ChevronDown } from "lucide-svelte"
   import { configStore } from "$lib/store/config-store"
   import type { ModelPreset } from "$lib/types"
   import FieldEditor from "$lib/components/config/FieldEditor.svelte"
   import StringEditor from "$lib/components/config/StringEditor.svelte"
-  import ArrayEditor from "$lib/components/config/ArrayEditor.svelte"
+  import PresetEntriesEditor from "$lib/components/config/PresetEntriesEditor.svelte"
 
   let config = $state(configStore.getSnapshot())
   configStore.subscribe((v) => (config = v))
 
-  let expanded = $state<Set<string>>(new Set(["default"]))
+  // svelte-ignore state_referenced_locally (initial accordion snapshot)
+  let expanded = $state<Set<string>>(
+    new Set(config.active_preset ? [config.active_preset] : []),
+  )
   let newPreset = $state("")
 
   function toggle(n: string) {
@@ -42,32 +46,15 @@
   function removePreset(n: string) {
     const next = { ...presets() }
     delete next[n]
-    setPresets(next)
+    configStore.updateConfig((c) => ({
+      ...c,
+      model_presets: Object.keys(next).length > 0 ? next : undefined,
+      active_preset: c.active_preset === n ? undefined : c.active_preset,
+    }))
   }
 
   function updatePreset(n: string, patch: Partial<ModelPreset>) {
     setPresets({ ...presets(), [n]: { ...presets()[n], ...patch } })
-  }
-
-  function entryList(m: Record<string, { model: string; variant?: string }> | undefined): string[] {
-    return Object.entries(m ?? {}).map(([k, v]) =>
-      v.variant ? `${k}=${v.model} (${v.variant})` : `${k}=${v.model}`,
-    )
-  }
-
-  function parseEntries(list: string[]): Record<string, { model: string; variant?: string }> {
-    const out: Record<string, { model: string; variant?: string }> = {}
-    for (const item of list) {
-      const eq = item.indexOf("=")
-      if (eq < 0) continue
-      const key = item.slice(0, eq).trim()
-      let rest = item.slice(eq + 1).trim()
-      if (!key || !rest) continue
-      const m = rest.match(/^(.*)\s+\(([^)]+)\)\s*$/)
-      if (m) out[key] = { model: (m[1] ?? "").trim(), variant: (m[2] ?? "").trim() }
-      else out[key] = { model: rest }
-    }
-    return out
   }
 
   function jsonText(v: unknown): string {
@@ -94,15 +81,25 @@
   <h2 class="section-title">Models & Presets</h2>
   <p class="section-desc">Named provider/model bundles, active preset, and config-driven requirements.</p>
 
-  <FieldEditor label="Active Preset" description="Name of the active entry in model_presets">
-    <StringEditor
+  <FieldEditor label="Active Preset" description="Selects the model preset applied at config load">
+    <select
+      class="select"
       value={config.active_preset ?? ""}
-      onChange={(v) =>
-        configStore.updateConfig((c) => ({ ...c, active_preset: v || undefined }))}
-      label="Active preset"
-      placeholder="Preset name…"
-      monospace
-    />
+      onchange={(e) =>
+        configStore.updateConfig((c) => ({
+          ...c,
+          active_preset: e.currentTarget.value || undefined,
+        }))}
+      aria-label="Active model preset"
+    >
+      <option value="">None</option>
+      {#each Object.keys(presets()) as pname}
+        <option value={pname}>{pname}</option>
+      {/each}
+      {#if config.active_preset && !presets()[config.active_preset]}
+        <option value={config.active_preset}>{config.active_preset} (undefined)</option>
+      {/if}
+    </select>
   </FieldEditor>
 
   <FieldEditor label="Model Presets" description="Static bundles: default_model plus per-agent and per-category models">
@@ -123,9 +120,11 @@
     {/if}
     {#each Object.entries(presets()) as [pname, preset]}
       <div class="preset-card">
-        <button class="preset-header" type="button" onclick={() => toggle(pname)}>
+        <button class="preset-header" type="button" onclick={() => toggle(pname)} aria-expanded={expanded.has(pname)}>
           <span class="preset-name">{pname}</span>
-          <span class="preset-chevron">{expanded.has(pname) ? "▲" : "▼"}</span>
+          <span class="preset-chevron" class:preset-chevron--open={expanded.has(pname)}>
+            <ChevronDown size={15} aria-hidden="true" />
+          </span>
         </button>
         {#if expanded.has(pname)}
           <div class="preset-body">
@@ -138,27 +137,20 @@
                 monospace
               />
             </FieldEditor>
-            <FieldEditor label="Agents" description='Format: name=model or name=model (variant)' advanced>
-              <ArrayEditor
-                value={entryList(preset.agents)}
-                onChange={(v) =>
-                  updatePreset(pname, {
-                    agents: Object.keys(parseEntries(v)).length > 0 ? parseEntries(v) : undefined,
-                  })}
+            <FieldEditor label="Agents" description="Per-agent model overrides for this preset" advanced>
+              <PresetEntriesEditor
+                value={preset.agents}
+                onChange={(v) => updatePreset(pname, { agents: v })}
                 label="Preset agents"
-                placeholder="morpheus=provider/model…"
+                namePlaceholder="agent name"
               />
             </FieldEditor>
-            <FieldEditor label="Categories" description='Format: name=model or name=model (variant)' advanced>
-              <ArrayEditor
-                value={entryList(preset.categories)}
-                onChange={(v) =>
-                  updatePreset(pname, {
-                    categories:
-                      Object.keys(parseEntries(v)).length > 0 ? parseEntries(v) : undefined,
-                  })}
+            <FieldEditor label="Categories" description="Per-category model overrides for this preset" advanced>
+              <PresetEntriesEditor
+                value={preset.categories}
+                onChange={(v) => updatePreset(pname, { categories: v })}
                 label="Preset categories"
-                placeholder="source=provider/model…"
+                namePlaceholder="category name"
               />
             </FieldEditor>
             <button class="remove-btn" type="button" onclick={() => removePreset(pname)}>
@@ -217,6 +209,24 @@
   .preset-card { border: 1px solid var(--color-border); border-radius: 0.5rem; margin-bottom: 0.5rem; overflow: hidden; }
   .preset-header { display: flex; justify-content: space-between; width: 100%; padding: 0.625rem 0.875rem; border: none; background: none; cursor: pointer; font-family: inherit; }
   .preset-name { font-weight: 600; font-size: 0.875rem; font-family: monospace; }
-  .preset-chevron { font-size: 0.6875rem; color: var(--color-text-secondary); }
+  .preset-chevron {
+    display: inline-flex;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+    transform: rotate(-90deg);
+  }
+  .preset-chevron--open {
+    transform: rotate(0deg);
+  }
+  .select {
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8125rem;
+    font-family: inherit;
+    min-width: 14rem;
+  }
   .preset-body { padding: 0 0.875rem 0.75rem; border-top: 1px solid var(--color-border); padding-top: 0.75rem; }
 </style>

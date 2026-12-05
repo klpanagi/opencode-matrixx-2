@@ -69,15 +69,26 @@
     />
   </FieldEditor>
 
-  <FieldEditor label="Stale After (hours)" description="Pending tasks older than this are stale" advanced>
+  <FieldEditor label="Stale After (hours)" description="Pending tasks with no activity this long are stale (0.25 h minimum)" advanced>
     <NumberEditor
       value={config.tasks?.stale_after_hours ?? 24}
       onChange={(v) =>
         configStore.updateConfig((c) => ({ ...c, tasks: { ...c.tasks, stale_after_hours: v } }))}
       label="Stale hours"
-      min={1}
+      min={0.25}
       max={720}
-      step={1}
+      step={0.25}
+    />
+  </FieldEditor>
+  <FieldEditor label="Background Stale After (hours)" description="Completion gates stop waiting after this window (0.25 h minimum)" advanced>
+    <NumberEditor
+      value={config.tasks?.background_stale_after_hours ?? 2}
+      onChange={(v) =>
+        configStore.updateConfig((c) => ({ ...c, tasks: { ...c.tasks, background_stale_after_hours: v } }))}
+      label="Background stale hours"
+      min={0.25}
+      max={720}
+      step={0.25}
     />
   </FieldEditor>
 

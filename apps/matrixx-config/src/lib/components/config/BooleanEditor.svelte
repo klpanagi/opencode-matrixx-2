@@ -48,7 +48,7 @@
     height: 1.375rem;
     border-radius: 0.6875rem;
     border: 2px solid var(--color-border);
-    background: oklch(0.9 0 0);
+    background: var(--surface-2);
     cursor: pointer;
     position: relative;
     transition: background 0.2s, border-color 0.2s;

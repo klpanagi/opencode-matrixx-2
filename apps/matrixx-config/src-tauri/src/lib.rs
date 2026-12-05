@@ -8,6 +8,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::read_config,
             commands::write_config,
+            commands::list_backups,
+            commands::restore_backup,
             commands::resolve_paths,
         ])
         .run(tauri::generate_context!())

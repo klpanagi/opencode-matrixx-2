@@ -45,7 +45,7 @@
           Remove
         </button>
       </div>
-      <span class="fb-label">Providers (one per line via commas)</span>
+      <span class="fb-label">Providers (one per entry)</span>
       <ArrayEditor
         value={entry.providers ?? []}
         onChange={(v) => updateAt(i, { providers: v })}

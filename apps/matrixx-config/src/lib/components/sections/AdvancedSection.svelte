@@ -15,17 +15,6 @@
   <h2 class="section-title">Advanced</h2>
   <p class="section-desc">Power-user integrations and migration history.</p>
 
-  <h3 class="group">Context Mode</h3>
-  <FieldEditor label="Enabled">
-    <BooleanEditor value={config.context_mode?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, context_mode: { ...c.context_mode, enabled: v } }))} label="Context mode" />
-  </FieldEditor>
-  <FieldEditor label="Enforce" advanced>
-    <BooleanEditor value={config.context_mode?.enforce ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, context_mode: { ...c.context_mode, enforce: v } }))} label="Enforce" />
-  </FieldEditor>
-  <FieldEditor label="Blocked Tools" advanced>
-    <ArrayEditor value={config.context_mode?.blocked_tools ?? []} onChange={(v) => configStore.updateConfig((c) => ({ ...c, context_mode: { ...c.context_mode, blocked_tools: v } }))} label="Blocked" placeholder="tool…" />
-  </FieldEditor>
-
   <h3 class="group">RTK Rewriter</h3>
   <FieldEditor label="Enabled">
     <BooleanEditor value={config.rtk?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, rtk: { ...c.rtk, enabled: v } }))} label="RTK" />
