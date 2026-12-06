@@ -45,6 +45,45 @@ describe("clusterAnswers", () => {
     expect(clusters[0].share).toBeCloseTo(2 / 3)
   })
 
+  test("merges a compact verdict with a verbose answer that embeds it", () => {
+    //#given one voter answered with prose instead of the bare canonical label
+    const entries = [
+      { index: 0, answer: "391" },
+      { index: 1, answer: "391" },
+      { index: 2, answer: "17 * 23 = 391. Simple arithmetic. Verify: 17*23 = 17*20 +" },
+    ]
+    //#when
+    const clusters = clusterAnswers(entries)
+    //#then
+    expect(clusters).toHaveLength(1)
+    expect(clusters[0].voters).toEqual([0, 1, 2])
+    expect(clusters[0].share).toBeCloseTo(1)
+  })
+
+  test("does not merge across a polarity flip introduced by the verbose answer", () => {
+    //#given a negation appears only in the longer answer
+    const entries = [
+      { index: 0, answer: "ship" },
+      { index: 1, answer: "do not ship" },
+    ]
+    //#when
+    const clusters = clusterAnswers(entries)
+    //#then
+    expect(clusters).toHaveLength(2)
+  })
+
+  test("does not force-merge two comparable-length answers", () => {
+    //#given two answers of similar length differing by one word
+    const entries = [
+      { index: 0, answer: "approve the plan" },
+      { index: 1, answer: "reject the plan" },
+    ]
+    //#when
+    const clusters = clusterAnswers(entries)
+    //#then
+    expect(clusters).toHaveLength(2)
+  })
+
   test("merges a fuzzy chain by matching any cluster member", () => {
     //#given A~B and B~C, but A and C are not directly similar
     const entries = [
@@ -72,6 +111,22 @@ describe("aggregateVoters", () => {
     expect(aggregation.completed).toBe(3)
     expect(aggregation.quorumMet).toBe(true)
     expect(aggregation.confidence).toBe("medium")
+  })
+
+  test("counts a verbose prose vote toward full agreement", () => {
+    //#given two bare verdicts and one prose answer embedding the same value
+    const voters = [
+      voter(0, "391", 1.0),
+      voter(1, "391", 1.0),
+      voter(2, "17 * 23 = 391. Simple arithmetic. Verify: 17*23 = 17*20 +", 1.0),
+    ]
+    //#when
+    const aggregation = aggregateVoters(voters)
+    //#then
+    expect(aggregation.leading?.voters).toEqual([0, 1, 2])
+    expect(aggregation.agreement).toBeCloseTo(1)
+    expect(aggregation.completed).toBe(3)
+    expect(aggregation.confidence).toBe("high")
   })
 
   test("treats failed voters as abstentions and fails quorum", () => {
