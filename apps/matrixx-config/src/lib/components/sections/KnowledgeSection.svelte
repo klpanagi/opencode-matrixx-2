@@ -29,21 +29,11 @@
   function addHub() {
     setHubs([...hubs(), { name: "", path: "" }])
   }
-
-  function skillsObj(): Record<string, unknown> {
-    const s = config.skills
-    if (s && !Array.isArray(s)) return s as Record<string, unknown>
-    return {}
-  }
-
-  function isArrayForm(): boolean {
-    return Array.isArray(config.skills)
-  }
 </script>
 
 <div class="section">
-  <h2 class="section-title">Knowledge & Skills</h2>
-  <p class="section-desc">Hub registry, skill sources, and external agent definitions.</p>
+  <h2 class="section-title">Knowledge</h2>
+  <p class="section-desc">External knowledge hubs and agent definition files.</p>
 
   <h3 class="group">Knowledge Hubs</h3>
   {#if hubs().length === 0}
@@ -57,103 +47,30 @@
           Remove
         </button>
       </div>
-      <FieldEditor label="Name">
+      <FieldEditor label="Name" description="Unique identifier used to reference this hub.">
         <StringEditor value={hub.name} onChange={(v) => { const n = [...hubs()]; n[i] = { ...hub, name: v }; setHubs(n) }} label="Hub name" monospace />
       </FieldEditor>
-      <FieldEditor label="Path">
+      <FieldEditor label="Path" description="Directory that holds the hub's documents and index.">
         <StringEditor value={hub.path} onChange={(v) => { const n = [...hubs()]; n[i] = { ...hub, path: v }; setHubs(n) }} label="Hub path" monospace />
       </FieldEditor>
-      <FieldEditor label="Index" advanced>
+      <FieldEditor label="Index" description="Entry-point file the hub loads first (default _index.md)." advanced>
         <StringEditor value={hub.index ?? "_index.md"} onChange={(v) => { const n = [...hubs()]; n[i] = { ...hub, index: v || undefined }; setHubs(n) }} label="Index" monospace />
       </FieldEditor>
-      <FieldEditor label="Scope" advanced>
+      <FieldEditor label="Scope" description="Whether the hub applies globally or only to the current project." advanced>
         <EnumEditor value={hub.scope ?? ""} options={SCOPE_OPTIONS} onChange={(v) => { const n = [...hubs()]; n[i] = { ...hub, scope: (v || undefined) as KnowledgeHub["scope"] }; setHubs(n) }} label="Scope" placeholder="Default" />
       </FieldEditor>
-      <FieldEditor label="Mode" advanced>
+      <FieldEditor label="Mode" description="router-only indexes lazily; pinned loads the hub eagerly." advanced>
         <EnumEditor value={hub.mode ?? ""} options={MODE_OPTIONS} onChange={(v) => { const n = [...hubs()]; n[i] = { ...hub, mode: (v || undefined) as KnowledgeHub["mode"] }; setHubs(n) }} label="Mode" placeholder="Default" />
       </FieldEditor>
-      <FieldEditor label="Exclude" advanced>
+      <FieldEditor label="Exclude" description="Glob patterns to skip while indexing this hub." advanced>
         <ArrayEditor value={hub.exclude ?? []} onChange={(v) => { const n = [...hubs()]; n[i] = { ...hub, exclude: v.length > 0 ? v : undefined }; setHubs(n) }} label="Exclude" placeholder="glob…" />
       </FieldEditor>
     </div>
   {/each}
   <button class="add-btn" type="button" onclick={addHub}>Add hub</button>
 
-  <h3 class="group">Skills</h3>
-  {#if isArrayForm()}
-    <FieldEditor label="Skills (shorthand array)">
-      <ArrayEditor
-        value={config.skills as string[]}
-        onChange={(v) => configStore.updateConfig((c) => ({ ...c, skills: v.length > 0 ? v : undefined }))}
-        label="Skills"
-        placeholder="Skill name…"
-      />
-    </FieldEditor>
-    <button
-      class="add-btn"
-      type="button"
-      onclick={() => configStore.updateConfig((c) => ({ ...c, skills: { enable: [...(c.skills as string[] ?? [])] } }))}
-    >
-      Switch to object form
-    </button>
-  {:else}
-    <FieldEditor label="Enable">
-      <ArrayEditor
-        value={(skillsObj().enable as string[]) ?? []}
-        onChange={(v) => configStore.updateConfig((c) => ({ ...c, skills: { ...((c.skills as object) ?? {}), enable: v.length > 0 ? v : undefined } }))}
-        label="Enable"
-        placeholder="Skill…"
-      />
-    </FieldEditor>
-    <FieldEditor label="Disable">
-      <ArrayEditor
-        value={(skillsObj().disable as string[]) ?? []}
-        onChange={(v) => configStore.updateConfig((c) => ({ ...c, skills: { ...((c.skills as object) ?? {}), disable: v.length > 0 ? v : undefined } }))}
-        label="Disable"
-        placeholder="Skill…"
-      />
-    </FieldEditor>
-    <FieldEditor label="Sources" description="Paths or URLs" advanced>
-      <ArrayEditor
-        value={((skillsObj().sources as Array<string | { path: string }>) ?? []).map((s) => (typeof s === "string" ? s : s.path))}
-        onChange={(v) => configStore.updateConfig((c) => ({ ...c, skills: { ...((c.skills as object) ?? {}), sources: v.length > 0 ? v : undefined } }))}
-        label="Sources"
-        placeholder="Path or URL…"
-      />
-    </FieldEditor>
-    <FieldEditor label="Custom Skill Definitions (JSON)" description="Named skill entries beyond enable/disable/sources" advanced>
-      <StringEditor
-        value={(() => {
-          const o = { ...skillsObj() }
-          delete o.enable
-          delete o.disable
-          delete o.sources
-          return Object.keys(o).length > 0 ? JSON.stringify(o, null, 2) : ""
-        })()}
-        onChange={(v) => {
-          const base = skillsObj()
-          if (!v.trim()) {
-            const next: Record<string, unknown> = {}
-            if (base.enable) next.enable = base.enable
-            if (base.disable) next.disable = base.disable
-            if (base.sources) next.sources = base.sources
-            configStore.updateConfig((c) => ({ ...c, skills: next }))
-            return
-          }
-          try {
-            const parsed = JSON.parse(v) as Record<string, unknown>
-            configStore.updateConfig((c) => ({ ...c, skills: { ...base, ...parsed } }))
-          } catch { /* keep draft */ }
-        }}
-        label="Custom skills JSON"
-        multiline
-        monospace
-      />
-    </FieldEditor>
-  {/if}
-
   <h3 class="group">Agent Definitions</h3>
-  <FieldEditor label="Definition Paths" description="Paths to external agent definition files">
+  <FieldEditor label="Definition Paths" description="Paths to external agent definition files to load.">
     <ArrayEditor
       value={config.agent_definitions ?? []}
       onChange={(v) => configStore.updateConfig((c) => ({ ...c, agent_definitions: v.length > 0 ? v : undefined }))}
