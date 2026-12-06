@@ -56,7 +56,7 @@
   <h2 class="section-title">DCP</h2>
   <p class="section-desc">Dynamic Context Pruning profiles and handoff compression. Override any profile by using its name as key under profiles.</p>
 
-  <FieldEditor label="Enabled">
+  <FieldEditor label="Enabled" description="Turn Dynamic Context Pruning on or off">
     <BooleanEditor value={config.dcp?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, enabled: v } }))} label="DCP enabled" />
   </FieldEditor>
 
@@ -67,10 +67,10 @@
   <FieldEditor label="Handoff Compression" description="Compress background results at the handoff boundary">
     <BooleanEditor value={config.dcp?.handoffCompression?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, handoffCompression: { ...c.dcp?.handoffCompression, enabled: v } } }))} label="Handoff" />
   </FieldEditor>
-  <FieldEditor label="Max Messages" advanced>
+  <FieldEditor label="Max Messages" description="Most messages kept verbatim when compressing at handoff" advanced>
     <NumberEditor value={config.dcp?.handoffCompression?.maxMessages ?? 6} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, handoffCompression: { ...c.dcp?.handoffCompression, maxMessages: v } } }))} label="Max" min={1} max={100} step={1} />
   </FieldEditor>
-  <FieldEditor label="Keep First / Last" advanced>
+  <FieldEditor label="Keep First / Last" description="Messages preserved at the start and end of a compressed handoff" advanced>
     <div class="split">
       <NumberEditor value={config.dcp?.handoffCompression?.keepFirst ?? 2} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, handoffCompression: { ...c.dcp?.handoffCompression, keepFirst: v } } }))} label="First" min={0} max={20} step={1} />
       <NumberEditor value={config.dcp?.handoffCompression?.keepLast ?? 3} onChange={(v) => configStore.updateConfig((c) => ({ ...c, dcp: { ...c.dcp, handoffCompression: { ...c.dcp?.handoffCompression, keepLast: v } } }))} label="Last" min={0} max={20} step={1} />
@@ -92,43 +92,43 @@
         </button>
         {#if expanded.has(pname)}
           <div class="preset-body">
-            <FieldEditor label="Prune Notification">
+            <FieldEditor label="Prune Notification" description="How much detail DCP reports when it prunes context">
               <EnumEditor value={p.pruneNotification ?? ""} options={PRUNE_OPTIONS} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, pruneNotification: (v || undefined) as typeof p.pruneNotification } })} label="Notify" placeholder="Inherit" />
             </FieldEditor>
             <FieldEditor label="Max Context" description="Number or percent like 60%" advanced>
               <StringEditor value={String(p.compress?.maxContextLimit ?? "")} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, maxContextLimit: v || undefined } } })} label="Max" monospace placeholder="60%" />
             </FieldEditor>
-            <FieldEditor label="Min Context" advanced>
+            <FieldEditor label="Min Context" description="Lower bound DCP compresses down to, as a number or percent" advanced>
               <StringEditor value={String(p.compress?.minContextLimit ?? "")} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, minContextLimit: v || undefined } } })} label="Min" monospace placeholder="30%" />
             </FieldEditor>
-            <FieldEditor label="Nudge Frequency" advanced>
+            <FieldEditor label="Nudge Frequency" description="Turns between compress reminders once over the ceiling" advanced>
               <NumberEditor value={p.compress?.nudgeFrequency ?? 3} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, nudgeFrequency: v } } })} label="Nudge" min={1} max={20} step={1} />
             </FieldEditor>
-            <FieldEditor label="Nudge Force" advanced>
+            <FieldEditor label="Nudge Force" description="How firmly DCP pushes the model to compress: strong or soft" advanced>
               <EnumEditor value={p.compress?.nudgeForce ?? ""} options={FORCE_OPTIONS} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, nudgeForce: (v || undefined) as "strong" | "soft" | undefined } } })} label="Force" placeholder="Inherit" />
             </FieldEditor>
-            <FieldEditor label="Iteration Threshold" advanced>
+            <FieldEditor label="Iteration Threshold" description="Tool iterations before a compress nudge is issued" advanced>
               <NumberEditor value={p.compress?.iterationNudgeThreshold ?? 10} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, iterationNudgeThreshold: v } } })} label="Threshold" min={1} max={50} step={1} />
             </FieldEditor>
-            <FieldEditor label="Protect Tags" advanced>
+            <FieldEditor label="Protect Tags" description="Keep tagged content from being pruned or compressed" advanced>
               <BooleanEditor value={p.compress?.protectTags ?? false} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, protectTags: v || undefined } } })} label="Tags" />
             </FieldEditor>
-            <FieldEditor label="Protect User Messages" advanced>
+            <FieldEditor label="Protect User Messages" description="Never prune messages written by the user" advanced>
               <BooleanEditor value={p.compress?.protectUserMessages ?? false} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, protectUserMessages: v || undefined } } })} label="User msgs" />
             </FieldEditor>
-            <FieldEditor label="Protected Tools" advanced>
+            <FieldEditor label="Protected Tools" description="Tool names whose outputs DCP must never prune" advanced>
               <ArrayEditor value={p.compress?.protectedTools ?? []} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, compress: { ...p.compress, protectedTools: v.length > 0 ? v : undefined } } })} label="Protected" placeholder="tool…" />
             </FieldEditor>
-            <FieldEditor label="Turn Protection" advanced>
+            <FieldEditor label="Turn Protection" description="Shield the most recent turns from pruning" advanced>
               <BooleanEditor value={p.turnProtection?.enabled ?? false} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, turnProtection: { ...p.turnProtection, enabled: v } } })} label="Protect" />
             </FieldEditor>
-            <FieldEditor label="Protected Turns" advanced>
+            <FieldEditor label="Protected Turns" description="How many recent turns turn protection keeps intact" advanced>
               <NumberEditor value={p.turnProtection?.turns ?? 2} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, turnProtection: { ...p.turnProtection, turns: v } } })} label="Turns" min={1} max={20} step={1} />
             </FieldEditor>
-            <FieldEditor label="Error Purge Turns" advanced>
+            <FieldEditor label="Error Purge Turns" description="Age in turns after which errored tool output is purged" advanced>
               <NumberEditor value={p.strategies?.purgeErrors?.turns ?? 2} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, strategies: { ...p.strategies, purgeErrors: { turns: v } } } })} label="Purge" min={1} max={20} step={1} />
             </FieldEditor>
-            <FieldEditor label="Allow Sub-Agents" advanced>
+            <FieldEditor label="Allow Sub-Agents" description="Let subagent sessions use DCP compression too" advanced>
               <BooleanEditor value={p.experimental?.allowSubAgents ?? false} onChange={(v) => setProfiles({ ...profiles(), [pname]: { ...p, experimental: { ...p.experimental, allowSubAgents: v } } })} label="Sub-agents" />
             </FieldEditor>
           </div>

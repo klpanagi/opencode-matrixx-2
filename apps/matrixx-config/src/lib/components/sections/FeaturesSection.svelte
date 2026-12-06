@@ -33,34 +33,34 @@
   <p class="section-desc">Experimental flags and opt-in capabilities.</p>
 
   <h3 class="group">Experimental</h3>
-  <FieldEditor label="Aggressive Truncation" advanced>
+  <FieldEditor label="Aggressive Truncation" advanced description="Deprecated no-op; DCP now owns proactive context compression">
     <BooleanEditor value={config.experimental?.aggressive_truncation ?? false} onChange={(v) => exp({ aggressive_truncation: v || undefined })} label="Aggressive truncation" />
   </FieldEditor>
-  <FieldEditor label="Auto Resume" advanced>
+  <FieldEditor label="Auto Resume" advanced description="Auto-resume the session after recovering a message-structure error">
     <BooleanEditor value={config.experimental?.auto_resume ?? false} onChange={(v) => exp({ auto_resume: v || undefined })} label="Auto resume" />
   </FieldEditor>
-  <FieldEditor label="Preemptive Compaction" advanced>
+  <FieldEditor label="Preemptive Compaction" advanced description="Deprecated no-op; the single compaction hook now owns compaction">
     <BooleanEditor value={config.experimental?.preemptive_compaction ?? false} onChange={(v) => exp({ preemptive_compaction: v || undefined })} label="Preemptive compaction" />
   </FieldEditor>
-  <FieldEditor label="Truncate All Tool Outputs" advanced>
+  <FieldEditor label="Truncate All Tool Outputs" advanced description="Truncate every tool output, not just whitelisted tools (default off)">
     <BooleanEditor value={config.experimental?.truncate_all_tool_outputs ?? false} onChange={(v) => exp({ truncate_all_tool_outputs: v || undefined })} label="Truncate all" />
   </FieldEditor>
   <FieldEditor label="Task System (experimental.task_system)" description="Legacy toggle for the task system; prefer the Tasks section" advanced>
     <BooleanEditor value={config.experimental?.task_system ?? true} onChange={(v) => exp({ task_system: v })} label="Task system" />
   </FieldEditor>
-  <FieldEditor label="Plugin Load Timeout (ms)" advanced>
+  <FieldEditor label="Plugin Load Timeout (ms)" advanced description="Max wait in ms for loading plugin components before giving up">
     <NumberEditor value={config.experimental?.plugin_load_timeout_ms ?? 10000} onChange={(v) => exp({ plugin_load_timeout_ms: v })} label="Load timeout" min={1000} max={120000} step={1000} />
   </FieldEditor>
-  <FieldEditor label="Warning Threshold (0.1-0.95)" advanced>
+  <FieldEditor label="Warning Threshold (0.1-0.95)" advanced description="Context-usage fraction (0.1-0.95) that triggers a warning notice">
     <NumberEditor value={config.experimental?.context_warning_threshold ?? 0.7} onChange={(v) => exp({ context_warning_threshold: v })} label="Warning threshold" min={0.1} max={0.95} step={0.01} showSlider />
   </FieldEditor>
-  <FieldEditor label="Compaction Threshold (0.1-0.95)" advanced>
+  <FieldEditor label="Compaction Threshold (0.1-0.95)" advanced description="Deprecated no-op; proactive compaction triggering was removed">
     <NumberEditor value={config.experimental?.preemptive_compaction_threshold ?? 0.78} onChange={(v) => exp({ preemptive_compaction_threshold: v })} label="Compaction threshold" min={0.1} max={0.95} step={0.01} showSlider />
   </FieldEditor>
-  <FieldEditor label="Safe Hook Creation" advanced>
+  <FieldEditor label="Safe Hook Creation" advanced description="Wrap hook setup in try/catch so one failing hook cannot crash">
     <BooleanEditor value={config.experimental?.safe_hook_creation ?? true} onChange={(v) => exp({ safe_hook_creation: v })} label="Safe hooks" />
   </FieldEditor>
-  <FieldEditor label="Hashline Edit" advanced>
+  <FieldEditor label="Hashline Edit" advanced description="Enable the hashline_edit tool for hash-anchored file edits">
     <BooleanEditor value={config.experimental?.hashline_edit ?? false} onChange={(v) => exp({ hashline_edit: v || undefined })} label="Hashline edit" />
   </FieldEditor>
 
@@ -71,19 +71,19 @@
   <FieldEditor label="Matrix Loop" description="Matrix loop functionality">
     <BooleanEditor value={config.matrix_loop?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, matrix_loop: { ...c.matrix_loop, enabled: v } }))} label="Matrix loop" />
   </FieldEditor>
-  <FieldEditor label="Max Iterations" advanced>
+  <FieldEditor label="Max Iterations" advanced description="Default iteration cap for matrix-loop runs when unset">
     <NumberEditor value={config.matrix_loop?.default_max_iterations ?? 100} onChange={(v) => configStore.updateConfig((c) => ({ ...c, matrix_loop: { ...c.matrix_loop, default_max_iterations: v } }))} label="Max iterations" min={1} max={1000} step={1} />
   </FieldEditor>
-  <FieldEditor label="State Dir" advanced>
+  <FieldEditor label="State Dir" advanced description="Directory for matrix-loop state files, relative to project root">
     <StringEditor value={config.matrix_loop?.state_dir ?? ""} onChange={(v) => configStore.updateConfig((c) => ({ ...c, matrix_loop: { ...c.matrix_loop, state_dir: v || undefined } }))} label="State dir" monospace />
   </FieldEditor>
-  <FieldEditor label="Force Notifications" advanced>
+  <FieldEditor label="Force Notifications" advanced description="Send session notifications even when external notifiers exist">
     <BooleanEditor value={config.notification?.force_enable ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, notification: { ...c.notification, force_enable: v || undefined } }))} label="Force notifications" />
   </FieldEditor>
   <FieldEditor label="Persistent Injection Notices" description="Keep context-injection notices visible until dismissed" advanced>
     <BooleanEditor value={config.notification?.injection_notices?.persistent ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, notification: { ...c.notification, injection_notices: { ...c.notification?.injection_notices, persistent: v || undefined } } }))} label="Persistent injection notices" />
   </FieldEditor>
-  <FieldEditor label="Babysitting Timeout (ms)" advanced>
+  <FieldEditor label="Babysitting Timeout (ms)" advanced description="Legacy agent-babysitter idle timeout in ms; hook is unwired">
     <NumberEditor value={config.babysitting?.timeout_ms ?? 120000} onChange={(v) => configStore.updateConfig((c) => ({ ...c, babysitting: { timeout_ms: v } }))} label="Babysit timeout" min={10000} max={3600000} step={10000} />
   </FieldEditor>
   <FieldEditor label="Comment Checker Prompt" description="Supports a comments placeholder token" advanced>
@@ -94,19 +94,19 @@
   <FieldEditor label="Browser Automation" description="Provider for the playwright skill">
     <EnumEditor value={config.browser_automation_engine?.provider ?? ""} options={BROWSER_OPTIONS} onChange={(v) => configStore.updateConfig((c) => ({ ...c, browser_automation_engine: { provider: (v || undefined) as "playwright" | "agent-browser" | "dev-browser" | "playwright-cli" | undefined } }))} label="Browser provider" placeholder="Default (playwright)" />
   </FieldEditor>
-  <FieldEditor label="Tmux Enabled">
+  <FieldEditor label="Tmux Enabled" description="Enable tmux integration so agents open in split panes">
     <BooleanEditor value={config.tmux?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, tmux: { ...c.tmux, enabled: v } }))} label="Tmux" />
   </FieldEditor>
-  <FieldEditor label="Tmux Layout" advanced>
+  <FieldEditor label="Tmux Layout" advanced description="Pane layout used for tmux agent panes (default main-vertical)">
     <EnumEditor value={config.tmux?.layout ?? ""} options={TMUX_OPTIONS} onChange={(v) => configStore.updateConfig((c) => ({ ...c, tmux: { ...c.tmux, layout: (v || undefined) as "main-horizontal" | "main-vertical" | "tiled" | "even-horizontal" | "even-vertical" | undefined } }))} label="Layout" placeholder="Default" />
   </FieldEditor>
-  <FieldEditor label="Main Pane Size (20-80)" advanced>
+  <FieldEditor label="Main Pane Size (20-80)" advanced description="Main pane size as a percentage of the tmux window (20-80)">
     <NumberEditor value={config.tmux?.main_pane_size ?? 60} onChange={(v) => configStore.updateConfig((c) => ({ ...c, tmux: { ...c.tmux, main_pane_size: v } }))} label="Pane size" min={20} max={80} step={1} showSlider />
   </FieldEditor>
-  <FieldEditor label="Main Pane Min Width" advanced>
+  <FieldEditor label="Main Pane Min Width" advanced description="Minimum column width for the main pane">
     <NumberEditor value={config.tmux?.main_pane_min_width ?? 120} onChange={(v) => configStore.updateConfig((c) => ({ ...c, tmux: { ...c.tmux, main_pane_min_width: v } }))} label="Min width" min={40} max={500} step={10} />
   </FieldEditor>
-  <FieldEditor label="Agent Pane Min Width" advanced>
+  <FieldEditor label="Agent Pane Min Width" advanced description="Minimum column width for each agent pane">
     <NumberEditor value={config.tmux?.agent_pane_min_width ?? 40} onChange={(v) => configStore.updateConfig((c) => ({ ...c, tmux: { ...c.tmux, agent_pane_min_width: v } }))} label="Agent width" min={20} max={300} step={5} />
   </FieldEditor>
 </div>

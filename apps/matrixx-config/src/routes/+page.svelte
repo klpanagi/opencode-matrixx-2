@@ -15,6 +15,7 @@
   import DcpSection from "$lib/components/sections/DcpSection.svelte"
   import ContextModeSection from "$lib/components/sections/ContextModeSection.svelte"
   import KnowledgeSection from "$lib/components/sections/KnowledgeSection.svelte"
+  import SkillsSection from "$lib/components/sections/SkillsSection.svelte"
   import AdvancedSection from "$lib/components/sections/AdvancedSection.svelte"
 
   let activeSection = $state<SectionId>("dashboard")
@@ -155,6 +156,8 @@
     <ContextModeSection />
   {:else if activeSection === "knowledge"}
     <KnowledgeSection />
+  {:else if activeSection === "skills"}
+    <SkillsSection />
   {:else if activeSection === "advanced"}
     <AdvancedSection />
   {/if}

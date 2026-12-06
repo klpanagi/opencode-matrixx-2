@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     Activity,
+    BookOpen,
     Bot,
     Filter,
     Layers,
@@ -23,6 +24,7 @@
 
   const ICONS = {
     Activity,
+    BookOpen,
     Bot,
     Filter,
     Layers,

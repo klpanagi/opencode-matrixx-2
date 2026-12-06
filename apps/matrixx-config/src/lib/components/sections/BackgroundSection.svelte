@@ -38,46 +38,46 @@
   <p class="section-desc">Concurrency, timeouts, circuit breakers, and multi-model voting.</p>
 
   <h3 class="group">Background Tasks</h3>
-  <FieldEditor label="Default Concurrency" advanced>
+  <FieldEditor label="Default Concurrency" advanced description="Deprecated and ignored; background concurrency limits were removed">
     <NumberEditor value={config.background_task?.defaultConcurrency ?? 4} onChange={(v) => bg({ defaultConcurrency: v })} label="Concurrency" min={1} max={32} step={1} />
   </FieldEditor>
   <FieldEditor label="Stale Timeout (ms)" description="Interrupt tasks idle longer than this (min 60000)">
     <NumberEditor value={config.background_task?.staleTimeoutMs ?? 180000} onChange={(v) => bg({ staleTimeoutMs: v })} label="Stale timeout" min={60000} max={3600000} step={60000} />
   </FieldEditor>
-  <FieldEditor label="Message Staleness (ms)" advanced>
+  <FieldEditor label="Message Staleness (ms)" advanced description="Deprecated and ignored; message-staleness termination was removed">
     <NumberEditor value={config.background_task?.messageStalenessTimeoutMs ?? 600000} onChange={(v) => bg({ messageStalenessTimeoutMs: v })} label="Staleness" min={60000} max={7200000} step={60000} />
   </FieldEditor>
   <FieldEditor label="Max Tool Calls" description="Shorthand for circuitBreaker.maxToolCalls">
     <NumberEditor value={config.background_task?.maxToolCalls ?? 100} onChange={(v) => bg({ maxToolCalls: v })} label="Max calls" min={10} max={10000} step={10} />
   </FieldEditor>
-  <FieldEditor label="Circuit Breaker" advanced>
+  <FieldEditor label="Circuit Breaker" advanced description="Deprecated and ignored; the background circuit breaker was removed">
     <BooleanEditor value={config.background_task?.circuitBreaker?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, circuitBreaker: { ...c.background_task?.circuitBreaker, enabled: v } } }))} label="Breaker" />
   </FieldEditor>
-  <FieldEditor label="Breaker Max Calls" advanced>
+  <FieldEditor label="Breaker Max Calls" advanced description="Deprecated and ignored; the breaker tool-call cap is no longer read">
     <NumberEditor value={config.background_task?.circuitBreaker?.maxToolCalls ?? 100} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, circuitBreaker: { ...c.background_task?.circuitBreaker, maxToolCalls: v } } }))} label="Calls" min={10} max={10000} step={10} />
   </FieldEditor>
-  <FieldEditor label="Consecutive Threshold" advanced>
+  <FieldEditor label="Consecutive Threshold" advanced description="Deprecated and ignored; the breaker trip threshold is no longer read">
     <NumberEditor value={config.background_task?.circuitBreaker?.consecutiveThreshold ?? 5} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, circuitBreaker: { ...c.background_task?.circuitBreaker, consecutiveThreshold: v } } }))} label="Threshold" min={5} max={100} step={1} />
   </FieldEditor>
-  <FieldEditor label="Wake Interval (ms)" advanced>
+  <FieldEditor label="Wake Interval (ms)" advanced description="Deprecated and ignored; periodic wake scheduling was removed">
     <NumberEditor value={config.background_task?.wakeScheduler?.intervalMs ?? 300000} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, wakeScheduler: { ...c.background_task?.wakeScheduler, intervalMs: v } } }))} label="Interval" min={60000} max={3600000} step={60000} />
   </FieldEditor>
   <FieldEditor label="Job Snapshots" description="Max retained job-board snapshots" advanced>
     <NumberEditor value={config.background_task?.jobBoard?.maxRetainedSnapshots ?? 20} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, jobBoard: { ...c.background_task?.jobBoard, maxRetainedSnapshots: v } } }))} label="Snapshots" min={1} max={100} step={1} />
   </FieldEditor>
-  <FieldEditor label="Job Strategy" advanced>
+  <FieldEditor label="Job Strategy" advanced description="Deprecated and ignored; the job-board snapshot strategy is no longer read">
     <EnumEditor value={config.background_task?.jobBoard?.strategy ?? ""} options={[{ value: "latest", label: "Latest" }, { value: "checkpoint-compatible", label: "Checkpoint compatible" }]} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, jobBoard: { ...c.background_task?.jobBoard, strategy: (v || undefined) as "latest" | "checkpoint-compatible" | undefined } } }))} label="Strategy" placeholder="Default (latest)" />
   </FieldEditor>
   <FieldEditor label="Wall-Clock Timeout (ms)" description="0 means off" advanced>
     <NumberEditor value={config.background_task?.wallClockTimeoutMs ?? 0} onChange={(v) => bg({ wallClockTimeoutMs: v })} label="Wall clock" min={0} max={2147483647} step={60000} />
   </FieldEditor>
-  <FieldEditor label="Abort Grace (ms)" advanced>
+  <FieldEditor label="Abort Grace (ms)" advanced description="Deprecated and ignored; wall-clock aborts no longer use a grace period">
     <NumberEditor value={config.background_task?.wallClockAbortGraceMs ?? 5000} onChange={(v) => bg({ wallClockAbortGraceMs: v })} label="Grace" min={1000} max={60000} step={1000} />
   </FieldEditor>
-  <FieldEditor label="Wake Scheduler" advanced>
+  <FieldEditor label="Wake Scheduler" advanced description="Deprecated and ignored; the wake scheduler was removed">
     <BooleanEditor value={config.background_task?.wakeScheduler?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, wakeScheduler: { ...c.background_task?.wakeScheduler, enabled: v } } }))} label="Wake" />
   </FieldEditor>
-  <FieldEditor label="Job Board" advanced>
+  <FieldEditor label="Job Board" advanced description="Deprecated and ignored; the job board was removed">
     <BooleanEditor value={config.background_task?.jobBoard?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, background_task: { ...c.background_task, jobBoard: { ...c.background_task?.jobBoard, enabled: v } } }))} label="Job board" />
   </FieldEditor>
 
@@ -121,24 +121,24 @@
   </FieldEditor>
 
   <h3 class="group">Assembly (multi-model voting)</h3>
-  <FieldEditor label="Enabled">
+  <FieldEditor label="Enabled" description="Enable the assembly tool for multi-model consensus voting">
     <BooleanEditor value={config.assembly?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, assembly: { ...c.assembly, enabled: v } }))} label="Assembly" />
   </FieldEditor>
   <FieldEditor label="Providers" description="Format: providerID/modelID">
     <ArrayEditor value={providers()} onChange={setProviders} label="Providers" placeholder="provider/model…" />
   </FieldEditor>
-  <FieldEditor label="Default Voters (2-5)">
+  <FieldEditor label="Default Voters (2-5)" description="Default voter count per assembly run (2-5)">
     <NumberEditor value={config.assembly?.default_voters ?? 3} onChange={(v) => configStore.updateConfig((c) => ({ ...c, assembly: { ...c.assembly, default_voters: v } }))} label="Voters" min={2} max={5} step={1} showSlider />
   </FieldEditor>
-  <FieldEditor label="Default Rounds (1-3)">
+  <FieldEditor label="Default Rounds (1-3)" description="Minimum debate rounds always run before synthesis (1-3)">
     <NumberEditor value={config.assembly?.default_rounds ?? 2} onChange={(v) => configStore.updateConfig((c) => ({ ...c, assembly: { ...c.assembly, default_rounds: v } }))} label="Rounds" min={1} max={3} step={1} showSlider />
   </FieldEditor>
-  <FieldEditor label="Timeout (ms)" advanced>
+  <FieldEditor label="Timeout (ms)" advanced description="Max wait per assembly voter in milliseconds">
     <NumberEditor value={config.assembly?.timeout_ms ?? 120000} onChange={(v) => configStore.updateConfig((c) => ({ ...c, assembly: { ...c.assembly, timeout_ms: v } }))} label="Timeout" min={10000} max={300000} step={10000} />
   </FieldEditor>
 
   <h3 class="group">Runtime Fallback</h3>
-  <FieldEditor label="Enabled">
+  <FieldEditor label="Enabled" description="Automatically fall back to another model on quota or rate errors">
     <BooleanEditor value={config.runtime_fallback?.enabled ?? false} onChange={(v) => configStore.updateConfig((c) => ({ ...c, runtime_fallback: { ...c.runtime_fallback, enabled: v } }))} label="Fallback" />
   </FieldEditor>
   <FieldEditor label="Retry On Errors" description="HTTP codes that trigger fallback (comma-separated)" advanced>
@@ -156,16 +156,16 @@
       monospace
     />
   </FieldEditor>
-  <FieldEditor label="Max Attempts" advanced>
+  <FieldEditor label="Max Attempts" advanced description="Maximum fallback attempts allowed per session">
     <NumberEditor value={config.runtime_fallback?.max_fallback_attempts ?? 3} onChange={(v) => configStore.updateConfig((c) => ({ ...c, runtime_fallback: { ...c.runtime_fallback, max_fallback_attempts: v } }))} label="Attempts" min={1} max={10} step={1} />
   </FieldEditor>
-  <FieldEditor label="Cooldown (s)" advanced>
+  <FieldEditor label="Cooldown (s)" advanced description="Seconds a failed model stays in cooldown before retry">
     <NumberEditor value={config.runtime_fallback?.cooldown_seconds ?? 60} onChange={(v) => configStore.updateConfig((c) => ({ ...c, runtime_fallback: { ...c.runtime_fallback, cooldown_seconds: v } }))} label="Cooldown" min={1} max={3600} step={1} />
   </FieldEditor>
-  <FieldEditor label="Timeout (s, 0=off)" advanced>
+  <FieldEditor label="Timeout (s, 0=off)" advanced description="Seconds to wait for a response before timeout fallback (0=off)">
     <NumberEditor value={config.runtime_fallback?.timeout_seconds ?? 30} onChange={(v) => configStore.updateConfig((c) => ({ ...c, runtime_fallback: { ...c.runtime_fallback, timeout_seconds: v } }))} label="Timeout" min={0} max={600} step={5} />
   </FieldEditor>
-  <FieldEditor label="Notify On Fallback" advanced>
+  <FieldEditor label="Notify On Fallback" advanced description="Show a toast when switching to a fallback model">
     <BooleanEditor value={config.runtime_fallback?.notify_on_fallback ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, runtime_fallback: { ...c.runtime_fallback, notify_on_fallback: v } }))} label="Notify" />
   </FieldEditor>
 </div>

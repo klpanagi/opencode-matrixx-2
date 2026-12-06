@@ -93,10 +93,17 @@ export const SECTIONS: SectionMeta[] = [
   },
   {
     id: "knowledge",
-    label: "Knowledge & Skills",
+    label: "Knowledge",
+    group: "Configuration",
+    icon: "BookOpen",
+    description: "Knowledge hub registry",
+  },
+  {
+    id: "skills",
+    label: "Skills",
     group: "Configuration",
     icon: "Wrench",
-    description: "Knowledge hubs and skill sources",
+    description: "Skill sources, enable/disable and custom skills",
   },
   {
     id: "advanced",

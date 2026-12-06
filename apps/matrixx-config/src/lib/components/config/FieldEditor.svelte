@@ -29,6 +29,19 @@
   <div class="field-header">
     <span class="field-label" id={`${uid}-label`}>
       {label}
+      {#if description}
+        <span class="tooltip-wrap">
+          <button
+            class="info-btn"
+            type="button"
+            aria-label={`About ${label}`}
+            aria-describedby={`${uid}-description`}
+          >
+            ?
+          </button>
+          <span class="tooltip" role="tooltip" id={`${uid}-description`}>{description}</span>
+        </span>
+      {/if}
       {#if advanced}
         <span class="badge-advanced">Advanced</span>
       {/if}
@@ -45,9 +58,6 @@
       </button>
     {/if}
   </div>
-  {#if description}
-    <p class="field-description" id={`${uid}-description`}>{description}</p>
-  {/if}
   {#if error}
     <p class="field-error" role="alert">{error}</p>
   {/if}
@@ -91,6 +101,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    flex-wrap: wrap;
   }
   .badge-advanced {
     font-size: 0.625rem;
@@ -101,6 +112,65 @@
     color: var(--warning);
     text-transform: uppercase;
     letter-spacing: 0.04em;
+  }
+  .tooltip-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .info-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text-secondary);
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+  }
+  .info-btn:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+  }
+  .info-btn:focus-visible {
+    color: var(--primary);
+    border-color: var(--primary);
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .tooltip {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 50;
+    width: max-content;
+    max-width: 18rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: var(--surface);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    box-shadow: var(--shadow-sm);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(2px);
+    transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+    pointer-events: none;
+  }
+  .tooltip-wrap:hover .tooltip,
+  .tooltip-wrap:focus-within .tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
   }
   .toggle-btn {
     font-size: 0.75rem;
@@ -115,12 +185,6 @@
   }
   .toggle-btn:hover {
     background: var(--hover-accent);
-  }
-  .field-description {
-    font-size: 0.8125rem;
-    color: var(--text-secondary);
-    margin: 0.375rem 0 0;
-    line-height: 1.45;
   }
   .field-error {
     font-size: 0.8125rem;

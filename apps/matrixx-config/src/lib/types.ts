@@ -422,6 +422,7 @@ export type SectionId =
   | "dcp"
   | "context-mode"
   | "knowledge"
+  | "skills"
   | "advanced";
 
 export interface Toast {

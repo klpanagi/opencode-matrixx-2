@@ -138,7 +138,7 @@
     />
   </FieldEditor>
 
-  <FieldEditor label="Morpheus Scope" advanced>
+  <FieldEditor label="Morpheus Scope" description="Legacy scope fallback: project uses .matrixx/tasks, global a shared dir" advanced>
     <EnumEditor
       value={config.morpheus?.tasks?.scope ?? ""}
       options={SCOPE_OPTIONS}
@@ -155,7 +155,7 @@
     />
   </FieldEditor>
 
-  <FieldEditor label="Morpheus List ID" advanced>
+  <FieldEditor label="Morpheus List ID" description="Legacy fallback task list ID; tasks.task_list_id takes precedence" advanced>
     <StringEditor
       value={config.morpheus?.tasks?.task_list_id ?? ""}
       onChange={(v) =>
@@ -171,7 +171,7 @@
     />
   </FieldEditor>
 
-  <FieldEditor label="Morpheus Stale Hours" advanced>
+  <FieldEditor label="Morpheus Stale Hours" description="Legacy stale window; tasks.stale_after_hours wins when set" advanced>
     <NumberEditor
       value={config.morpheus?.tasks?.stale_after_hours ?? 24}
       onChange={(v) =>
@@ -186,7 +186,7 @@
     />
   </FieldEditor>
 
-  <FieldEditor label="Morpheus Session Scoped" advanced>
+  <FieldEditor label="Morpheus Session Scoped" description="Legacy fallback: only current-session tasks drive directives" advanced>
     <BooleanEditor
       value={config.morpheus?.tasks?.session_scoped ?? true}
       onChange={(v) =>
