@@ -122,6 +122,7 @@ export async function spawnNativeSubagent(
   try {
     await client.session.prompt({ sessionID, text: input.prompt })
   } catch (error) {
+    await client.session.interrupt({ sessionID }).catch(() => undefined)
     return { ok: false, error: `Failed to prompt subagent session ${sessionID}: ${errorMessageOf(error)}` }
   }
   return { ok: true, sessionID }

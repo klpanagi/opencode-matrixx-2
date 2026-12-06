@@ -34,14 +34,32 @@ describe("parseVoterVerdict", () => {
     expect(parsed.confidence).toBeCloseTo(0.85)
   })
 
-  test("falls back to the first line when JSON is missing", () => {
+  test("skips a heading-only line when JSON is missing", () => {
     //#given
     const text = "## Verdict\nDo not ship\nmore text"
     //#when
     const parsed = parseVoterVerdict(text)
     //#then
-    expect(parsed.answer).toBe("Verdict")
+    expect(parsed.answer).toBe("Do not ship")
     expect(parsed.confidence).toBe(0.5)
+  })
+
+  test("rejects a whitespace-only answer and falls back", () => {
+    //#given
+    const text = JSON.stringify({ answer: "   ", confidence: 0.9, keyPoints: [] })
+    //#when
+    const parsed = parseVoterVerdict(text)
+    //#then
+    expect(parsed.answer).toBe("No verdict")
+  })
+
+  test("clamps an off-spec confidence above 1 but below 10 to one", () => {
+    //#given
+    const text = verdict("yes", 1.5)
+    //#when
+    const parsed = parseVoterVerdict(text)
+    //#then
+    expect(parsed.confidence).toBe(1)
   })
 })
 
@@ -65,7 +83,7 @@ describe("spawnVoters", () => {
       expect(Array.isArray(body.permissions)).toBe(true)
     }
     const permissions = calls.create[0].permissions as { action: string; effect: string }[]
-    expect(permissions.some((rule) => rule.action === "bash" && rule.effect === "deny")).toBe(true)
+    expect(permissions.some((rule) => rule.action === "shell" && rule.effect === "deny")).toBe(true)
   })
 
   test("maps spawn failure to an error voter without hanging siblings", async () => {

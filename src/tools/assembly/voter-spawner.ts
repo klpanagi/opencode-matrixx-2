@@ -25,28 +25,32 @@ export interface SpawnVotersOptions {
   peerAnswers?: PeerAnswer[]
 }
 
-/** Tools a read-only voter must never use. */
+/**
+ * Tools a read-only voter must never use.
+ *
+ * These are OpenCode V2 action names. `bash` is only a deprecated V1 alias for
+ * `shell`, so denying it left the shell tool reachable. `multiedit`,
+ * `apply_patch`, and `task` are not V2 actions either; delegation is `subagent`.
+ */
 const READ_ONLY_DENY_ACTIONS = [
   "edit",
   "write",
   "patch",
-  "multiedit",
-  "apply_patch",
-  "bash",
-  "task",
+  "shell",
   "subagent",
   "assembly",
 ] as const
 
 const VoterVerdictSchema = z.object({
-  answer: z.string().min(1),
+  answer: z.string().trim().min(1),
   confidence: z.number(),
   keyPoints: z.array(z.string()).default([]),
   assumptions: z.array(z.string()).default([]),
   caveats: z.array(z.string()).default([]),
 })
 
-function readOnlyPermissions() {
+/** Permission rules that make a child session read-only. */
+export function readOnlyPermissions() {
   return READ_ONLY_DENY_ACTIONS.map((action) => ({
     action,
     resource: "*",
@@ -56,7 +60,9 @@ function readOnlyPermissions() {
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0.5
-  if (value > 1 && value <= 100) return Math.min(1, Math.max(0, value / 100))
+  // Only treat clearly percentage-shaped values as percentages. A value like
+  // 1.5 is off-spec but should clamp to 1, not become 0.015.
+  if (value >= 10) return Math.min(1, Math.max(0, value / 100))
   return Math.min(1, Math.max(0, value))
 }
 
@@ -72,13 +78,18 @@ function extractJson(text: string): unknown {
   }
 }
 
+const META_ANSWER_LINE = /^(answer|verdict|consensus|final answer|conclusion)\s*:?\s*$/i
+
 function fallbackAnswer(text: string): string {
-  const line = text
+  const lines = text
     .split("\n")
     .map((value) => value.replace(/^[#>*\-\s]+/, "").trim())
-    .find((value) => value.length > 0)
-  if (!line) return "No verdict"
-  return line.split(/\s+/).slice(0, 12).join(" ")
+    .filter((value) => value.length > 0 && !value.startsWith("{") && !value.startsWith("["))
+  const substantive = lines.find(
+    (value) => !META_ANSWER_LINE.test(value) && value.split(/\s+/).length >= 2,
+  )
+  const chosen = substantive ?? lines.find((value) => !META_ANSWER_LINE.test(value)) ?? "No verdict"
+  return chosen.split(/\s+/).slice(0, 12).join(" ")
 }
 
 /** Parse a voter response into a structured verdict, degrading to line heuristics. */
@@ -238,8 +249,12 @@ function resolveTimeout(options: SpawnVotersOptions): number {
 }
 
 /**
- * Spawn voters with bounded concurrency. Each voter runs in a read-only child
- * session and returns a structured verdict; failures become abstentions.
+ * Spawn voters with bounded concurrency.
+ *
+ * This is a fixed-size worker pool, not sequential batches: a slow voter only
+ * occupies its own slot and the next queued voter starts as soon as any slot
+ * frees up. Each voter runs in a read-only child session and returns a
+ * structured verdict; failures become abstentions.
  */
 export async function spawnVoters(
   client: NativeSubagentClient,
@@ -249,44 +264,37 @@ export async function spawnVoters(
   options?: SpawnVotersOptions,
 ): Promise<VoterResult[]> {
   const opts = options ?? {}
-  const concurrency = Math.max(1, opts.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY)
+  const concurrency = Math.max(1, Math.min(opts.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY, providers.length))
   const results: VoterResult[] = new Array(providers.length)
+  let cursor = 0
 
-  for (let start = 0; start < providers.length; start += concurrency) {
-    if (opts.signal?.aborted) {
-      for (let index = start; index < providers.length; index++) {
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const index = cursor++
+      if (index >= providers.length) return
+      const provider = providers[index]
+      if (opts.signal?.aborted) {
         results[index] = {
           voterIndex: index,
-          modelLabel: `${providers[index].providerID}:${providers[index].modelID}`,
+          modelLabel: `${provider.providerID}:${provider.modelID}`,
           status: "error",
           error: "Voter aborted before start",
         }
+        continue
       }
-      break
+      try {
+        results[index] = await runVoter(client, provider, index, question, parentSessionID, opts)
+      } catch (error) {
+        results[index] = {
+          voterIndex: index,
+          modelLabel: `${provider.providerID}:${provider.modelID}`,
+          status: "error",
+          error: `Voter ${index + 1} failed: ${error instanceof Error ? error.message : String(error)}`,
+        }
+      }
     }
-
-    const slice = providers.slice(start, start + concurrency)
-    const settled = await Promise.allSettled(
-      slice.map((provider, offset) =>
-        runVoter(client, provider, start + offset, question, parentSessionID, opts),
-      ),
-    )
-
-    settled.forEach((outcome, offset) => {
-      const index = start + offset
-      if (outcome.status === "fulfilled") {
-        results[index] = outcome.value
-        return
-      }
-      const provider = providers[index]
-      results[index] = {
-        voterIndex: index,
-        modelLabel: `${provider.providerID}:${provider.modelID}`,
-        status: "error",
-        error: `Voter ${index + 1} failed: ${outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)}`,
-      }
-    })
   }
 
+  await Promise.all(Array.from({ length: concurrency }, () => worker()))
   return results
 }

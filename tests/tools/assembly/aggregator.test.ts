@@ -44,6 +44,20 @@ describe("clusterAnswers", () => {
     expect(clusters[0].voters).toEqual([0, 1])
     expect(clusters[0].share).toBeCloseTo(2 / 3)
   })
+
+  test("merges a fuzzy chain by matching any cluster member", () => {
+    //#given A~B and B~C, but A and C are not directly similar
+    const entries = [
+      { index: 0, answer: "a b c d e f g h i" },
+      { index: 1, answer: "a b c d e f g h i j k" },
+      { index: 2, answer: "a b c d e f g h j k l" },
+    ]
+    //#when
+    const clusters = clusterAnswers(entries)
+    //#then
+    expect(clusters).toHaveLength(1)
+    expect(clusters[0].voters).toEqual([0, 1, 2])
+  })
 })
 
 describe("aggregateVoters", () => {
@@ -72,6 +86,9 @@ describe("aggregateVoters", () => {
     expect(aggregation.completed).toBe(1)
     expect(aggregation.quorumMet).toBe(false)
     expect(aggregation.agreement).toBe(1)
+    // A single surviving voter must never read as high confidence.
+    expect(aggregation.confidence).toBe("low")
+    expect(aggregation.score).toBeLessThanOrEqual(0.5)
   })
 
   test("returns no verdict when every voter failed", () => {

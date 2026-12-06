@@ -11,4 +11,4 @@ Usage:
   /assembly status — Show current state
 
 The change is per-session and clears when the session ends.
-By default, the assembly tool is enabled and available in every session.`
+Assembly is enabled by default, but the tool is only available when at least 2 voters and a synthesizer are configured.`

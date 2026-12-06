@@ -15,7 +15,7 @@ const PROVIDERS = [
 ]
 
 function config(overrides: Record<string, unknown> = {}) {
-  return AssemblyConfigSchema.parse({ providers: PROVIDERS, synthesizer: PROVIDERS[0], ...overrides })
+  return AssemblyConfigSchema.parse({ providers: PROVIDERS, synthesizer: PROVIDERS[0], default_voters: 2, ...overrides })
 }
 
 describe("parseModelRef", () => {
@@ -136,5 +136,41 @@ describe("isAssemblyReady", () => {
 
   test("false when synthesizer is missing", () => {
     expect(isAssemblyReady(AssemblyConfigSchema.parse({ providers: PROVIDERS }))).toBe(false)
+  })
+
+  test("false when default_voters cannot be satisfied by the configured providers", () => {
+    //#given 2 providers but the default 3 voters
+    const cfg = AssemblyConfigSchema.parse({ providers: PROVIDERS, synthesizer: PROVIDERS[0] })
+    //#when / #then
+    expect(isAssemblyReady(cfg)).toBe(false)
+  })
+
+  test("false when duplicate providers pass the count but fail distinctness", () => {
+    //#given
+    const cfg = AssemblyConfigSchema.parse({
+      providers: [
+        { providerID: "anthropic", modelID: "a" },
+        { providerID: "anthropic", modelID: "b" },
+      ],
+      synthesizer: PROVIDERS[0],
+      default_voters: 2,
+    })
+    //#when / #then
+    expect(isAssemblyReady(cfg)).toBe(false)
+  })
+
+  test("true for same-provider voters when distinct providers are disabled", () => {
+    //#given
+    const cfg = AssemblyConfigSchema.parse({
+      providers: [
+        { providerID: "anthropic", modelID: "a" },
+        { providerID: "anthropic", modelID: "b" },
+      ],
+      synthesizer: PROVIDERS[0],
+      default_voters: 2,
+      require_distinct_providers: false,
+    })
+    //#when / #then
+    expect(isAssemblyReady(cfg)).toBe(true)
   })
 })

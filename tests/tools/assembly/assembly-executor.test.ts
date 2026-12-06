@@ -101,6 +101,56 @@ describe("executeAssembly", () => {
     expect(output.finalConsensus).toContain("## Abstentions")
   })
 
+  test("does not cache an all-failed run", async () => {
+    //#given
+    const { client, calls } = createFakeAssemblyClient([[userMessage()], [userMessage()], [userMessage()]])
+    const config = makeConfig({ max_rounds: 1, cache: { enabled: true } })
+    const run = () =>
+      executeAssembly({
+        client,
+        args: { question: "outage?" },
+        config,
+        sessionID: "parent-1",
+        timeouts: { timeoutMs: 30, pollIntervalMs: 5 },
+      })
+    //#when
+    const first = await run()
+    const second = await run()
+    //#then
+    expect(first.metadata.quorumMet).toBe(false)
+    expect(second.metadata.cached).toBe(false)
+    expect(calls.create).toHaveLength(6)
+  })
+
+  test("cache key changes when the escalation policy changes", async () => {
+    //#given
+    const { client, calls } = createFakeAssemblyClient([
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      narratorTranscript("ok"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      narratorTranscript("ok"),
+    ])
+    //#when same question, different escalate_below
+    await executeAssembly({
+      client,
+      args: { question: "policy?" },
+      config: makeConfig({ escalate_below: 0.9, cache: { enabled: true } }),
+      sessionID: "parent-1",
+    })
+    await executeAssembly({
+      client,
+      args: { question: "policy?" },
+      config: makeConfig({ escalate_below: 0.6, cache: { enabled: true } }),
+      sessionID: "parent-1",
+    })
+    //#then
+    expect(calls.create).toHaveLength(8)
+  })
+
   test("serves repeated runs from the cache when enabled", async () => {
     //#given
     const { client, calls } = createFakeAssemblyClient([

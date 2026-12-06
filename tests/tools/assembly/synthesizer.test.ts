@@ -38,6 +38,7 @@ describe("narrateConsensus", () => {
     expect(body.title).toBe("assembly-narrator-round-1")
     const permissions = body.permissions as { action: string }[]
     expect(permissions.some((rule) => rule.action === "write")).toBe(true)
+    expect(permissions.some((rule) => rule.action === "shell")).toBe(true)
   })
 
   test("falls back to a deterministic summary on timeout", async () => {
@@ -52,6 +53,35 @@ describe("narrateConsensus", () => {
     //#then
     expect(text).toContain("**Verdict**: ship it")
     expect(text).toContain("100% of 2")
+  })
+
+  test("strips control characters and bounds voter notes in the prompt", async () => {
+    //#given
+    const hostile: VoterResult[] = [
+      ...VOTERS,
+      {
+        voterIndex: 2,
+        modelLabel: "c:m3",
+        status: "completed",
+        verdict: {
+          answer: `\u0000${"x".repeat(600)}`,
+          confidence: 0.8,
+          keyPoints: ["\u0007point"],
+          assumptions: [],
+          caveats: [],
+        },
+      },
+    ]
+    const { client, calls } = createFakeAssemblyClient([[userMessage(), assistantMessage("ok")]])
+    const aggregation = aggregateVoters(hostile)
+    //#when
+    await narrateConsensus(client, "q?", hostile, aggregation, SYNTHESIZER, 1, "parent-1")
+    //#then
+    const prompt = (calls.prompt[0] as { text: string }).text
+    expect(prompt).not.toContain("\u0000")
+    expect(prompt).not.toContain("\u0007")
+    expect(prompt).toContain("x".repeat(400))
+    expect(prompt).not.toContain("x".repeat(401))
   })
 
   test("returns the no-verdict fallback when aggregation is empty", async () => {

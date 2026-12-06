@@ -94,9 +94,9 @@ describe("spawnNativeSubagent", () => {
     expect(result.ok).toBe(false)
   })
 
-  test("returns ok:false when prompting the child throws", async () => {
+  test("returns ok:false and interrupts the child when prompting throws", async () => {
     //#given
-    const { client } = createRecordingClient({
+    const { client, calls } = createRecordingClient({
       prompt: async () => {
         throw new Error("prompt denied")
       },
@@ -113,6 +113,7 @@ describe("spawnNativeSubagent", () => {
     //#then
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.error).toContain("prompt denied")
+    expect(calls.interrupt).toEqual([{ sessionID: "child-1" }])
   })
 })
 

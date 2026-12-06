@@ -1,7 +1,7 @@
 export const DEFAULT_VOTERS = 3
 export const DEFAULT_MIN_ROUNDS = 1
 export const DEFAULT_MAX_ROUNDS = 2
-export const DEFAULT_ESCALATE_BELOW = 0.67
+export const DEFAULT_ESCALATE_BELOW = 0.6
 export const DEFAULT_TIMEOUT_MS = 120_000
 export const DEFAULT_TOTAL_TIMEOUT_MS = 300_000
 export const DEFAULT_MAX_CONCURRENCY = 5
@@ -19,3 +19,6 @@ export const CONFIDENCE_MEDIUM = 0.5
 /** Weight of vote agreement vs. mean voter confidence in the combined score. */
 export const AGREEMENT_WEIGHT = 0.6
 export const CONFIDENCE_WEIGHT = 0.4
+
+/** Maximum number of cached assembly runs kept in memory. */
+export const CACHE_MAX_ENTRIES = 200

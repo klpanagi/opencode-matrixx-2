@@ -6,6 +6,7 @@ import {
 import { deterministicConsensus, dissentingAnswers } from "./aggregator"
 import { POLL_INTERVAL_MS, SYNTHESIS_TIMEOUT_MS } from "./constants"
 import type { Aggregation, ProviderModel, VoterResult } from "./types"
+import { readOnlyPermissions } from "./voter-spawner"
 
 export interface SynthesizeOptions {
   timeoutMs?: number
@@ -25,6 +26,17 @@ function shuffle<T>(values: T[], seed: number): T[] {
   return result
 }
 
+/** Strip control characters and bound voter-supplied text before prompting. */
+function sanitizeNote(value: string, max = 400): string {
+  let clean = ""
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    const isControl = (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127
+    clean += isControl ? " " : char
+  }
+  return clean.replace(/\s+/g, " ").trim().slice(0, max)
+}
+
 function buildNarrationPrompt(
   question: string,
   voters: VoterResult[],
@@ -36,20 +48,24 @@ function buildNarrationPrompt(
       .map((voter) => {
         const verdict = voter.verdict
         if (!verdict) return ""
-        const points = verdict.keyPoints.length > 0 ? ` ${verdict.keyPoints.join("; ")}` : ""
-        const caveats = verdict.caveats.length > 0 ? ` (caveats: ${verdict.caveats.join("; ")})` : ""
-        return `- ${verdict.answer}.${points}${caveats}`
+        const points =
+          verdict.keyPoints.length > 0 ? ` ${verdict.keyPoints.map((p) => sanitizeNote(p, 160)).join("; ")}` : ""
+        const caveats =
+          verdict.caveats.length > 0
+            ? ` (caveats: ${verdict.caveats.map((c) => sanitizeNote(c, 160)).join("; ")})`
+            : ""
+        return `- ${sanitizeNote(verdict.answer)}.${points}${caveats}`
       })
       .filter((line) => line.length > 0),
     42,
   )
 
-  const dissent = dissentingAnswers(aggregation)
-  const title = aggregation.leading?.answer ?? "No verdict"
+  const dissent = dissentingAnswers(aggregation).map((line) => sanitizeNote(line, 240))
+  const title = sanitizeNote(aggregation.leading?.answer ?? "No verdict")
 
   return [
     "You are the narrator for a multi-model assembly. The verdict has ALREADY been decided by a deterministic vote. Do NOT change the verdict, invent votes, or overrule the tally.",
-    `Question:\n"""\n${question}\n"""`,
+    `Question:\n"""\n${sanitizeNote(question, 4_000)}\n"""`,
     `Decided verdict: ${title}`,
     `Agreement: ${Math.round(aggregation.agreement * 100)}% of ${aggregation.completed} completed voters`,
     dissent.length > 0 ? `Dissenting conclusions: ${dissent.join("; ")}` : "Dissenting conclusions: none",
@@ -92,14 +108,7 @@ export async function narrateConsensus(
     prompt: buildNarrationPrompt(question, voters, aggregation),
     parentSessionID,
     title: `assembly-narrator-round-${round}`,
-    permissions: [
-      { action: "edit", resource: "*", effect: "deny" },
-      { action: "write", resource: "*", effect: "deny" },
-      { action: "bash", resource: "*", effect: "deny" },
-      { action: "task", resource: "*", effect: "deny" },
-      { action: "subagent", resource: "*", effect: "deny" },
-      { action: "assembly", resource: "*", effect: "deny" },
-    ],
+    permissions: readOnlyPermissions(),
   })
 
   if (!spawned.ok) return fallback

@@ -233,7 +233,8 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
           log("[assembly] Assembly state check", { sessionID, state })
           notice = `Assembly is ${state} for this session.`
         }
-        output.message = notice
+        const existing = typeof output.message === "string" && output.message.length > 0 ? output.message : undefined
+        output.message = existing ? `${existing}\n\n${notice}` : notice
       }
 
       if (command === "redpill" && sessionID) {

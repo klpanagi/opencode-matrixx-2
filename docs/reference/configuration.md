@@ -394,18 +394,18 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `assembly.enabled` | `boolean` | `true` | Enable the assembly tool. Registration also requires `providers` (>= 2) and `synthesizer`. |
-| `assembly.providers` | `array` | - | `{ providerID, modelID }` voter pairs; at least 2 from distinct providers. |
+| `assembly.providers` | `array` | - | `{ providerID, modelID }` voter pairs; at least `default_voters` distinct providers when `require_distinct_providers` is on. |
 | `assembly.synthesizer` | `object` | - | `{ providerID, modelID }` model that narrates the vote; required. |
 | `assembly.default_voters` | `number` | `3` | Default voters (2-5). |
 | `assembly.default_rounds` | `number` | `1` | Minimum rounds always executed (1-3). |
 | `assembly.max_rounds` | `number` | `2` | Hard cap for disagreement-driven escalation (1-3). |
-| `assembly.escalate_below` | `number` | `0.67` | Run another round when vote agreement falls below this ratio (0-1). |
+| `assembly.escalate_below` | `number` | `0.6` | Run another round when vote agreement falls below this ratio (0-1). A 2/3 majority does not escalate. |
 | `assembly.timeout_ms` | `number` | `120000` | Max wait per voter (10000-300000). |
 | `assembly.total_timeout_ms` | `number` | `300000` | Max total wall-clock time for one run. |
 | `assembly.max_concurrency` | `number` | `5` | Max voter sessions spawned concurrently (1-5). |
 | `assembly.require_distinct_providers` | `boolean` | `true` | Require voters from distinct providers. |
-| `assembly.read_only_voters` | `boolean` | `true` | Deny write/edit/bash/task/subagent/assembly to voter sessions. |
-| `assembly.cache.enabled` | `boolean` | `false` | Cache results by question, models, mode, and rounds. |
+| `assembly.read_only_voters` | `boolean` | `true` | Deny write/edit/patch/shell/subagent/assembly to voter and narrator sessions. |
+| `assembly.cache.enabled` | `boolean` | `false` | Cache successful quorum results by question, models, mode, rounds, escalation policy, read-only, and timeout. |
 | `assembly.cache.ttl_ms` | `number` | `300000` | Cache TTL in ms. |
 | `tool_gating.bdd_tools` | `boolean` | auto | Register BDD tools when `*.feature` files are found under the project. `true`/`false` force the outcome. |
 | `tool_gating.pdf_figures` | `boolean` | auto | Register `pdf_extract_figures` when `*.pdf` files are found. |
@@ -428,7 +428,7 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
     "default_voters": 2,
     "default_rounds": 1,
     "max_rounds": 2,
-    "escalate_below": 0.67
+    "escalate_below": 0.6
   }
 }
 ```

@@ -41,20 +41,29 @@ function clamp01(value: number): number {
 
 interface RawCluster {
   answer: string
-  norm: string
+  norms: string[]
   voters: number[]
 }
 
-/** Greedy clustering over normalized, fuzzily-matched answer labels. */
+/**
+ * Greedy clustering over normalized, fuzzily-matched answer labels.
+ *
+ * An entry joins a cluster when it matches any member, not only the first
+ * member. Comparing against every member avoids order-dependent under-merging
+ * of chains such as A~B and B~C where A and C are not directly similar.
+ */
 export function clusterAnswers(entries: { index: number; answer: string }[]): VoteCluster[] {
   const clusters: RawCluster[] = []
   for (const entry of entries) {
     const norm = normalizeAnswer(entry.answer) || "(empty)"
-    let target = clusters.find((cluster) => cluster.norm === norm || jaccard(cluster.norm, norm) >= FUZZY_THRESHOLD)
+    let target = clusters.find((cluster) =>
+      cluster.norms.some((member) => member === norm || jaccard(member, norm) >= FUZZY_THRESHOLD),
+    )
     if (!target) {
-      target = { answer: entry.answer.trim() || "(empty)", norm, voters: [] }
+      target = { answer: entry.answer.trim() || "(empty)", norms: [], voters: [] }
       clusters.push(target)
     }
+    target.norms.push(norm)
     target.voters.push(entry.index)
   }
   const total = entries.length || 1
@@ -75,6 +84,10 @@ function clipboardSort(values: number[]): number[] {
  * Deterministically aggregate structured voter verdicts: plurality over
  * canonical answers, with confidence derived from agreement and the leading
  * voters' self-reported confidence. Failed voters are abstentions.
+ *
+ * A result without quorum is always labelled low confidence and its score is
+ * capped at the medium threshold; a single surviving voter must not present as
+ * a high-confidence consensus.
  */
 export function aggregateVoters(voters: VoterResult[]): Aggregation {
   const completed = voters.filter((voter) => voter.status === "completed" && voter.verdict)
@@ -103,9 +116,16 @@ export function aggregateVoters(voters: VoterResult[]): Aggregation {
           0,
         ) / leading.voters.length
       : 0
-  const score = AGREEMENT_WEIGHT * agreement + CONFIDENCE_WEIGHT * meanConfidence
-  const confidence: Aggregation["confidence"] =
-    score >= CONFIDENCE_HIGH ? "high" : score >= CONFIDENCE_MEDIUM ? "medium" : "low"
+  const rawScore = AGREEMENT_WEIGHT * agreement + CONFIDENCE_WEIGHT * meanConfidence
+  const quorumMet = completed.length >= QUORUM_MIN
+  const score = quorumMet ? rawScore : Math.min(rawScore, CONFIDENCE_MEDIUM)
+  const confidence: Aggregation["confidence"] = !quorumMet
+    ? "low"
+    : score >= CONFIDENCE_HIGH
+      ? "high"
+      : score >= CONFIDENCE_MEDIUM
+        ? "medium"
+        : "low"
 
   return {
     clusters,
@@ -115,7 +135,7 @@ export function aggregateVoters(voters: VoterResult[]): Aggregation {
     score,
     confidence,
     completed: completed.length,
-    quorumMet: completed.length >= QUORUM_MIN,
+    quorumMet,
   }
 }
 

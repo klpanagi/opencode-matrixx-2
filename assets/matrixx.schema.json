@@ -5119,7 +5119,7 @@
           "maximum": 3
         },
         "escalate_below": {
-          "default": 0.67,
+          "default": 0.6,
           "type": "number",
           "minimum": 0,
           "maximum": 1

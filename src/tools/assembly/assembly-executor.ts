@@ -1,7 +1,7 @@
 import type { AssemblyConfig } from "../../config/schema/assembly"
 import type { NativeSubagentClient } from "../../shared/session/native-subagent"
 import { aggregateVoters, dissentingAnswers } from "./aggregator"
-import { assemblyCacheKey, cacheGet, cacheSet } from "./cache"
+import { assemblyCacheKey, cacheDelete, cacheGet, cacheSet } from "./cache"
 import {
   DEFAULT_ESCALATE_BELOW,
   DEFAULT_MAX_ROUNDS,
@@ -69,12 +69,20 @@ export async function executeAssembly(input: AssemblyExecutorInput): Promise<Ass
     models: providers.map((model) => `${model.providerID}:${model.modelID}`),
     synthesizer: `${synthesizer.providerID}:${synthesizer.modelID}`,
     rounds: hardCap,
+    minimumRounds,
+    escalateBelow,
+    readOnly: config?.read_only_voters !== false,
+    timeoutMs: perVoterTimeout,
   })
   if (cacheConfig?.enabled) {
     const hit = cacheGet(cacheKey)
     if (hit) {
-      const parsed = JSON.parse(hit) as AssemblyOutput
-      return { ...parsed, metadata: { ...parsed.metadata, cached: true } }
+      try {
+        const parsed = JSON.parse(hit) as AssemblyOutput
+        return { ...parsed, metadata: { ...parsed.metadata, cached: true } }
+      } catch {
+        cacheDelete(cacheKey)
+      }
     }
   }
 
@@ -153,7 +161,9 @@ export async function executeAssembly(input: AssemblyExecutorInput): Promise<Ass
     },
   }
 
-  if (cacheConfig?.enabled) {
+  // Never cache an outage or a result that failed quorum: a transient provider
+  // failure must not be served as a result for the whole TTL.
+  if (cacheConfig?.enabled && aggregation.quorumMet) {
     cacheSet(cacheKey, JSON.stringify(output), cacheConfig.ttl_ms)
   }
 

@@ -1,4 +1,5 @@
 import type { AssemblyConfig } from "../../config/schema/assembly"
+import { DEFAULT_VOTERS } from "./constants"
 import type { ProviderModel } from "./types"
 
 /** Raised when assembly cannot run because of configuration or arguments. */
@@ -104,11 +105,20 @@ export function selectSynthesizer(
   return configured
 }
 
-/** Whether assembly has everything it needs to register and run. */
+/**
+ * Whether assembly has everything it needs to register and run.
+ *
+ * This must mirror runtime resolution, not just count configured entries: a
+ * config with 2 providers and the default 3 voters must not register a tool
+ * that throws on every default call. Duplicate providers are deduped and
+ * distinct-provider requirements are checked here as well.
+ */
 export function isAssemblyReady(config: AssemblyConfig | undefined): boolean {
-  return (
-    config?.enabled !== false &&
-    (config?.providers?.length ?? 0) >= 2 &&
-    config?.synthesizer !== undefined
-  )
+  if (config?.enabled === false || config?.synthesizer === undefined) return false
+  try {
+    selectProviders(config.default_voters ?? DEFAULT_VOTERS, undefined, config)
+    return true
+  } catch {
+    return false
+  }
 }

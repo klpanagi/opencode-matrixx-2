@@ -197,7 +197,7 @@ These names are registered as guard stubs. Calling one returns an error that poi
 
 | Tool(s) | Registered when | How to control |
 |---|---|---|
-| `assembly` | Enabled (default) **and** at least 2 `assembly.providers` **and** `assembly.synthesizer` are configured | Set `"assembly": { "enabled": false }`, or remove `providers`/`synthesizer` |
+| `assembly` | Enabled (default) **and** `assembly.providers` can satisfy `default_voters` (distinct providers unless disabled) **and** `assembly.synthesizer` is configured | Set `"assembly": { "enabled": false }`, or remove `providers`/`synthesizer` |
 | `task_create`, `task_get`, `task_list`, `task_update`, `task_cleanup` | Always registered (unconditional) | `"disabled_tools": ["task_create", "task_get", "task_list", "task_update", "task_cleanup"]` |
 | `edit` (hashline) | `experimental.hashline_edit` is true (default false). Replaces the host's built-in Edit tool with hash-based `LINE#ID` editing | Set the key to true |
 | `bdd_create_contract`, `bdd_parse_gherkin`, `bdd_pipeline_run`, `bdd_validate_contract` | A `*.feature` file exists under the project, or `tool_gating.bdd_tools` | Override with `tool_gating.bdd_tools` |

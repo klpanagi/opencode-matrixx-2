@@ -34,7 +34,7 @@ export const AssemblyConfigSchema = z.object({
   /** Hard cap for disagreement-driven escalation (1-3). */
   max_rounds: z.number().int().min(1).max(3).default(2),
   /** Escalate to another debate round when agreement falls below this ratio. */
-  escalate_below: z.number().min(0).max(1).default(0.67),
+  escalate_below: z.number().min(0).max(1).default(0.6),
   /** Maximum wait time per voter in ms. */
   timeout_ms: z.number().int().min(10_000).max(300_000).default(120_000),
   /** Maximum total wall-clock time for one assembly run in ms. */

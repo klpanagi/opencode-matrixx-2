@@ -17,7 +17,7 @@ describe("AssemblyConfigSchema", () => {
     expect(config.default_voters).toBe(3)
     expect(config.default_rounds).toBe(1)
     expect(config.max_rounds).toBe(2)
-    expect(config.escalate_below).toBe(0.67)
+    expect(config.escalate_below).toBe(0.6)
     expect(config.timeout_ms).toBe(120_000)
     expect(config.total_timeout_ms).toBe(300_000)
     expect(config.max_concurrency).toBe(5)
