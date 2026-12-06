@@ -1,58 +1,104 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
 import { VOTER_TIMEOUT_MS } from "../../../src/tools/assembly/constants"
-import { spawnVoters } from "../../../src/tools/assembly/voter-spawner"
+import { parseVoterVerdict, spawnVoters } from "../../../src/tools/assembly/voter-spawner"
 import { assistantMessage, createFakeAssemblyClient, userMessage } from "./fake-client"
 
 const PROVIDERS = [
-  { providerID: "anthropic", modelID: "claude-sonnet-4-20250514" },
-  { providerID: "openai", modelID: "gpt-4o" },
+  { providerID: "anthropic", modelID: "claude" },
+  { providerID: "openai", modelID: "gpt" },
 ]
 
-function voterTranscript(reasoning: string) {
-  return [
-    userMessage(),
-    assistantMessage(`## Reasoning\n${reasoning}\n\n## Conclusion\nDone\n\n## Confidence\nHigh`),
-  ]
+function verdict(answer: string, confidence = 0.8) {
+  return JSON.stringify({ answer, confidence, keyPoints: ["k"], assumptions: [], caveats: [] })
 }
 
-describe("spawnVoters", () => {
-  test("fans out one child per provider and maps completed results", async () => {
+describe("parseVoterVerdict", () => {
+  test("parses fenced JSON", () => {
     //#given
-    const { client, calls } = createFakeAssemblyClient([voterTranscript("r1"), voterTranscript("r2")])
-
+    const text = `Here you go:\n\`\`\`json\n${verdict("ship it", 0.9)}\n\`\`\``
     //#when
-    const results = await spawnVoters(client, "what is 2+2?", PROVIDERS, "parent-1")
+    const parsed = parseVoterVerdict(text)
+    //#then
+    expect(parsed.answer).toBe("ship it")
+    expect(parsed.confidence).toBe(0.9)
+    expect(parsed.keyPoints).toEqual(["k"])
+  })
 
+  test("normalizes a 0-100 confidence", () => {
+    //#given
+    const text = verdict("yes", 85)
+    //#when
+    const parsed = parseVoterVerdict(text)
+    //#then
+    expect(parsed.confidence).toBeCloseTo(0.85)
+  })
+
+  test("skips a heading-only line when JSON is missing", () => {
+    //#given
+    const text = "## Verdict\nDo not ship\nmore text"
+    //#when
+    const parsed = parseVoterVerdict(text)
+    //#then
+    expect(parsed.answer).toBe("Do not ship")
+    expect(parsed.confidence).toBe(0.5)
+  })
+
+  test("rejects a whitespace-only answer and falls back", () => {
+    //#given
+    const text = JSON.stringify({ answer: "   ", confidence: 0.9, keyPoints: [] })
+    //#when
+    const parsed = parseVoterVerdict(text)
+    //#then
+    expect(parsed.answer).toBe("No verdict")
+  })
+
+  test("clamps an off-spec confidence above 1 but below 10 to one", () => {
+    //#given
+    const text = verdict("yes", 1.5)
+    //#when
+    const parsed = parseVoterVerdict(text)
+    //#then
+    expect(parsed.confidence).toBe(1)
+  })
+})
+
+describe("spawnVoters", () => {
+  test("fans out read-only voters and parses verdicts", async () => {
+    //#given
+    const { client, calls } = createFakeAssemblyClient([
+      [userMessage(), assistantMessage(verdict("a"))],
+      [userMessage(), assistantMessage(verdict("b"))],
+    ])
+    //#when
+    const results = await spawnVoters(client, "q?", PROVIDERS, "parent-1")
     //#then
     expect(results).toHaveLength(2)
     expect(results[0].status).toBe("completed")
-    expect(results[0].modelLabel).toBe("anthropic:claude-sonnet-4-20250514")
-    expect(results[0].reasoning).toContain("r1")
-    expect(results[1].modelLabel).toBe("openai:gpt-4o")
+    expect(results[0].verdict?.answer).toBe("a")
     expect(calls.create).toHaveLength(2)
     for (const body of calls.create) {
       expect(body.parentID).toBe("parent-1")
       expect(body.agent).toBe("mouse")
+      expect(Array.isArray(body.permissions)).toBe(true)
     }
-    expect((calls.create[0].model as Record<string, unknown>).providerID).toBe("anthropic")
-    expect(calls.prompt).toHaveLength(2)
+    const permissions = calls.create[0].permissions as { action: string; effect: string }[]
+    expect(permissions.some((rule) => rule.action === "shell" && rule.effect === "deny")).toBe(true)
   })
 
   test("maps spawn failure to an error voter without hanging siblings", async () => {
     //#given
-    const { client } = createFakeAssemblyClient([voterTranscript("r1")])
-    const failing = {
-      ...client.session,
-      create: async () => {
-        throw new Error("denied")
+    const { client } = createFakeAssemblyClient([[userMessage(), assistantMessage(verdict("a"))]])
+    const failingClient = {
+      session: {
+        ...client.session,
+        create: async () => {
+          throw new Error("denied")
+        },
       },
     }
-    const failingClient = { session: failing }
-
     //#when
     const results = await spawnVoters(failingClient, "q?", PROVIDERS, "parent-1")
-
     //#then
     expect(results).toHaveLength(2)
     for (const result of results) {
@@ -61,82 +107,76 @@ describe("spawnVoters", () => {
     }
   })
 
-  test("maps a hung voter to timeout with the legacy message", async () => {
+  test("maps a hung voter to timeout", async () => {
     //#given
     const { client, calls } = createFakeAssemblyClient([[userMessage()], [userMessage()]])
-
     //#when
     const results = await spawnVoters(client, "q?", PROVIDERS, "parent-1", {
       timeoutMs: 40,
       pollIntervalMs: 5,
     })
-
     //#then
     expect(results[0].status).toBe("timeout")
-    expect(results[0].error).toBe(`Voter 1 timed out after 40ms`)
+    expect(results[0].error).toBe("Voter 1 timed out after 40ms")
     expect(calls.interrupt).toHaveLength(2)
   })
 
-  test("maps interruption to the legacy was-interrupted message", async () => {
+  test("returns aborted voters when the signal is already aborted", async () => {
     //#given
-    const { client } = createFakeAssemblyClient([[userMessage()]])
+    const { client } = createFakeAssemblyClient([[userMessage()], [userMessage()]])
     const controller = new AbortController()
-    controller.abort(new Error("interrupted"))
-
+    controller.abort(new Error("stop"))
     //#when
-    const results = await spawnVoters(client, "q?", PROVIDERS.slice(0, 1), "parent-1", {
+    const results = await spawnVoters(client, "q?", PROVIDERS, "parent-1", {
       timeoutMs: VOTER_TIMEOUT_MS,
       pollIntervalMs: 5,
       signal: controller.signal,
     })
-
     //#then
-    expect(results[0].status).toBe("error")
-    expect(results[0].error).toBe("Voter 1 was interrupted")
+    expect(results.every((result) => result.status === "error")).toBe(true)
+    expect(results[0].error).toContain("aborted")
   })
 
-  test("one provider throwing during spawn does not abort the other voters", async () => {
-    //#given — the second provider's session creation blows up while spawning
-    const calls = { create: [] as Record<string, unknown>[] }
-    let created = 0
-    const client = {
-      session: {
-        create: async (body?: Record<string, unknown>) => {
-          calls.create.push(body ?? {})
-          created += 1
-          if (created === 2) {
-            return new Proxy(
-              {},
-              {
-                get(_target: unknown, property: string | symbol) {
-                  if (property === "then") return undefined
-                  throw new Error("provider exploded")
-                },
-              },
-            )
-          }
-          return { id: `child-${created - 1}` }
-        },
-        prompt: async () => ({}),
-        interrupt: async () => ({}),
-        context: async (args: { sessionID: string }) => ({
-          messages: args.sessionID === "child-0" ? voterTranscript("r1") : [],
-        }),
-      },
-    }
-
+  test("starts a queued voter as soon as one slot frees instead of batching", async () => {
+    //#given three voters, two slots, first hangs
+    const providers = [
+      { providerID: "p1", modelID: "m1" },
+      { providerID: "p2", modelID: "m2" },
+      { providerID: "p3", modelID: "m3" },
+    ]
+    const { client, calls } = createFakeAssemblyClient([
+      [userMessage()],
+      [userMessage(), assistantMessage(verdict("b"))],
+      [userMessage(), assistantMessage(verdict("c"))],
+    ])
     //#when
-    const results = await spawnVoters(client, "q?", PROVIDERS, "parent-1", {
-      timeoutMs: 40,
+    const run = spawnVoters(client, "q?", providers, "parent-1", {
+      timeoutMs: 200,
       pollIntervalMs: 5,
+      maxConcurrency: 2,
     })
+    await Bun.sleep(30)
+    //#then the third voter started without waiting for the hung first
+    expect(calls.create).toHaveLength(3)
+    const results = await run
+    expect(results[0].status).toBe("timeout")
+    expect(results[1].status).toBe("completed")
+    expect(results[2].status).toBe("completed")
+  })
 
-    //#then — the surviving voter's answer is kept and the failed voter carries its error
-    expect(results).toHaveLength(2)
-    expect(results[0].status).toBe("completed")
-    expect(results[0].reasoning).toContain("r1")
-    expect(results[1].status).toBe("error")
-    expect(results[1].error).toContain("provider exploded")
-    expect(calls.create).toHaveLength(2)
+  test("includes peer context in debate rounds", async () => {
+    //#given
+    const { client, calls } = createFakeAssemblyClient([
+      [userMessage(), assistantMessage(verdict("a"))],
+      [userMessage(), assistantMessage(verdict("b"))],
+    ])
+    //#when
+    await spawnVoters(client, "q?", PROVIDERS, "parent-1", {
+      round: 2,
+      peerAnswers: [{ voterIndex: 0, answer: "a", summary: "k" }],
+    })
+    //#then
+    const prompts = calls.prompt as { text?: string }[]
+    expect(prompts[1].text).toContain("Debate round 2")
   })
 })

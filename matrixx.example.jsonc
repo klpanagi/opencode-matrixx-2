@@ -433,17 +433,21 @@
   // },
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Assembly — multi-model debate (3-5 voters, synthesis rounds)
+  // Assembly — multi-model debate (2-5 voters, synthesis rounds)
   // ─────────────────────────────────────────────────────────────────────────
   // "assembly": {
-  //   "enabled": false,                     // default: false (available in every session when true)
-  //   "providers": [                        // provider-model pairs for auto-selection
-  //     { "providerID": "<provider>", "modelID": "<model>" }, // replace with live model from provider.list
+  //   "enabled": true,                      // default: true (registers only when providers + synthesizer are set)
+  //   "providers": [                        // at least 2 providers; distinct preferred
+  //     { "providerID": "<provider>", "modelID": "<model>" },
   //     { "providerID": "openai", "modelID": "gpt-5.2" }
   //   ],
-  //   "default_voters": 3,                  // 2-5 (default: 3)
-  //   "default_rounds": 2,                  // 1-3 (default: 2)
-  //   "timeout_ms": 60000                   // 10_000-300_000 (default: 60000)
+  //   "synthesizer": { "providerID": "<provider>", "modelID": "<model>" }, // required narrator
+  //   "default_voters": 3,                  // 2-5 (default: 3); must be satisfiable by providers
+  //   "default_rounds": 1,                  // minimum rounds (default: 1)
+  //   "max_rounds": 2,                      // escalation cap (default: 2)
+  //   "escalate_below": 0.6,                // extra round when agreement < ratio (2/3 does not escalate)
+  //   "timeout_ms": 120000,                 // per-voter wait (default: 120000)
+  //   "total_timeout_ms": 300000            // whole-run budget (default: 300000)
   // },
 
   // ─────────────────────────────────────────────────────────────────────────

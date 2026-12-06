@@ -1,4 +1,5 @@
 import type { MatrixxConfig } from "../../config"
+import { clearAssemblyState } from "../../features/assembly-state"
 import { invalidateSdkMessageCache } from "../../features/context-injection/hook-bridge"
 import {
   clearMainSession,
@@ -414,6 +415,7 @@ export function createEventHandler(args: {
         resetMessageCursor(sessionInfo.id)
         invalidateSdkMessageCache(sessionInfo.id)
         firstMessageVariantGate.clear(sessionInfo.id)
+        clearAssemblyState(sessionInfo.id)
         await lspManager.cleanupTempDirectoryClients()
         // D5: native session APIs own subagent display; no tmux mirror.
       }

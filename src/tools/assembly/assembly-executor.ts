@@ -1,10 +1,19 @@
 import type { AssemblyConfig } from "../../config/schema/assembly"
 import type { NativeSubagentClient } from "../../shared/session/native-subagent"
-import { DEFAULT_ROUNDS, DEFAULT_VOTERS } from "./constants"
-import { selectProviders } from "./provider-selector"
-import { synthesizeResults } from "./synthesizer"
-import type { AssemblyArgs, SynthesisResult, VoterResult } from "./types"
-import { spawnVoters } from "./voter-spawner"
+import { aggregateVoters, dissentingAnswers } from "./aggregator"
+import { assemblyCacheKey, cacheDelete, cacheGet, cacheSet } from "./cache"
+import {
+  DEFAULT_ESCALATE_BELOW,
+  DEFAULT_MAX_ROUNDS,
+  DEFAULT_MIN_ROUNDS,
+  DEFAULT_TIMEOUT_MS,
+  DEFAULT_TOTAL_TIMEOUT_MS,
+  DEFAULT_VOTERS,
+} from "./constants"
+import { selectProviders, selectSynthesizer } from "./provider-selector"
+import { narrateConsensus } from "./synthesizer"
+import type { AssemblyArgs, AssemblyMode, SynthesisResult, VoterResult } from "./types"
+import { type PeerAnswer, spawnVoters } from "./voter-spawner"
 
 export interface AssemblyExecutorInput {
   client: NativeSubagentClient
@@ -12,99 +21,220 @@ export interface AssemblyExecutorInput {
   config: AssemblyConfig | undefined
   sessionID: string
   signal?: AbortSignal
-  timeouts?: { timeoutMs?: number; pollIntervalMs?: number }
+  timeouts?: { timeoutMs?: number; pollIntervalMs?: number; totalTimeoutMs?: number }
+}
+
+export interface AssemblyMetadata {
+  mode: AssemblyMode
+  voters: number
+  completed: number
+  rounds: number
+  agreement: number
+  score: number
+  confidence: "high" | "medium" | "low"
+  quorumRequired: number
+  quorumMet: boolean
+  cached: boolean
 }
 
 export interface AssemblyOutput {
   question: string
+  mode: AssemblyMode
   voters: VoterResult[]
   rounds: SynthesisResult[]
   finalConsensus: string
+  metadata: AssemblyMetadata
 }
 
+/** Run one assembly: deterministic vote, conditional escalation, narrated result. */
 export async function executeAssembly(input: AssemblyExecutorInput): Promise<AssemblyOutput> {
   const { client, args, config, sessionID } = input
+  const mode: AssemblyMode = args.mode ?? "consensus"
 
   const voterCount = args.voters ?? config?.default_voters ?? DEFAULT_VOTERS
-  const roundCount = args.rounds ?? config?.default_rounds ?? DEFAULT_ROUNDS
-
   const providers = selectProviders(voterCount, args.models, config)
+  const synthesizer = selectSynthesizer(args.synthesizer, config)
 
-  let currentVoterResults: VoterResult[] = []
-  const synthesisRounds: SynthesisResult[] = []
+  const minRounds = config?.default_rounds ?? DEFAULT_MIN_ROUNDS
+  const hardCap = clampRounds(args.rounds ?? config?.max_rounds ?? DEFAULT_MAX_ROUNDS)
+  const minimumRounds = Math.min(minRounds, hardCap)
+  const escalateBelow = config?.escalate_below ?? DEFAULT_ESCALATE_BELOW
+  const perVoterTimeout = input.timeouts?.timeoutMs ?? config?.timeout_ms ?? DEFAULT_TIMEOUT_MS
+  const totalBudget = args.budget_ms ?? input.timeouts?.totalTimeoutMs ?? config?.total_timeout_ms ?? DEFAULT_TOTAL_TIMEOUT_MS
+  const budgetDeadline = Date.now() + totalBudget
 
-  for (let round = 0; round < roundCount; round++) {
-    if (round === 0) {
-      currentVoterResults = await spawnVoters(client, args.question, providers, sessionID, {
-        ...input.timeouts,
-        signal: input.signal,
-      })
+  const cacheConfig = config?.cache
+  const cacheKey = assemblyCacheKey({
+    question: args.question,
+    mode,
+    models: providers.map((model) => `${model.providerID}:${model.modelID}`),
+    synthesizer: `${synthesizer.providerID}:${synthesizer.modelID}`,
+    rounds: hardCap,
+    minimumRounds,
+    escalateBelow,
+    readOnly: config?.read_only_voters !== false,
+    timeoutMs: perVoterTimeout,
+    totalBudget,
+  })
+  if (cacheConfig?.enabled) {
+    const hit = cacheGet(cacheKey)
+    if (hit) {
+      try {
+        const parsed = JSON.parse(hit) as AssemblyOutput
+        return { ...parsed, metadata: { ...parsed.metadata, cached: true } }
+      } catch {
+        cacheDelete(cacheKey)
+      }
     }
+  }
 
-    const synthesis = await synthesizeResults(client, args.question, currentVoterResults, round + 1, sessionID, {
-      ...input.timeouts,
+  let voters: VoterResult[] = []
+  let aggregation = aggregateVoters(voters)
+  const rounds: SynthesisResult[] = []
+
+  for (let round = 1; round <= hardCap; round++) {
+    if (Date.now() >= budgetDeadline) break
+
+    const peerAnswers = round > 1 ? collectPeers(voters) : undefined
+    voters = await spawnVoters(client, args.question, providers, sessionID, {
+      timeoutMs: perVoterTimeout,
+      totalDeadline: budgetDeadline,
+      pollIntervalMs: input.timeouts?.pollIntervalMs,
+      maxConcurrency: config?.max_concurrency,
       signal: input.signal,
+      readOnly: config?.read_only_voters !== false,
+      mode,
+      round,
+      peerAnswers,
     })
 
-    synthesisRounds.push(synthesis)
+    aggregation = aggregateVoters(voters)
 
-    if (synthesis.confidence === "high" && round < roundCount - 1) {
-      break
-    }
+    const consensus = await narrateConsensus(
+      client,
+      args.question,
+      voters,
+      aggregation,
+      synthesizer,
+      round,
+      sessionID,
+      {
+        timeoutMs: perVoterTimeout,
+        totalDeadline: budgetDeadline,
+        pollIntervalMs: input.timeouts?.pollIntervalMs,
+        signal: input.signal,
+      },
+    )
 
-    if (round < roundCount - 1) {
-      currentVoterResults = currentVoterResults.map((v, _i) => ({
-        ...v,
-        reasoning: `${v.reasoning}\n\n--- Round ${round + 1} Synthesis Feedback ---\n${synthesis.consensus}`,
-      }))
-    }
+    rounds.push({
+      round,
+      consensus,
+      confidence: aggregation.confidence,
+      score: aggregation.score,
+      disagreements: dissentingAnswers(aggregation),
+      aggregation,
+    })
+
+    const disagreement = aggregation.agreement < escalateBelow
+    const mustRunMinimum = round < minimumRounds
+    const shouldEscalate = round < hardCap && (disagreement || !aggregation.quorumMet)
+    if (!mustRunMinimum && !shouldEscalate) break
   }
 
-  const finalSynthesis = synthesisRounds[synthesisRounds.length - 1]
+  const final = rounds[rounds.length - 1]
+  const finalConsensus = formatFinalConsensus(args.question, mode, final, voters)
 
-  return {
+  const output: AssemblyOutput = {
     question: args.question,
-    voters: currentVoterResults,
-    rounds: synthesisRounds,
-    finalConsensus: formatFinalConsensus(args.question, finalSynthesis, currentVoterResults),
+    mode,
+    voters,
+    rounds,
+    finalConsensus,
+    metadata: {
+      mode,
+      voters: providers.length,
+      completed: aggregation.completed,
+      rounds: rounds.length,
+      agreement: aggregation.agreement,
+      score: aggregation.score,
+      confidence: aggregation.confidence,
+      quorumRequired: aggregation.quorumRequired,
+      quorumMet: aggregation.quorumMet,
+      cached: false,
+    },
   }
+
+  // Never cache an outage or a result that failed quorum: a transient provider
+  // failure must not be served as a result for the whole TTL.
+  if (cacheConfig?.enabled && aggregation.quorumMet) {
+    cacheSet(cacheKey, JSON.stringify(output), cacheConfig.ttl_ms)
+  }
+
+  return output
+}
+
+function clampRounds(value: number): number {
+  return Math.min(3, Math.max(1, Math.trunc(value)))
+}
+
+function collectPeers(voters: VoterResult[]): PeerAnswer[] {
+  return voters
+    .filter((voter) => voter.status === "completed" && voter.verdict)
+    .map((voter) => ({
+      voterIndex: voter.voterIndex,
+      answer: voter.verdict?.answer ?? "",
+      summary: (voter.verdict?.keyPoints ?? []).slice(0, 2).join("; "),
+    }))
 }
 
 function formatFinalConsensus(
   question: string,
-  final: SynthesisResult,
-  voterResults: VoterResult[],
+  mode: AssemblyMode,
+  final: SynthesisResult | undefined,
+  voters: VoterResult[],
 ): string {
-  const completed = voterResults.filter((v) => v.status === "completed")
-  const errored = voterResults.filter((v) => v.status !== "completed")
-
-  let output = `# Assembly Result\n\n`
-  output += `**Question**: ${question}\n`
-  output += `**Confidence**: ${final.confidence}\n`
-  output += `**Voters**: ${completed.length}/${voterResults.length} completed`
-  if (errored.length > 0) {
-    output += ` (${errored.map((v) => `${v.voterIndex + 1}: ${v.error}`).join(", ")})`
+  if (!final) {
+    return [
+      "# Assembly Result",
+      "",
+      `**Question**: ${question}`,
+      "**Verdict**: unavailable (no round completed within budget)",
+    ].join("\n")
   }
-  output += `\n\n## Final Consensus\n\n${final.consensus}\n\n`
+
+  const aggregation = final.aggregation
+  const lines = [
+    "# Assembly Result",
+    "",
+    `**Question**: ${question}`,
+    `**Mode**: ${mode}`,
+    `**Verdict**: ${aggregation.leading?.answer ?? "no verdict"}`,
+    `**Confidence**: ${final.confidence} (score ${final.score.toFixed(2)})`,
+    `**Agreement**: ${Math.round(aggregation.agreement * 100)}% of ${aggregation.completed} completed voter(s)`,
+    `**Quorum**: ${aggregation.quorumMet ? "met" : "NOT met"} (${aggregation.completed}/${aggregation.quorumRequired} required)`,
+  ]
+
+  if (aggregation.clusters.length > 1) {
+    lines.push("", "## Vote breakdown")
+    for (const cluster of aggregation.clusters) {
+      lines.push(`- ${cluster.answer} — ${cluster.voters.length}/${aggregation.completed}`)
+    }
+  }
+
+  lines.push("", "## Consensus", "", final.consensus)
 
   if (final.disagreements.length > 0) {
-    output += `## Disagreements\n\n`
-    for (const d of final.disagreements) {
-      output += `- ${d}\n`
-    }
-    output += "\n"
+    lines.push("", "## Disagreements")
+    for (const disagreement of final.disagreements) lines.push(`- ${disagreement}`)
   }
 
-  output += `## Per-Voter Reasoning\n\n`
-  for (const v of voterResults) {
-    output += `### Voter ${v.voterIndex + 1} (${v.modelLabel})\n`
-    output += `Status: ${v.status}\n`
-    if (v.status === "completed") {
-      output += `\n${v.reasoning}\n\n`
-    } else {
-      output += `Error: ${v.error}\n\n`
+  const abstentions = voters.filter((voter) => voter.status !== "completed")
+  if (abstentions.length > 0) {
+    lines.push("", "## Abstentions")
+    for (const voter of abstentions) {
+      lines.push(`- Voter ${voter.voterIndex + 1} (${voter.status}): ${voter.error ?? "no verdict"}`)
     }
   }
 
-  return output
+  return lines.join("\n")
 }

@@ -117,7 +117,7 @@ The `handoff` tool records what a session did so the next session can pick it up
 | `interactive_bash` | Tmux session management. Tmux only: pass tmux subcommands directly, without the `tmux` prefix |
 | `skill` | Execute a skill, with MCP support |
 | `slashcommand` | Dispatch slash commands |
-| `assembly` | Multi-model voting: `voters` (2 to 5, default 3) and `rounds` (1 to 3, default 2) |
+| `assembly` | Multi-model consensus: `voters` (2-5), `rounds` cap (1-3, escalates only on disagreement), `mode` (consensus/debate/critique). Votes are aggregated deterministically; a narrator explains the result |
 
 ## Validators and scanners
 
@@ -197,7 +197,7 @@ These names are registered as guard stubs. Calling one returns an error that poi
 
 | Tool(s) | Registered when | How to control |
 |---|---|---|
-| `assembly` | On by default; off when disabled | `"assembly": { "enabled": false }` |
+| `assembly` | Enabled (default) **and** `assembly.providers` can satisfy `default_voters` (distinct providers unless disabled) **and** `assembly.synthesizer` is configured | Set `"assembly": { "enabled": false }`, or remove `providers`/`synthesizer` |
 | `task_create`, `task_get`, `task_list`, `task_update`, `task_cleanup` | Always registered (unconditional) | `"disabled_tools": ["task_create", "task_get", "task_list", "task_update", "task_cleanup"]` |
 | `edit` (hashline) | `experimental.hashline_edit` is true (default false). Replaces the host's built-in Edit tool with hash-based `LINE#ID` editing | Set the key to true |
 | `bdd_create_contract`, `bdd_parse_gherkin`, `bdd_pipeline_run`, `bdd_validate_contract` | A `*.feature` file exists under the project, or `tool_gating.bdd_tools` | Override with `tool_gating.bdd_tools` |
