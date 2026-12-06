@@ -65,6 +65,8 @@ export interface Aggregation {
   score: number
   confidence: "high" | "medium" | "low"
   completed: number
+  /** Completed voters required for a trustworthy result. */
+  quorumRequired: number
   quorumMet: boolean
 }
 

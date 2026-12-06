@@ -151,6 +151,26 @@ describe("executeAssembly", () => {
     expect(calls.create).toHaveLength(8)
   })
 
+  test("cache key changes when the total budget changes", async () => {
+    //#given
+    const { client, calls } = createFakeAssemblyClient([
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      narratorTranscript("ok"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      narratorTranscript("ok"),
+    ])
+    const config = makeConfig({ cache: { enabled: true } })
+    //#when same question, different budget
+    await executeAssembly({ client, args: { question: "budget?", budget_ms: 30_000 }, config, sessionID: "parent-1" })
+    await executeAssembly({ client, args: { question: "budget?", budget_ms: 60_000 }, config, sessionID: "parent-1" })
+    //#then
+    expect(calls.create).toHaveLength(8)
+  })
+
   test("serves repeated runs from the cache when enabled", async () => {
     //#given
     const { client, calls } = createFakeAssemblyClient([

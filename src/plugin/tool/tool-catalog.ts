@@ -252,7 +252,7 @@ export function createToolCatalog(args: {
   const assemblyReady = isAssemblyReady(pluginConfig.assembly)
   if (pluginConfig.assembly !== undefined && pluginConfig.assembly.enabled !== false && !assemblyReady) {
     log(
-      "[assembly] enabled but not registered: configure assembly.providers (>= 2 pairs) and assembly.synthesizer",
+      "[assembly] enabled but not registered: configure enough distinct assembly.providers to satisfy default_voters, plus assembly.synthesizer",
     )
   }
   const assemblyTool = assemblyReady

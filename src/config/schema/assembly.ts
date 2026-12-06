@@ -15,15 +15,16 @@ export const AssemblyCacheConfigSchema = z.object({
 /**
  * Assembly tool — multi-model consensus configuration.
  *
- * The tool only registers when it is enabled AND `providers` (>= 2) and
- * `synthesizer` are configured. There are no built-in model defaults: voters
+ * The tool only registers when it is enabled AND `providers` can satisfy
+ * `default_voters` (distinct providers unless relaxed) AND `synthesizer` is
+ * configured. There are no built-in model defaults: voters
  * and the synthesizer are chosen explicitly so a run never silently falls
  * back to models the user does not have.
  */
 export const AssemblyConfigSchema = z.object({
   /** Enable the assembly tool (default: true). Requires providers + synthesizer. */
   enabled: z.boolean().default(true),
-  /** Voter provider/model pairs (config only; at least 2 required to register). */
+  /** Voter provider/model pairs (config only; must satisfy `default_voters`). */
   providers: z.array(AssemblyProviderSchema).optional(),
   /** Model that narrates the deterministic vote (config only; required to register). */
   synthesizer: AssemblyProviderSchema.optional(),

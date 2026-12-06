@@ -137,6 +137,33 @@ describe("spawnVoters", () => {
     expect(results[0].error).toContain("aborted")
   })
 
+  test("starts a queued voter as soon as one slot frees instead of batching", async () => {
+    //#given three voters, two slots, first hangs
+    const providers = [
+      { providerID: "p1", modelID: "m1" },
+      { providerID: "p2", modelID: "m2" },
+      { providerID: "p3", modelID: "m3" },
+    ]
+    const { client, calls } = createFakeAssemblyClient([
+      [userMessage()],
+      [userMessage(), assistantMessage(verdict("b"))],
+      [userMessage(), assistantMessage(verdict("c"))],
+    ])
+    //#when
+    const run = spawnVoters(client, "q?", providers, "parent-1", {
+      timeoutMs: 200,
+      pollIntervalMs: 5,
+      maxConcurrency: 2,
+    })
+    await Bun.sleep(30)
+    //#then the third voter started without waiting for the hung first
+    expect(calls.create).toHaveLength(3)
+    const results = await run
+    expect(results[0].status).toBe("timeout")
+    expect(results[1].status).toBe("completed")
+    expect(results[2].status).toBe("completed")
+  })
+
   test("includes peer context in debate rounds", async () => {
     //#given
     const { client, calls } = createFakeAssemblyClient([

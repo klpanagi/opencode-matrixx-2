@@ -34,7 +34,7 @@ function sanitizeNote(value: string, max = 400): string {
     const isControl = (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127
     clean += isControl ? " " : char
   }
-  return clean.replace(/\s+/g, " ").trim().slice(0, max)
+  return [...clean.replace(/\s+/g, " ").trim()].slice(0, max).join("")
 }
 
 function buildNarrationPrompt(

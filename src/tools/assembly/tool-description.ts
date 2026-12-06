@@ -15,7 +15,7 @@ Runs a multi-model vote: several models answer a question independently, their s
 4. Escalation: a debate round runs only when agreement is low, bounded by \`rounds\`.
 
 ## Important
-- Failed or timed-out voters are abstentions; a quorum of 2 valid votes is required to trust a result.
+- Failed or timed-out voters are abstentions; a simple majority of requested voters (minimum 2) is required to trust a result.
 - Voters run read-only and cannot modify the repository.
 - Models are config-only; if the tool is unavailable, the user must configure \`assembly.providers\` and \`assembly.synthesizer\`.
 

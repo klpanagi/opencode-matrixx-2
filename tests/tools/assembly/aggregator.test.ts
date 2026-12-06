@@ -91,6 +91,23 @@ describe("aggregateVoters", () => {
     expect(aggregation.score).toBeLessThanOrEqual(0.5)
   })
 
+  test("requires a proportional quorum, not just two of many voters", () => {
+    //#given 5 requested voters, only 2 complete and agree
+    const voters = [
+      voter(0, "yes", 0.9),
+      voter(1, "yes", 0.9),
+      { voterIndex: 2, modelLabel: "p2:m", status: "timeout" as const, error: "timeout" },
+      { voterIndex: 3, modelLabel: "p3:m", status: "error" as const, error: "boom" },
+      { voterIndex: 4, modelLabel: "p4:m", status: "error" as const, error: "boom" },
+    ]
+    //#when
+    const aggregation = aggregateVoters(voters)
+    //#then
+    expect(aggregation.quorumRequired).toBe(3)
+    expect(aggregation.quorumMet).toBe(false)
+    expect(aggregation.confidence).toBe("low")
+  })
+
   test("returns no verdict when every voter failed", () => {
     //#given
     const voters = [

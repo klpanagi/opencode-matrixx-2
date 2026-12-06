@@ -32,6 +32,7 @@ export interface AssemblyMetadata {
   agreement: number
   score: number
   confidence: "high" | "medium" | "low"
+  quorumRequired: number
   quorumMet: boolean
   cached: boolean
 }
@@ -73,6 +74,7 @@ export async function executeAssembly(input: AssemblyExecutorInput): Promise<Ass
     escalateBelow,
     readOnly: config?.read_only_voters !== false,
     timeoutMs: perVoterTimeout,
+    totalBudget,
   })
   if (cacheConfig?.enabled) {
     const hit = cacheGet(cacheKey)
@@ -156,6 +158,7 @@ export async function executeAssembly(input: AssemblyExecutorInput): Promise<Ass
       agreement: aggregation.agreement,
       score: aggregation.score,
       confidence: aggregation.confidence,
+      quorumRequired: aggregation.quorumRequired,
       quorumMet: aggregation.quorumMet,
       cached: false,
     },
@@ -208,7 +211,7 @@ function formatFinalConsensus(
     `**Verdict**: ${aggregation.leading?.answer ?? "no verdict"}`,
     `**Confidence**: ${final.confidence} (score ${final.score.toFixed(2)})`,
     `**Agreement**: ${Math.round(aggregation.agreement * 100)}% of ${aggregation.completed} completed voter(s)`,
-    `**Quorum**: ${aggregation.quorumMet ? "met" : "NOT met"}`,
+    `**Quorum**: ${aggregation.quorumMet ? "met" : "NOT met"} (${aggregation.completed}/${aggregation.quorumRequired} required)`,
   ]
 
   if (aggregation.clusters.length > 1) {

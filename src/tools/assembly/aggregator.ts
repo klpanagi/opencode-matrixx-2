@@ -91,6 +91,9 @@ function clipboardSort(values: number[]): number[] {
  */
 export function aggregateVoters(voters: VoterResult[]): Aggregation {
   const completed = voters.filter((voter) => voter.status === "completed" && voter.verdict)
+  // Quorum scales with the number of requested voters: 2 of 5 completing is a
+  // partial outage, not a consensus. A simple majority, with a floor of two.
+  const quorumRequired = voters.length > 0 ? Math.max(QUORUM_MIN, Math.ceil(voters.length / 2)) : QUORUM_MIN
   if (completed.length === 0) {
     return {
       clusters: [],
@@ -100,6 +103,7 @@ export function aggregateVoters(voters: VoterResult[]): Aggregation {
       score: 0,
       confidence: "low",
       completed: 0,
+      quorumRequired,
       quorumMet: false,
     }
   }
@@ -117,7 +121,7 @@ export function aggregateVoters(voters: VoterResult[]): Aggregation {
         ) / leading.voters.length
       : 0
   const rawScore = AGREEMENT_WEIGHT * agreement + CONFIDENCE_WEIGHT * meanConfidence
-  const quorumMet = completed.length >= QUORUM_MIN
+  const quorumMet = completed.length >= quorumRequired
   const score = quorumMet ? rawScore : Math.min(rawScore, CONFIDENCE_MEDIUM)
   const confidence: Aggregation["confidence"] = !quorumMet
     ? "low"
@@ -135,6 +139,7 @@ export function aggregateVoters(voters: VoterResult[]): Aggregation {
     score,
     confidence,
     completed: completed.length,
+    quorumRequired,
     quorumMet,
   }
 }
@@ -159,6 +164,6 @@ export function deterministicConsensus(aggregation: Aggregation): string {
     `**Agreement**: ${Math.round(aggregation.agreement * 100)}% of ${aggregation.completed} completed voters`,
   ]
   if (dissent.length > 0) lines.push(`**Dissent**: ${dissent.join("; ")}`)
-  if (!aggregation.quorumMet) lines.push("**Note**: quorum was not met; treat this verdict as low confidence.")
+  if (!aggregation.quorumMet) lines.push(`**Note**: quorum was not met (${aggregation.completed}/${aggregation.quorumRequired}); treat this verdict as low confidence.`)
   return lines.join("\n")
 }

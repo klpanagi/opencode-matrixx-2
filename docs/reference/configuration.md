@@ -405,7 +405,7 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
 | `assembly.max_concurrency` | `number` | `5` | Max voter sessions spawned concurrently (1-5). |
 | `assembly.require_distinct_providers` | `boolean` | `true` | Require voters from distinct providers. |
 | `assembly.read_only_voters` | `boolean` | `true` | Deny write/edit/patch/shell/subagent/assembly to voter and narrator sessions. |
-| `assembly.cache.enabled` | `boolean` | `false` | Cache successful quorum results by question, models, mode, rounds, escalation policy, read-only, and timeout. |
+| `assembly.cache.enabled` | `boolean` | `false` | Cache successful quorum results by question, models, mode, rounds, escalation policy, read-only, per-voter timeout, and total budget. |
 | `assembly.cache.ttl_ms` | `number` | `300000` | Cache TTL in ms. |
 | `tool_gating.bdd_tools` | `boolean` | auto | Register BDD tools when `*.feature` files are found under the project. `true`/`false` force the outcome. |
 | `tool_gating.pdf_figures` | `boolean` | auto | Register `pdf_extract_figures` when `*.pdf` files are found. |
