@@ -34,6 +34,72 @@ function jaccard(a: string, b: string): number {
   return union === 0 ? 0 : intersection / union
 }
 
+/**
+ * Tokens that flip a verdict's polarity. Contained-label matching refuses to
+ * merge when a negation appears only in the longer answer, so "ship" and
+ * "do not ship" stay in separate clusters.
+ */
+const NEGATION_TOKENS = new Set([
+  "no",
+  "not",
+  "never",
+  "none",
+  "cannot",
+  "without",
+  "dont",
+  "doesnt",
+  "didnt",
+  "isnt",
+  "arent",
+  "wasnt",
+  "werent",
+  "wont",
+  "wouldnt",
+  "shouldnt",
+  "couldnt",
+  "cant",
+  "reject",
+  "rejected",
+  "deny",
+  "denied",
+  "false",
+  "incorrect",
+  "wrong",
+])
+
+function isSubset(small: Set<string>, big: Set<string>): boolean {
+  for (const token of small) if (!big.has(token)) return false
+  return true
+}
+
+/**
+ * Containment match: a compact canonical label equals a verbose answer that
+ * embeds it. Handles a voter answering with prose while others return the bare
+ * verdict (e.g. "391" vs "17 * 23 = 391 ..."), which Jaccard would otherwise
+ * split into a spurious dissent.
+ *
+ * Guarded so a short answer only matches when it is a strict subset of a
+ * noticeably longer answer, and never across a polarity flip ("ship" vs
+ * "do not ship").
+ */
+function containmentMatch(a: string, b: string): boolean {
+  const ta = tokens(a)
+  const tb = tokens(b)
+  if (ta.size === 0 || tb.size === 0) return false
+  const [small, big] = ta.size <= tb.size ? [ta, tb] : [tb, ta]
+  // Equal token sets are already caught by Jaccard; only merge a strict subset.
+  if (small.size === big.size) return false
+  if (!isSubset(small, big)) return false
+  // Require the container to be clearly more verbose (2x tokens) so two
+  // comparable-length answers differing by a single word are not force-merged.
+  if (big.size < small.size * 2) return false
+  // Polarity guard: ignore negations present only in the verbose answer.
+  for (const token of big) {
+    if (!small.has(token) && NEGATION_TOKENS.has(token)) return false
+  }
+  return true
+}
+
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0
   return Math.min(1, Math.max(0, value))
@@ -57,7 +123,12 @@ export function clusterAnswers(entries: { index: number; answer: string }[]): Vo
   for (const entry of entries) {
     const norm = normalizeAnswer(entry.answer) || "(empty)"
     let target = clusters.find((cluster) =>
-      cluster.norms.some((member) => member === norm || jaccard(member, norm) >= FUZZY_THRESHOLD),
+      cluster.norms.some(
+        (member) =>
+          member === norm ||
+          jaccard(member, norm) >= FUZZY_THRESHOLD ||
+          containmentMatch(member, norm),
+      ),
     )
     if (!target) {
       target = { answer: entry.answer.trim() || "(empty)", norms: [], voters: [] }
