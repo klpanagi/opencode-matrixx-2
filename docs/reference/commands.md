@@ -206,13 +206,14 @@ Deactivate redpill mode and continue with default behavior. The optional argumen
 
 ### `/assembly`
 
-Enable or disable the multi-model assembly tool for the current session.
+Enable, disable, or inspect the multi-model assembly tool for the current session.
 
 ```
 /assembly enable
+/assembly status
 ```
 
-Subcommands: `enable`, `disable`, `status`. The runtime toggle applies only to this session; a config-level toggle also exists via `assembly.enabled` in `matrixx.jsonc`.
+Subcommands: `enable`, `disable`, `status`. Each prints the resulting state for the session; when disabled, the `assembly` tool returns a notice instead of running. A config-level toggle also exists via `assembly.enabled` in `matrixx.jsonc` (registration additionally requires `assembly.providers` and `assembly.synthesizer`).
 
 ### `/research`
 

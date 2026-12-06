@@ -393,11 +393,20 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `assembly.enabled` | `boolean` | `false` | Enable the assembly tool (multi-model voting). |
-| `assembly.providers` | `array` | - | `{ providerID, modelID }` pairs for voter auto-selection. |
-| `assembly.default_voters` | `number` | - | Default voters (2-5). |
-| `assembly.default_rounds` | `number` | - | Default synthesis rounds (1-3). |
-| `assembly.timeout_ms` | `number` | - | Max wait per voter (min `10000`, max `300000`). |
+| `assembly.enabled` | `boolean` | `true` | Enable the assembly tool. Registration also requires `providers` (>= 2) and `synthesizer`. |
+| `assembly.providers` | `array` | - | `{ providerID, modelID }` voter pairs; at least 2 from distinct providers. |
+| `assembly.synthesizer` | `object` | - | `{ providerID, modelID }` model that narrates the vote; required. |
+| `assembly.default_voters` | `number` | `3` | Default voters (2-5). |
+| `assembly.default_rounds` | `number` | `1` | Minimum rounds always executed (1-3). |
+| `assembly.max_rounds` | `number` | `2` | Hard cap for disagreement-driven escalation (1-3). |
+| `assembly.escalate_below` | `number` | `0.67` | Run another round when vote agreement falls below this ratio (0-1). |
+| `assembly.timeout_ms` | `number` | `120000` | Max wait per voter (10000-300000). |
+| `assembly.total_timeout_ms` | `number` | `300000` | Max total wall-clock time for one run. |
+| `assembly.max_concurrency` | `number` | `5` | Max voter sessions spawned concurrently (1-5). |
+| `assembly.require_distinct_providers` | `boolean` | `true` | Require voters from distinct providers. |
+| `assembly.read_only_voters` | `boolean` | `true` | Deny write/edit/bash/task/subagent/assembly to voter sessions. |
+| `assembly.cache.enabled` | `boolean` | `false` | Cache results by question, models, mode, and rounds. |
+| `assembly.cache.ttl_ms` | `number` | `300000` | Cache TTL in ms. |
 | `tool_gating.bdd_tools` | `boolean` | auto | Register BDD tools when `*.feature` files are found under the project. `true`/`false` force the outcome. |
 | `tool_gating.pdf_figures` | `boolean` | auto | Register `pdf_extract_figures` when `*.pdf` files are found. |
 | `tool_gating.documents` | `boolean` | auto | Register the native `document_to_markdown` tool when a supported document extension (.pdf, .docx, .docm, .xlsx, .xlsm, .pptx, .htm, .html, .csv, .json, .xml, .epub, .txt, .md, .rst, .yaml, .yml) exists under the project directory. `true`/`false` force the outcome. |
@@ -411,13 +420,15 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
 {
   "assembly": {
     "enabled": true,
-    "default_voters": 3,
-    "default_rounds": 2,
-    "timeout_ms": 60000,
     "providers": [
       { "providerID": "opencode", "modelID": "kimi-k2.5-free" },
       { "providerID": "zai-coding-plan", "modelID": "glm-4.7" }
-    ]
+    ],
+    "synthesizer": { "providerID": "opencode", "modelID": "kimi-k2.5-free" },
+    "default_voters": 2,
+    "default_rounds": 1,
+    "max_rounds": 2,
+    "escalate_below": 0.67
   }
 }
 ```

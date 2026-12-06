@@ -66,6 +66,7 @@ import {
   interactive_bash,
   REMOVED_TOOL_NAMES,
 } from "../../tools"
+import { isAssemblyReady } from "../../tools/assembly/provider-selector"
 import { createPlanTasksTool } from "../../tools/plan"
 import { resolvePythonBin, UIUX_MAX_STDOUT_BYTES, UIUX_TIMEOUT_MS } from "../../tools/uiux"
 import type { ToolsRecord } from "./context"
@@ -248,8 +249,13 @@ export function createToolCatalog(args: {
     notepad_list: createNotepadListTool(ctx),
   }
 
-  const assemblyEnabled = pluginConfig.assembly?.enabled !== false
-  const assemblyTool = assemblyEnabled
+  const assemblyReady = isAssemblyReady(pluginConfig.assembly)
+  if (pluginConfig.assembly !== undefined && pluginConfig.assembly.enabled !== false && !assemblyReady) {
+    log(
+      "[assembly] enabled but not registered: configure assembly.providers (>= 2 pairs) and assembly.synthesizer",
+    )
+  }
+  const assemblyTool = assemblyReady
     ? createAssemblyTool({
         client: ctx,
         pluginConfig,

@@ -1,0 +1,144 @@
+import {
+  AGREEMENT_WEIGHT,
+  CONFIDENCE_HIGH,
+  CONFIDENCE_MEDIUM,
+  CONFIDENCE_WEIGHT,
+  QUORUM_MIN,
+} from "./constants"
+import type { Aggregation, VoteCluster, VoterResult } from "./types"
+
+const FUZZY_THRESHOLD = 0.8
+
+/** Normalize a canonical answer label for clustering. */
+export function normalizeAnswer(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[`"'\u201c\u201d\u2018\u2019]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!,;:]+$/g, "")
+    .trim()
+}
+
+function tokens(value: string): Set<string> {
+  return new Set(value.split(/[^a-z0-9]+/).filter(Boolean))
+}
+
+function jaccard(a: string, b: string): number {
+  const left = tokens(a)
+  const right = tokens(b)
+  if (left.size === 0 || right.size === 0) return left.size === right.size ? 1 : 0
+  let intersection = 0
+  for (const token of left) if (right.has(token)) intersection++
+  const union = left.size + right.size - intersection
+  return union === 0 ? 0 : intersection / union
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.min(1, Math.max(0, value))
+}
+
+interface RawCluster {
+  answer: string
+  norm: string
+  voters: number[]
+}
+
+/** Greedy clustering over normalized, fuzzily-matched answer labels. */
+export function clusterAnswers(entries: { index: number; answer: string }[]): VoteCluster[] {
+  const clusters: RawCluster[] = []
+  for (const entry of entries) {
+    const norm = normalizeAnswer(entry.answer) || "(empty)"
+    let target = clusters.find((cluster) => cluster.norm === norm || jaccard(cluster.norm, norm) >= FUZZY_THRESHOLD)
+    if (!target) {
+      target = { answer: entry.answer.trim() || "(empty)", norm, voters: [] }
+      clusters.push(target)
+    }
+    target.voters.push(entry.index)
+  }
+  const total = entries.length || 1
+  return clusters
+    .map((cluster) => ({
+      answer: cluster.answer,
+      voters: clipboardSort(cluster.voters),
+      share: cluster.voters.length / total,
+    }))
+    .sort((a, b) => b.voters.length - a.voters.length)
+}
+
+function clipboardSort(values: number[]): number[] {
+  return [...values].sort((a, b) => a - b)
+}
+
+/**
+ * Deterministically aggregate structured voter verdicts: plurality over
+ * canonical answers, with confidence derived from agreement and the leading
+ * voters' self-reported confidence. Failed voters are abstentions.
+ */
+export function aggregateVoters(voters: VoterResult[]): Aggregation {
+  const completed = voters.filter((voter) => voter.status === "completed" && voter.verdict)
+  if (completed.length === 0) {
+    return {
+      clusters: [],
+      leading: null,
+      agreement: 0,
+      meanConfidence: 0,
+      score: 0,
+      confidence: "low",
+      completed: 0,
+      quorumMet: false,
+    }
+  }
+
+  const clusters = clusterAnswers(
+    completed.map((voter, index) => ({ index, answer: voter.verdict?.answer ?? "" })),
+  )
+  const leading = clusters[0] ?? null
+  const agreement = leading ? leading.share : 0
+  const meanConfidence =
+    leading && leading.voters.length > 0
+      ? leading.voters.reduce(
+          (sum, index) => sum + clamp01(completed[index].verdict?.confidence ?? 0),
+          0,
+        ) / leading.voters.length
+      : 0
+  const score = AGREEMENT_WEIGHT * agreement + CONFIDENCE_WEIGHT * meanConfidence
+  const confidence: Aggregation["confidence"] =
+    score >= CONFIDENCE_HIGH ? "high" : score >= CONFIDENCE_MEDIUM ? "medium" : "low"
+
+  return {
+    clusters,
+    leading,
+    agreement,
+    meanConfidence,
+    score,
+    confidence,
+    completed: completed.length,
+    quorumMet: completed.length >= QUORUM_MIN,
+  }
+}
+
+/** Human-readable dissent lines for the non-leading clusters. */
+export function dissentingAnswers(aggregation: Aggregation): string[] {
+  if (!aggregation.leading) return []
+  return aggregation.clusters
+    .slice(1)
+    .map((cluster) => `${cluster.answer} (${cluster.voters.length}/${aggregation.completed})`)
+}
+
+/** Deterministic summary used when narration fails or is unavailable. */
+export function deterministicConsensus(aggregation: Aggregation): string {
+  if (!aggregation.leading || aggregation.completed === 0) {
+    return "No voter produced a usable verdict."
+  }
+  const lead = aggregation.leading
+  const dissent = dissentingAnswers(aggregation)
+  const lines = [
+    `**Verdict**: ${lead.answer}`,
+    `**Agreement**: ${Math.round(aggregation.agreement * 100)}% of ${aggregation.completed} completed voters`,
+  ]
+  if (dissent.length > 0) lines.push(`**Dissent**: ${dissent.join("; ")}`)
+  if (!aggregation.quorumMet) lines.push("**Note**: quorum was not met; treat this verdict as low confidence.")
+  return lines.join("\n")
+}

@@ -1,91 +1,123 @@
 /// <reference types="bun-types" />
-import { describe, expect, test } from "bun:test"
+import { beforeEach, describe, expect, test } from "bun:test"
+import { AssemblyConfigSchema } from "../../../src/config/schema/assembly"
 import { executeAssembly } from "../../../src/tools/assembly/assembly-executor"
+import { _resetAssemblyCacheForTesting } from "../../../src/tools/assembly/cache"
 import { assistantMessage, createFakeAssemblyClient, userMessage } from "./fake-client"
 
-function voterTranscript(reasoning: string) {
-  return [
-    userMessage(),
-    assistantMessage(`## Reasoning\n${reasoning}\n\n## Conclusion\nDone\n\n## Confidence\nHigh`),
-  ]
+const PROVIDERS = [
+  { providerID: "anthropic", modelID: "claude" },
+  { providerID: "openai", modelID: "gpt" },
+  { providerID: "google", modelID: "gemini" },
+]
+
+function makeConfig(overrides: Record<string, unknown> = {}) {
+  return AssemblyConfigSchema.parse({ providers: PROVIDERS, synthesizer: PROVIDERS[0], ...overrides })
 }
 
-function synthesisTranscript(confidence: string, consensus: string) {
-  return [
-    userMessage(),
-    assistantMessage(`## Consensus\n${consensus}\n\n## Confidence Level\n${confidence}\n\n## Key Disagreements\n- None\n`),
-  ]
+function verdict(answer: string, confidence = 0.8) {
+  return JSON.stringify({ answer, confidence, keyPoints: [], assumptions: [], caveats: [] })
 }
+
+function voterTranscript(answer: string) {
+  return [userMessage(), assistantMessage(verdict(answer))]
+}
+
+function narratorTranscript(text: string) {
+  return [userMessage(), assistantMessage(text)]
+}
+
+beforeEach(() => {
+  _resetAssemblyCacheForTesting()
+})
 
 describe("executeAssembly", () => {
-  test("breaks early when the first synthesis reaches high confidence", async () => {
+  test("stops after one round on high agreement", async () => {
     //#given
     const { client, calls } = createFakeAssemblyClient([
-      voterTranscript("r1"),
-      voterTranscript("r2"),
-      voterTranscript("r3"),
-      synthesisTranscript("High", "Final answer"),
-      synthesisTranscript("High", "Should not run"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      narratorTranscript("Everyone agreed to proceed."),
     ])
-
     //#when
     const output = await executeAssembly({
       client,
       args: { question: "q?" },
-      config: undefined,
+      config: makeConfig({ escalate_below: 0.9 }),
       sessionID: "parent-1",
     })
-
     //#then
-    expect(output.voters).toHaveLength(3)
     expect(output.rounds).toHaveLength(1)
-    expect(output.finalConsensus).toContain("Final answer")
-    expect(output.finalConsensus).toContain("**Confidence**: high")
+    expect(output.metadata.completed).toBe(3)
+    expect(output.metadata.confidence).toBe("high")
+    expect(output.finalConsensus).toContain("**Verdict**: yes")
+    expect(output.finalConsensus).toContain("100% of 3")
+    expect(output.finalConsensus).toContain("Everyone agreed to proceed.")
     expect(calls.create).toHaveLength(4)
   })
 
-  test("runs all rounds when confidence stays low", async () => {
+  test("escalates to a debate round when agreement is below the threshold", async () => {
     //#given
     const { client } = createFakeAssemblyClient([
-      voterTranscript("r1"),
-      synthesisTranscript("Low", "First try"),
-      synthesisTranscript("Low", "Second try"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("no"),
+      narratorTranscript("Round one split."),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      narratorTranscript("Round two converged."),
     ])
-
     //#when
     const output = await executeAssembly({
       client,
-      args: { question: "q?", voters: 1, rounds: 2 },
-      config: undefined,
+      args: { question: "q?" },
+      config: makeConfig({ escalate_below: 1, max_rounds: 2 }),
       sessionID: "parent-1",
     })
-
     //#then
     expect(output.rounds).toHaveLength(2)
-    expect(output.finalConsensus).toContain("Second try")
-    expect(output.finalConsensus).toContain("**Voters**: 1/1 completed")
+    expect(output.rounds[0].aggregation.agreement).toBeCloseTo(2 / 3)
+    expect(output.rounds[1].aggregation.agreement).toBe(1)
+    expect(output.finalConsensus).toContain("Round two converged.")
   })
 
-  test("reports voter failures in the final consensus", async () => {
+  test("reports abstentions and low confidence when every voter fails", async () => {
     //#given
-    const { client } = createFakeAssemblyClient([
-      voterTranscript("r1"),
-      [userMessage()],
-      synthesisTranscript("Medium", "Best effort"),
-    ])
-
+    const { client } = createFakeAssemblyClient([[userMessage()], [userMessage()], [userMessage()]])
     //#when
     const output = await executeAssembly({
       client,
-      args: { question: "q?", voters: 2, rounds: 1 },
-      config: undefined,
+      args: { question: "q?" },
+      config: makeConfig({ max_rounds: 1 }),
       sessionID: "parent-1",
-      timeouts: { timeoutMs: 40, pollIntervalMs: 5 },
+      timeouts: { timeoutMs: 60, pollIntervalMs: 5 },
     })
-
     //#then
-    expect(output.voters).toHaveLength(2)
-    expect(output.finalConsensus).toContain("1/2 completed")
-    expect(output.finalConsensus).toContain("timed out after 40ms")
+    expect(output.metadata.completed).toBe(0)
+    expect(output.metadata.quorumMet).toBe(false)
+    expect(output.finalConsensus).toContain("**Quorum**: NOT met")
+    expect(output.finalConsensus).toContain("## Abstentions")
+  })
+
+  test("serves repeated runs from the cache when enabled", async () => {
+    //#given
+    const { client, calls } = createFakeAssemblyClient([
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      voterTranscript("yes"),
+      narratorTranscript("ok"),
+    ])
+    const config = makeConfig({ cache: { enabled: true } })
+    const run = () =>
+      executeAssembly({ client, args: { question: "same?" }, config, sessionID: "parent-1" })
+    //#when
+    const first = await run()
+    const second = await run()
+    //#then
+    expect(first.metadata.cached).toBe(false)
+    expect(second.metadata.cached).toBe(true)
+    expect(calls.create).toHaveLength(4)
   })
 })

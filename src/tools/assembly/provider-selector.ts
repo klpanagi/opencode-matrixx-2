@@ -1,51 +1,114 @@
 import type { AssemblyConfig } from "../../config/schema/assembly"
-import { DEFAULT_PROVIDERS } from "./constants"
 import type { ProviderModel } from "./types"
 
+/** Raised when assembly cannot run because of configuration or arguments. */
+export class AssemblyConfigError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "AssemblyConfigError"
+  }
+}
+
+/** Parse a `providerID:modelID` reference. Model IDs may contain colons. */
+export function parseModelRef(ref: string): ProviderModel {
+  const trimmed = ref.trim()
+  const index = trimmed.indexOf(":")
+  if (index <= 0 || index === trimmed.length - 1) {
+    throw new AssemblyConfigError(
+      `Invalid model reference "${ref}". Expected "providerID:modelID".`,
+    )
+  }
+  return { providerID: trimmed.slice(0, index), modelID: trimmed.slice(index + 1) }
+}
+
+export function formatModelRef(model: ProviderModel): string {
+  return `${model.providerID}:${model.modelID}`
+}
+
+function dedupe(models: ProviderModel[]): ProviderModel[] {
+  const seen = new Set<string>()
+  const unique: ProviderModel[] = []
+  for (const model of models) {
+    const key = formatModelRef(model)
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(model)
+  }
+  return unique
+}
+
+/**
+ * Resolve the voter models for a run.
+ *
+ * Config-only by design: overrides or `config.providers` must supply enough
+ * models. `count` is a guarantee, never an upper bound — we throw instead of
+ * silently running fewer voters than requested.
+ */
 export function selectProviders(
   count: number,
   modelsOverride: string[] | undefined,
   config: AssemblyConfig | undefined,
 ): ProviderModel[] {
-  if (modelsOverride && modelsOverride.length > 0) {
-    return modelsOverride.slice(0, count).map((m) => {
-      const parts = m.split(":")
-      if (parts.length >= 2) {
-        return { providerID: parts[0], modelID: parts.slice(1).join(":") }
-      }
-      return { providerID: "custom", modelID: m }
-    })
+  const source: ProviderModel[] =
+    modelsOverride && modelsOverride.length > 0
+      ? modelsOverride.map(parseModelRef)
+      : (config?.providers ?? [])
+
+  const unique = dedupe(source)
+
+  if (unique.length === 0) {
+    throw new AssemblyConfigError(
+      "Assembly has no voter models configured. Set assembly.providers (at least 2 provider/model pairs) or pass `models`.",
+    )
   }
 
-  const configuredProviders = config?.providers ?? DEFAULT_PROVIDERS
-
-  if (configuredProviders.length === 0) {
-    return DEFAULT_PROVIDERS.slice(0, count)
+  if (unique.length < count) {
+    throw new AssemblyConfigError(
+      `Assembly requested ${count} voters but only ${unique.length} distinct model(s) are available. Lower \`voters\` or configure more providers.`,
+    )
   }
 
-  if (configuredProviders.length <= count) {
-    return configuredProviders
+  if (config?.require_distinct_providers === false) {
+    return unique.slice(0, count)
   }
 
   const selected: ProviderModel[] = []
-  const usedProviderIds = new Set<string>()
-
-  for (const p of configuredProviders) {
+  const usedProviders = new Set<string>()
+  for (const model of unique) {
     if (selected.length >= count) break
-    if (!usedProviderIds.has(p.providerID)) {
-      selected.push(p)
-      usedProviderIds.add(p.providerID)
-    }
+    if (usedProviders.has(model.providerID)) continue
+    selected.push(model)
+    usedProviders.add(model.providerID)
   }
 
   if (selected.length < count) {
-    for (const p of configuredProviders) {
-      if (selected.length >= count) break
-      if (!selected.includes(p)) {
-        selected.push(p)
-      }
-    }
+    throw new AssemblyConfigError(
+      `Assembly requires ${count} voters from distinct providers but only ${selected.length} distinct provider(s) are configured. Add another provider or set assembly.require_distinct_providers to false.`,
+    )
   }
 
   return selected
+}
+
+/** Resolve the synthesizer model: argument override, then config. */
+export function selectSynthesizer(
+  override: string | undefined,
+  config: AssemblyConfig | undefined,
+): ProviderModel {
+  const configured = override ? parseModelRef(override) : config?.synthesizer
+  if (!configured) {
+    throw new AssemblyConfigError(
+      "Assembly has no synthesizer configured. Set assembly.synthesizer (providerID/modelID) or pass `synthesizer`.",
+    )
+  }
+  return configured
+}
+
+/** Whether assembly has everything it needs to register and run. */
+export function isAssemblyReady(config: AssemblyConfig | undefined): boolean {
+  return (
+    config?.enabled !== false &&
+    (config?.providers?.length ?? 0) >= 2 &&
+    config?.synthesizer !== undefined
+  )
 }

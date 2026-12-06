@@ -20,12 +20,20 @@ export interface NativeSubagentModel {
   temperature?: number
 }
 
+export interface NativeSubagentPermission {
+  action: string
+  resource: string
+  effect: "allow" | "deny" | "ask"
+}
+
 export interface SpawnNativeSubagentInput {
   agent: string
   prompt: string
   parentSessionID: string
   title: string
   model?: NativeSubagentModel
+  /** Session permission rules; children inherit and narrow tool discovery. */
+  permissions?: ReadonlyArray<NativeSubagentPermission>
 }
 
 export type SpawnNativeSubagentResult =
@@ -91,6 +99,7 @@ export async function spawnNativeSubagent(
       parentID: input.parentSessionID,
       title: input.title,
       agent: input.agent,
+      ...(input.permissions ? { permissions: input.permissions } : {}),
       ...(input.model
         ? {
             model: {

@@ -221,14 +221,19 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
 
       if (command === "assembly" && sessionID) {
         const subcommand = rawCommand?.replace(/^\/?assembly\s*/i, "").trim().toLowerCase()
+        let notice: string
         if (subcommand === "disable" || subcommand === "off") {
           disableAssembly(sessionID)
+          notice = "Assembly disabled for this session. Run `/assembly enable` to re-enable it."
         } else if (subcommand === "enable" || subcommand === "on") {
           enableAssembly(sessionID)
+          notice = "Assembly enabled for this session."
         } else {
           const state = isAssemblyDisabled(sessionID) ? "disabled" : "enabled"
           log("[assembly] Assembly state check", { sessionID, state })
+          notice = `Assembly is ${state} for this session.`
         }
+        output.message = notice
       }
 
       if (command === "redpill" && sessionID) {
