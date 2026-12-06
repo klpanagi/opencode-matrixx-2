@@ -5057,16 +5057,22 @@
     "assembly": {
       "type": "object",
       "properties": {
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
         "providers": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "providerID": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "modelID": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
@@ -5076,28 +5082,106 @@
             "additionalProperties": false
           }
         },
+        "synthesizer": {
+          "type": "object",
+          "properties": {
+            "providerID": {
+              "type": "string",
+              "minLength": 1
+            },
+            "modelID": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "providerID",
+            "modelID"
+          ],
+          "additionalProperties": false
+        },
         "default_voters": {
+          "default": 3,
           "type": "integer",
           "minimum": 2,
           "maximum": 5
         },
         "default_rounds": {
+          "default": 1,
           "type": "integer",
           "minimum": 1,
           "maximum": 3
         },
+        "max_rounds": {
+          "default": 2,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "escalate_below": {
+          "default": 0.6,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
         "timeout_ms": {
+          "default": 120000,
           "type": "integer",
           "minimum": 10000,
           "maximum": 300000
         },
-        "enabled": {
-          "default": false,
+        "total_timeout_ms": {
+          "default": 300000,
+          "type": "integer",
+          "minimum": 10000,
+          "maximum": 900000
+        },
+        "max_concurrency": {
+          "default": 5,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "require_distinct_providers": {
+          "default": true,
           "type": "boolean"
+        },
+        "read_only_voters": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cache": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "type": "boolean"
+            },
+            "ttl_ms": {
+              "default": 300000,
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 86400000
+            }
+          },
+          "required": [
+            "enabled",
+            "ttl_ms"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
-        "enabled"
+        "enabled",
+        "default_voters",
+        "default_rounds",
+        "max_rounds",
+        "escalate_below",
+        "timeout_ms",
+        "total_timeout_ms",
+        "max_concurrency",
+        "require_distinct_providers",
+        "read_only_voters"
       ],
       "additionalProperties": false
     },
