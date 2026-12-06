@@ -44,4 +44,26 @@ describe("validateConfig", () => {
     expect(result.ok).toBe(false);
     expect(result.errors[0]?.path).toBe("agents.not-an-agent");
   });
+
+  test("accepts assembly keys added after the stale bundled schema (regression)", () => {
+    const result = validateConfig({
+      assembly: {
+        enabled: true,
+        providers: [{ providerID: "opencode-go", modelID: "deepseek-v4.1-flash" }],
+        synthesizer: { providerID: "opencode-go", modelID: "deepseek-v4.1-flash" },
+        default_voters: 3,
+        default_rounds: 1,
+        max_rounds: 2,
+        escalate_below: 0.6,
+        total_timeout_ms: 300000,
+        require_distinct_providers: true,
+        read_only_voters: true,
+        cache: { enabled: true, ttl_ms: 300000 },
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(
+      result.errors.some((e) => e.message.startsWith("Unknown property")),
+    ).toBe(false);
+  });
 });

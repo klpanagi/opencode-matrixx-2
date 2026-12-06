@@ -258,9 +258,17 @@ export interface TmuxConfig {
 export interface AssemblyConfig {
   enabled?: boolean;
   providers?: Array<{ providerID: string; modelID: string }>;
+  synthesizer?: { providerID: string; modelID: string };
   default_voters?: number;
   default_rounds?: number;
+  max_rounds?: number;
+  escalate_below?: number;
   timeout_ms?: number;
+  total_timeout_ms?: number;
+  max_concurrency?: number;
+  require_distinct_providers?: boolean;
+  read_only_voters?: boolean;
+  cache?: { enabled?: boolean; ttl_ms?: number };
 }
 
 export interface SecurityConfig {
