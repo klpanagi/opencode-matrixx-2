@@ -27,15 +27,15 @@ describe("shouldEnableDocuments", () => {
     expect(enabled).toBe(true)
   })
 
-  test("stays off when the workspace has no supported document", () => {
+  test("registers by default even when the workspace has no supported document", () => {
     //#given a workspace without a convertible document
     writeFileSync(join(root, "notes.txt.bak"), "irrelevant")
 
     //#when evaluating the gate without an override
     const enabled = shouldEnableDocuments(root, undefined)
 
-    //#then nothing is auto-enabled
-    expect(enabled).toBe(false)
+    //#then the tool is registered by default so out-of-workspace documents stay readable
+    expect(enabled).toBe(true)
   })
 
   test("explicit true registers the tool without a document", () => {
@@ -58,12 +58,12 @@ describe("shouldEnableDocuments", () => {
     expect(enabled).toBe(false)
   })
 
-  test("ignores an undefined directory", () => {
+  test("registers even when the directory is undefined", () => {
     //#given no workspace directory
     //#when evaluating the gate without an override
     const enabled = shouldEnableDocuments(undefined, undefined)
 
-    //#then the tool stays off
-    expect(enabled).toBe(false)
+    //#then the tool is still registered by default
+    expect(enabled).toBe(true)
   })
 })

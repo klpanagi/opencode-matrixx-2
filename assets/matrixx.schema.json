@@ -5197,6 +5197,13 @@
         "documents": {
           "type": "boolean"
         },
+        "documents_extra_roots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "documents_backend": {
           "type": "string",
           "enum": [

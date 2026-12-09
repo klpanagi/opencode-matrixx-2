@@ -114,3 +114,29 @@ describe("resolveDocumentPath", () => {
     expect(error.message).toContain("52428800-byte limit")
   })
 })
+
+
+describe("resolveDocumentPath with extra roots", () => {
+  test("accepts a file under an additional configured root", () => {
+    //#given an absolute path under a second root
+    const extra = join(sandbox, "extras")
+    Bun.spawnSync(["mkdir", "-p", extra])
+    writeFileSync(join(extra, "report.md"), "extra")
+
+    //#when resolving against both roots
+    const result = resolveDocumentPath(join(extra, "report.md"), [workspace, extra], realDeps)
+
+    //#then
+    expect(result.realPath).toBe(join(extra, "report.md"))
+    expect(result.bytes).toBe(Buffer.byteLength("extra"))
+  })
+
+  test("still rejects a file outside every configured root", () => {
+    //#given a path under no configured root
+    //#when
+    const error = capture(() => resolveDocumentPath(join(sandbox, "outside.md"), [workspace], realDeps))
+
+    //#then
+    expect(error.code).toBe("E_OUTSIDE")
+  })
+})

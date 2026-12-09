@@ -75,15 +75,15 @@ describe("tool-catalog document_to_markdown registration", () => {
     expect(registered).toBe(false)
   })
 
-  test("does not auto-register in a workspace without supported documents", () => {
+  test("registers by default even without a supported document in the workspace", () => {
     //#given an empty workspace and no override
     const config = { tool_gating: {} } as unknown as MatrixxConfig
 
     //#when building the tool catalog
     const registered = isRegistered(config)
 
-    //#then auto-detection keeps the tool out of the startup token budget
-    expect(registered).toBe(false)
+    //#then the tool is always exposed so out-of-workspace documents stay readable
+    expect(registered).toBe(true)
   })
 
   test("honours disabled_tools over an explicit opt-in", () => {
