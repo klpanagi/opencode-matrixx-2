@@ -26,6 +26,8 @@ const ooxmlExtensions = new Set<string>(OOXML_EXTENSIONS)
 export interface DocumentContext {
   directory: string
   worktree?: string
+  /** Additional roots the path guard accepts; the workspace root is always the first entry. */
+  roots?: readonly string[]
 }
 
 export interface ConvertDocumentDeps {
@@ -53,7 +55,8 @@ export async function convertDocument(
   deps: ConvertDocumentDeps = {},
 ): Promise<ConversionResult> {
   const root = ctx.worktree || ctx.directory
-  const { realPath, bytes } = resolveDocumentPath(args.path, root, deps.pathGuard)
+  const roots = ctx.roots && ctx.roots.length > 0 ? ctx.roots : [root]
+  const { realPath, bytes } = resolveDocumentPath(args.path, roots, deps.pathGuard)
 
   const extension = extname(realPath).toLowerCase()
   if (ooxmlExtensions.has(extension)) {

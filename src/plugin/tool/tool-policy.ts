@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { extname, join } from "node:path"
-import { DOCUMENT_EXTENSIONS } from "../../tools/document-to-markdown/constants"
 
 /**
  * Native tool policy for the OpenCode v2 layer.
@@ -107,14 +106,16 @@ export function shouldEnablePdfFigures(directory: string | undefined, override: 
 }
 
 /**
- * document_to_markdown: explicit override wins, otherwise auto iff a convertible
- * document exists. The built-in TypeScript backend is always available.
+ * document_to_markdown: explicit override wins, otherwise registered by default.
+ * The tool is cheap to expose and the built-in TypeScript backend is always
+ * available, so gating it on a workspace scan left documents outside the
+ * project unreadable (document-reader-guard blocks every shell fallback).
  */
 export function shouldEnableDocuments(
-  directory: string | undefined,
+  _directory: string | undefined,
   override: boolean | undefined,
 ): boolean {
-  return override ?? directoryHasMatch(directory, DOCUMENT_EXTENSIONS)
+  return override ?? true
 }
 
 /**

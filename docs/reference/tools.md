@@ -144,7 +144,7 @@ Supported extensions: `.pdf`, `.docx`, `.docm`, `.xlsx`, `.xlsm`, `.pptx`, `.htm
 
 The tool refuses, with a named error, anything on this list:
 
-- A path that resolves outside the workspace root. The real path is checked with symlinks followed, so a link cannot escape containment.
+- A path that resolves outside the workspace root and every directory listed in `tool_gating.documents_extra_roots`. The real path is checked with symlinks followed, so a link cannot escape containment.
 - Non-regular files (directories, sockets, devices).
 - Files over 50 MiB.
 - OOXML archives (`.docx`, `.xlsx`, `.pptx` and friends) whose declared uncompressed size exceeds 200 MiB or whose compression ratio exceeds 100:1 (zip bombs).

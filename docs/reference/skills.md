@@ -54,7 +54,7 @@ The BDD skills back the `/bdd-pipeline` flow. They are usually injected into pip
 
 Notes on three of them:
 
-- `document-reader` converts documents to Markdown with the native `document_to_markdown` tool: filesystem paths only, workspace-contained, converted in-process by the built-in TypeScript backend (`.epub` additionally needs `uvx`).
+- `document-reader` converts documents to Markdown with the native `document_to_markdown` tool: filesystem paths only, workspace-contained unless `tool_gating.documents_extra_roots` lists more roots, converted in-process by the built-in TypeScript backend (`.epub` additionally needs `uvx`).
 - `remove-ai-slops` detects and removes AI-generated code smells across seven categories.
 - `matrixx-self-config` tunes Matrixx itself. It is opt-in; see [The matrixx-self-config skill](#the-matrixx-self-config-skill).
 

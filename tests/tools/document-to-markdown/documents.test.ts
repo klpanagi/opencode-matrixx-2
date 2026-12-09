@@ -328,6 +328,18 @@ describe("convertDocument", () => {
     //#then
     expect(result.markdown).toContain("ok")
   })
+
+  test("accepts a document under a configured extra root", async () => {
+    //#given an outside file exposed through ctx.roots
+    //#when
+    const result = await convertDocument(
+      { path: join(sandbox, "outside.md") },
+      { directory: workspace, roots: [workspace, sandbox] },
+      { resolveBackends: () => [stubBackend("external ok")] },
+    )
+    //#then
+    expect(result.markdown).toContain("external ok")
+  })
 })
 
 function collectTypeScriptFiles(dir: string, acc: string[] = []): string[] {

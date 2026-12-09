@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import { DOCUMENT_TOOL_NAME } from "../../../src/tools/document-to-markdown/constants"
 import { createDocumentToMarkdownTool } from "../../../src/tools/document-to-markdown/tools"
@@ -107,5 +107,27 @@ describe("createDocumentToMarkdownTool", () => {
     //#then
     expect(typeof result).toBe("string")
     expect(result).toContain("document_to_markdown: conversion failed:")
+  })
+})
+
+
+describe("createDocumentToMarkdownTool extra roots", () => {
+  test("reads a document under a configured extra root", async () => {
+    //#given a factory whose extra root is the sandbox (outside the workspace)
+    const tool = createDocumentToMarkdownTool(workspace, "builtin", [sandbox])
+    //#when reading a file that lives outside the workspace but inside the extra root
+    const result = await tool.execute({ path: join(sandbox, "outside.md") }, makeContext(workspace))
+    //#then
+    expect(result).toContain("outside")
+  })
+
+  test("expands a leading ~ in an extra root", async () => {
+    //#given an extra root expressed with ~ pointing at the home directory
+    const tool = createDocumentToMarkdownTool(workspace, "builtin", ["~"])
+    //#when reading a missing file directly under home
+    const result = await tool.execute({ path: join(homedir(), "__matrixx_doc_probe__.md") }, makeContext(workspace))
+    //#then containment passes (no E_OUTSIDE) and only the missing-file error is reported
+    expect(result).toContain("path is not a regular file")
+    expect(result).not.toContain("outside the workspace root")
   })
 })

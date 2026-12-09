@@ -14,10 +14,12 @@ export interface ResolvedDocumentPath {
 
 export function resolveDocumentPath(
   input: string,
-  root: string,
+  roots: string | readonly string[],
   deps: PathGuardDeps = defaultDeps,
 ): ResolvedDocumentPath {
-  const requested = deps.resolve(root, input)
+  const rootList = (typeof roots === "string" ? [roots] : roots).filter((entry) => entry.length > 0)
+  const primaryRoot = rootList[0] ?? "."
+  const requested = deps.resolve(primaryRoot, input)
 
   let stats: { isFile(): boolean; isSymbolicLink(): boolean }
   try {
@@ -36,15 +38,17 @@ export function resolveDocumentPath(
     throw new DocumentToolError("E_NOT_REGULAR", ERRORS.notRegular(requested))
   }
 
-  let realRoot: string
-  try {
-    realRoot = deps.realpathSync(root)
-  } catch {
-    realRoot = deps.resolve(root, ".")
-  }
+  const realRoots = rootList.map((entry) => {
+    try {
+      return deps.realpathSync(entry)
+    } catch {
+      return deps.resolve(entry, ".")
+    }
+  })
+  const primaryRealRoot = realRoots[0] ?? deps.resolve(primaryRoot, ".")
 
-  if (!isWithin(realRoot, realPath)) {
-    throw new DocumentToolError("E_OUTSIDE", ERRORS.outside(realPath, realRoot))
+  if (!realRoots.some((realRoot) => isWithin(realRoot, realPath))) {
+    throw new DocumentToolError("E_OUTSIDE", ERRORS.outside(realPath, primaryRealRoot))
   }
 
   const extension = extname(realPath).toLowerCase()

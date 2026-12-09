@@ -126,6 +126,7 @@ export function createToolCatalog(args: {
         document_to_markdown: createDocumentToMarkdownTool(
           ctx.worktree || ctx.directory,
           toolGating?.documents_backend ?? "auto",
+          toolGating?.documents_extra_roots ?? [],
         ),
       }
     : {}
