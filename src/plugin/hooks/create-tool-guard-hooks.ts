@@ -89,7 +89,7 @@ export function createToolGuardHooks(args: {
         nativeVersion: OPENCODE_NATIVE_AGENTS_INJECTION_VERSION,
       })
     } else {
-      directoryAgentsInjector = safeHook("directory-agents-injector", () => createDirectoryAgentsInjectorHook(ctx))
+      directoryAgentsInjector = safeHook("directory-agents-injector", () => createDirectoryAgentsInjectorHook(ctx, pluginConfig.post_read_injector))
     }
   }
 
@@ -99,7 +99,7 @@ export function createToolGuardHooks(args: {
     : null
 
   const rulesInjector = isHookEnabled("rules-injector")
-    ? safeHook("rules-injector", () => createRulesInjectorHook(ctx))
+    ? safeHook("rules-injector", () => createRulesInjectorHook(ctx, pluginConfig.post_read_injector))
     : null
 
   const writeExistingFileGuard = isHookEnabled("write-existing-file-guard")
