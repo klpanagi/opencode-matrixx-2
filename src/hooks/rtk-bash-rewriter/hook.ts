@@ -2,7 +2,8 @@ import type { MatrixxConfig } from "../../config"
 import type { MatrixxContext } from "../../plugin/tool/context"
 import { log } from "../../shared"
 import { isShellTool } from "../../shared/io/shell-tool-name"
-import { RTK_BINARY_NAME, RTK_REWRITE_COMMAND } from "./constants"
+import { isPassthroughOnly, RTK_BINARY_NAME, RTK_REWRITE_COMMAND } from "./constants"
+import { rewriteInProcess } from "./in-process-rewrite"
 
 /**
  * Cached capability of the `rtk` binary, resolved once per hook instance.
@@ -14,6 +15,8 @@ import { RTK_BINARY_NAME, RTK_REWRITE_COMMAND } from "./constants"
  * - `unknown`: the probe was inconclusive; keep the pre-T6 always-spawn path.
  */
 export type RtkRewriteCapability = "rewrite" | "passthrough" | "unknown"
+/** Cached one-time probe result: what the binary can do and which version it is. */
+export type RtkProbeResult = { capability: RtkRewriteCapability; version: string | null }
 
 /** One `rtk rewrite` subprocess, structurally compatible with a piped `Bun.spawn`. */
 export interface RtkRewriteProcess {
@@ -27,53 +30,11 @@ export interface RtkBashRewriterDeps {
   readonly which?: (binary: string) => string | null
   /** Rewrite subprocess factory; defaults to `Bun.spawn`. */
   readonly spawn?: (cmd: string[]) => RtkRewriteProcess
-  /** One-time capability probe; defaults to inspecting `rtk --help`. */
-  readonly probe?: (binary: string) => RtkRewriteCapability
+  /** One-time capability and version probe; defaults to `rtk --help` and `rtk --version`. */
+  readonly probe?: (binary: string) => RtkProbeResult
+  /** Rewrite decision; defaults to `rewriteInProcess`. A null result falls back to spawn. */
+  readonly rewrite?: (command: string, version: string | null) => string | null
 }
-
-/**
- * Command heads rtk's own classifier ignores outright, so `rtk rewrite` never
- * returns a rewrite for them (rtk 0.43.x `IGNORED_EXACT` / `IGNORED_PREFIXES`).
- * Only consulted for simple commands; see `isSimpleCommand`.
- */
-const RTK_PASSTHROUGH_COMMANDS: ReadonlySet<string> = new Set([
-  "awk",
-  "bash",
-  "case",
-  "cd",
-  "chmod",
-  "chown",
-  "cp",
-  "cut",
-  "echo",
-  "export",
-  "false",
-  "for",
-  "if",
-  "kill",
-  "mkdir",
-  "mv",
-  "printf",
-  "pwd",
-  "rm",
-  "rtk",
-  "sed",
-  "set",
-  "sh",
-  "sleep",
-  "sort",
-  "source",
-  "test",
-  "touch",
-  "tr",
-  "true",
-  "type",
-  "uniq",
-  "unset",
-  "wait",
-  "which",
-  "while",
-])
 
 /** A lowercase `rewrite` entry with a description in `rtk --help`'s command list. */
 const REWRITE_COMMAND_PATTERN = /\n\s+rewrite\s+\S/
@@ -81,14 +42,8 @@ const REWRITE_COMMAND_PATTERN = /\n\s+rewrite\s+\S/
 /** Marks rtk's clap-shaped help page, so absence of `rewrite` is a real signal. */
 const HELP_COMMANDS_HEADER = /^Commands:\s*$/m
 
-/**
- * Shell syntax that can introduce another command, substitute a command, or
- * change tokenization. Any match keeps the command on the spawn path so an
- * eligible segment can never be missed.
- */
-const SHELL_CONSTRUCT_PATTERN = /[|&;<>()$`\\"'*?[\]{}~!#=\n\r\t]/
-
-const WHITESPACE = /\s+/
+/** First capture of `rtk --version` output (`rtk 0.43.0` -> `0.43.0`). */
+const VERSION_PATTERN = /rtk (\S+)/
 
 function defaultWhich(binary: string): string | null {
   return Bun.which(binary)
@@ -99,7 +54,7 @@ function defaultSpawn(cmd: string[]): RtkRewriteProcess {
   return { exited: proc.exited, stdout: proc.stdout }
 }
 
-function defaultProbe(binary: string): RtkRewriteCapability {
+function probeCapability(binary: string): RtkRewriteCapability {
   try {
     // Bound the one-time probe so a wedged binary cannot stall plugin init.
     const result = Bun.spawnSync([binary, "--help"], { stdout: "pipe", stderr: "pipe", timeout: 1000 })
@@ -113,25 +68,18 @@ function defaultProbe(binary: string): RtkRewriteCapability {
   }
 }
 
-/** First whitespace-separated token; empty when the command is blank. */
-function commandHead(command: string): string {
-  return command.trim().split(WHITESPACE, 1)[0] ?? ""
+function probeVersion(binary: string): string | null {
+  try {
+    const result = Bun.spawnSync([binary, "--version"], { stdout: "pipe", stderr: "pipe", timeout: 1000 })
+    if (result.exitCode !== 0) return null
+    return VERSION_PATTERN.exec(result.stdout.toString())?.[1] ?? null
+  } catch {
+    return null
+  }
 }
 
-/**
- * True only for a single plain command (`rm -rf node_modules`) with no shell
- * operators, substitutions, quotes, redirects, env assignments, or path-prefixed
- * head. Anything else may embed an eligible segment, so it stays on the spawn path.
- */
-function isSimpleCommand(command: string): boolean {
-  if (SHELL_CONSTRUCT_PATTERN.test(command)) return false
-  const head = commandHead(command)
-  return head !== "" && !head.includes("/")
-}
-
-/** True when rtk's registry provably never rewrites this simple command. */
-function isPassthroughOnly(command: string): boolean {
-  return isSimpleCommand(command) && RTK_PASSTHROUGH_COMMANDS.has(commandHead(command))
+function defaultProbe(binary: string): RtkProbeResult {
+  return { capability: probeCapability(binary), version: probeVersion(binary) }
 }
 
 export function createRtkBashRewriterHook(
@@ -144,11 +92,17 @@ export function createRtkBashRewriterHook(
   const which = deps.which ?? defaultWhich
   const spawn = deps.spawn ?? defaultSpawn
   const probe = deps.probe ?? defaultProbe
+  const rewrite = deps.rewrite ?? rewriteInProcess
 
   // Check for rtk binary at creation time (not per-call)
   const hasRtk = which(binaryPath) !== null
-  // Cache the rewrite capability once per hook instance; never re-probe per call.
-  const capability: RtkRewriteCapability = hasRtk ? probe(binaryPath) : "unknown"
+  // Cache the one-time probe and unpack it once; never re-probe or re-read per call.
+  const probeResult: RtkProbeResult = hasRtk ? probe(binaryPath) : { capability: "unknown", version: null }
+  const { capability, version } = probeResult
+  // Resolve the fail-open switch once per instance: the config flag and the
+  // MATRIXX_RTK_IN_PROCESS=0 kill switch both restore the exact spawn path.
+  const inProcessDisabled =
+    rtkConfig?.in_process_rewrite === false || process.env.MATRIXX_RTK_IN_PROCESS === "0"
 
   if (!hasRtk) {
     log(`[rtk-bash-rewriter] rtk binary not found at '${binaryPath}'. Hook will pass through all commands.`)
@@ -183,6 +137,23 @@ export function createRtkBashRewriterHook(
       // capability keeps the legacy always-spawn path.
       if (capability === "rewrite" && isPassthroughOnly(command)) {
         return
+      }
+
+      // Try the in-process table first; any miss falls through to the spawn
+      // path below, which stays authoritative. A throwing seam must never
+      // escape `tool.execute.before` — it fails open to the spawn block.
+      if (capability === "rewrite" && !inProcessDisabled) {
+        let inProcess: string | null = null
+        try {
+          inProcess = rewrite(command, version)
+        } catch (error) {
+          log(`[rtk-bash-rewriter] In-process rewrite failed: ${error}`)
+        }
+        if (inProcess !== null && inProcess !== command) {
+          output.args.command = inProcess
+          log("[rtk-bash-rewriter] Command rewritten in-process", { changed: true, length: command.length })
+          return
+        }
       }
 
       try {

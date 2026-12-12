@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test"
 import type { MatrixxConfig } from "../../../src/config"
 import { createRtkBashRewriterHook } from "../../../src/hooks/rtk-bash-rewriter/hook"
+import { IN_PROCESS_PINNED_VERSION } from "../../../src/hooks/rtk-bash-rewriter/constants"
 
 function streamFromString(str: string): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode(str)); c.close() } })
@@ -120,11 +121,11 @@ describe("createRtkBashRewriterHook", () => {
     const config = { rtk: { enabled: true } } as MatrixxConfig
     const hook = createRtkBashRewriterHook({} as any, config)
     const input = { tool: "bash", sessionID: "test", callID: "1" }
-    const output = { args: { command: "git status" } }
+    const output = { args: { command: "git push" } }
     //#when
     await hook["tool.execute.before"](input, output)
     //#then
-    expect(output.args.command).toBe("git status")
+    expect(output.args.command).toBe("git push")
     Bun.which = originalWhich; Bun.spawn = originalSpawn
   })
   test("passes through on subprocess spawn error", async () => {
@@ -135,11 +136,11 @@ describe("createRtkBashRewriterHook", () => {
     const config = { rtk: { enabled: true } } as MatrixxConfig
     const hook = createRtkBashRewriterHook({} as any, config)
     const input = { tool: "bash", sessionID: "test", callID: "1" }
-    const output = { args: { command: "git status" } }
+    const output = { args: { command: "git push" } }
     //#when
     await hook["tool.execute.before"](input, output)
     //#then
-    expect(output.args.command).toBe("git status")
+    expect(output.args.command).toBe("git push")
     Bun.which = originalWhich; Bun.spawn = originalSpawn
   })
   test("does not intercept interactive-bash tool", async () => {
@@ -256,17 +257,21 @@ function countingSpawn(handler: (command: string) => { exitCode: number; stdout:
 
 function rtkDeps(options: {
   capability: RtkCapability
+  version?: string | null
+  rewrite?: (command: string, version: string | null) => string | null
   spawn: (cmd: string[]) => FakeRtkProcess
   which?: (binary: string) => string | null
   onProbe?: (binary: string) => void
 }) {
+  // deps are passed as any in several tests, so this shape change is invisible to tsc — the whole directory must run.
   return {
     which: options.which ?? (() => "/usr/bin/rtk"),
     probe: (binary: string) => {
       options.onProbe?.(binary)
-      return options.capability
+      return { capability: options.capability, version: options.version === undefined ? IN_PROCESS_PINNED_VERSION : options.version }
     },
     spawn: options.spawn,
+    ...(options.rewrite ? { rewrite: options.rewrite } : {}),
   }
 }
 
@@ -293,10 +298,10 @@ describe("createRtkBashRewriterHook spawn avoidance (T6)", () => {
     expect(call.output.args.command).toBe("echo hello")
   })
 
-  test("capability=rewrite still spawns and rewrites an eligible command", async () => {
-    //#given: an eligible command class
+  test("capability=rewrite still spawns and rewrites an eligible command on a version mismatch", async () => {
+    //#given: an eligible command class probed under a version the table was not built from
     const spy = countingSpawn(() => ({ exitCode: 3, stdout: "rtk git status" }))
-    const deps = rtkDeps({ capability: "rewrite", spawn: spy.spawn })
+    const deps = rtkDeps({ capability: "rewrite", version: "9.9.9", spawn: spy.spawn })
     const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
     const call = shellCall("git status")
 
@@ -422,10 +427,10 @@ describe("createRtkBashRewriterHook spawn avoidance (T6)", () => {
     expect(call.output.args.command).toBe("git status")
   })
 
-  test("capability=rewrite keeps deny exit code 2 as passthrough for eligible commands", async () => {
+  test("capability=rewrite keeps deny exit code 2 as passthrough for eligible commands on a version mismatch", async () => {
     //#given
     const spy = countingSpawn(() => ({ exitCode: 2, stdout: "" }))
-    const deps = rtkDeps({ capability: "rewrite", spawn: spy.spawn })
+    const deps = rtkDeps({ capability: "rewrite", version: "9.9.9", spawn: spy.spawn })
     const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
     const call = shellCall("git status")
 
@@ -468,11 +473,12 @@ describe("createRtkBashRewriterHook spawn avoidance (T6)", () => {
   })
 
   test("capability=rewrite uses the configured binary path for probe and spawn", async () => {
-    //#given
+    //#given: a configured binary path and a probed version the table was not built from
     const probed: string[] = []
     const spawned: string[][] = []
     const deps = rtkDeps({
       capability: "rewrite",
+      version: "9.9.9",
       which: () => "/opt/rtk/bin/rtk",
       onProbe: (binary) => {
         probed.push(binary)
@@ -493,5 +499,131 @@ describe("createRtkBashRewriterHook spawn avoidance (T6)", () => {
     expect(probed).toEqual(["/opt/rtk/bin/rtk"])
     expect(spawned).toHaveLength(1)
     expect(spawned[0]?.[0]).toBe("/opt/rtk/bin/rtk")
+  })
+})
+
+// T7 — in-process rewrite decision with the spawn path as the fallback.
+describe("createRtkBashRewriterHook in-process rewrite (T7)", () => {
+  test("rewrites a table hit in-process with zero spawns on a matching version", async () => {
+    //#given: a matching probed version and a counted spawn that must stay unused
+    const spy = countingSpawn(() => ({ exitCode: 3, stdout: "rtk git status" }))
+    const seenVersions: Array<string | null> = []
+    const deps = rtkDeps({
+      capability: "rewrite",
+      spawn: spy.spawn,
+      rewrite: (command, version) => {
+        seenVersions.push(version)
+        return command === "git status" ? "rtk git status" : null
+      },
+    })
+    const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
+    const call = shellCall("git status")
+
+    //#when
+    await hook["tool.execute.before"](call.input, call.output)
+
+    //#then: the decision received the probed version and never spawned
+    expect(seenVersions).toEqual([IN_PROCESS_PINNED_VERSION])
+    expect(spy.commands).toHaveLength(0)
+    expect(call.output.args.command).toBe("rtk git status")
+  })
+
+  test("falls back to spawn on a version mismatch", async () => {
+    //#given: a probed version that differs from the pinned table version
+    const spy = countingSpawn(() => ({ exitCode: 3, stdout: "rtk git status" }))
+    const deps = rtkDeps({ capability: "rewrite", version: "9.9.9", spawn: spy.spawn })
+    const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
+    const call = shellCall("git status")
+
+    //#when
+    await hook["tool.execute.before"](call.input, call.output)
+
+    //#then: the spawn path still rewrites
+    expect(spy.commands).toEqual(["git status"])
+    expect(call.output.args.command).toBe("rtk git status")
+  })
+
+  test("falls back to spawn on a table miss", async () => {
+    //#given: a command the in-process table does not know
+    const spy = countingSpawn(() => ({ exitCode: 1, stdout: "" }))
+    const deps = rtkDeps({ capability: "rewrite", spawn: spy.spawn })
+    const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
+    const call = shellCall("mytool --x")
+
+    //#when
+    await hook["tool.execute.before"](call.input, call.output)
+
+    //#then: one spawn, command untouched
+    expect(spy.commands).toEqual(["mytool --x"])
+    expect(call.output.args.command).toBe("mytool --x")
+  })
+
+  test("table miss with a spawn error leaves the command unchanged", async () => {
+    //#given: a table miss and a spawn that throws
+    const deps = rtkDeps({
+      capability: "rewrite",
+      spawn: () => {
+        throw new Error("spawn failed")
+      },
+    })
+    const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
+    const call = shellCall("mytool --x")
+
+    //#when
+    await hook["tool.execute.before"](call.input, call.output)
+
+    //#then: fail-open, never a wrong command
+    expect(call.output.args.command).toBe("mytool --x")
+  })
+
+  test("a throwing rewrite seam fails open to the spawn path without rejecting", async () => {
+    //#given: an eligible command and a rewrite seam that throws
+    const spy = countingSpawn(() => ({ exitCode: 3, stdout: "rtk git status" }))
+    const deps = rtkDeps({
+      capability: "rewrite",
+      spawn: spy.spawn,
+      rewrite: () => {
+        throw new Error("seam exploded")
+      },
+    })
+    const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
+    const call = shellCall("git status")
+
+    //#when
+    await hook["tool.execute.before"](call.input, call.output)
+
+    //#then: the handler does not reject, spawns once, and the spawn result wins
+    expect(spy.commands).toEqual(["git status"])
+    expect(call.output.args.command).toBe("rtk git status")
+  })
+
+  test("capability=unknown keeps the legacy spawn path", async () => {
+    //#given: an inconclusive probe with an eligible command
+    const spy = countingSpawn(() => ({ exitCode: 1, stdout: "" }))
+    const deps = rtkDeps({ capability: "unknown", spawn: spy.spawn })
+    const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
+    const call = shellCall("git status")
+
+    //#when
+    await hook["tool.execute.before"](call.input, call.output)
+
+    //#then
+    expect(spy.commands).toEqual(["git status"])
+    expect(call.output.args.command).toBe("git status")
+  })
+
+  test("capability=rewrite with version null spawns: covers --version failing while --help succeeds", async () => {
+    //#given: the help probe succeeded but the version probe failed
+    const spy = countingSpawn(() => ({ exitCode: 1, stdout: "" }))
+    const deps = rtkDeps({ capability: "rewrite", version: null, spawn: spy.spawn })
+    const hook = createRtkBashRewriterHook({} as any, { rtk: { enabled: true } } as MatrixxConfig, deps as any)
+    const call = shellCall("git status")
+
+    //#when
+    await hook["tool.execute.before"](call.input, call.output)
+
+    //#then: no rewrite without a version, and the spawn path runs
+    expect(spy.commands).toEqual(["git status"])
+    expect(call.output.args.command).toBe("git status")
   })
 })

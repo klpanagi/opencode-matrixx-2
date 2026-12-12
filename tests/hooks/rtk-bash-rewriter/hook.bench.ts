@@ -26,6 +26,8 @@ import { formatTimingStats, timeAsync } from "../../perf/bench-utils"
 
 const ITERS = 40
 const SIMULATED_RTK_SPAWN_MS = 10
+/** Version the in-process table was not built from, so this bench keeps measuring the spawn path. */
+const SPAWN_PATH_VERSION = "0.0.0-bench"
 
 const CONFIG = { rtk: { enabled: true } } as MatrixxConfig
 
@@ -104,7 +106,7 @@ function createFakeSpawn(simulateLatency: boolean): FakeSpawn {
 function createHook(capability: RtkRewriteCapability, fake: FakeSpawn) {
   return createRtkBashRewriterHook({} as never, CONFIG, {
     which: () => "/usr/bin/rtk",
-    probe: () => capability,
+    probe: () => ({ capability, version: SPAWN_PATH_VERSION }),
     spawn: fake.spawn,
   })
 }

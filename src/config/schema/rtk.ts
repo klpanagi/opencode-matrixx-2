@@ -7,6 +7,8 @@ export const RtkConfigSchema = z.object({
   binary_path: z.string().optional(),
   /** Timeout in ms for rtk rewrite subprocess (default: 5000) */
   timeout_ms: z.number().int().min(1000).max(30000).default(5000),
+  /** Rewrite simple commands in-process instead of spawning `rtk rewrite` (default: true) */
+  in_process_rewrite: z.boolean().default(true),
 })
 
 export type RtkConfig = z.infer<typeof RtkConfigSchema>
