@@ -17,14 +17,25 @@
  * no network). `--mode before` probes a mismatched version so the in-process
  * table always falls through to spawn; `--mode after` probes the pinned version
  * so table hits rewrite in-process. `eligible_spawns` is the gate that separates
- * the two modes. Items 1/3/4 are measurement-exempt until their own PRs add a
- * bench.
+ * the two modes.
+ *
+ * Item 3 scans five generated transcripts (1 KB, 64 KB, 200 KB, 1 MB, and a
+ * 1 MB transcript without a promise), the first four with a promise on the last
+ * line, through the real completion detector. `--mode before` passes tailBytes 0
+ * (the pre-change full read); `--mode after` passes the 64 KiB default. Items 1/4
+ * are measurement-exempt until their own PRs add a bench.
  */
 /// <reference types="bun-types" />
 import { execSync } from "node:child_process"
-import { mkdirSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { MatrixxConfig } from "../src/config"
+import {
+  DEFAULT_COMPLETION_TAIL_BYTES,
+  scanTranscript,
+  type TranscriptScanResult,
+} from "../src/hooks/matrix-loop/completion-promise-detector"
 import { IN_PROCESS_PINNED_VERSION, RTK_PASSTHROUGH_COMMANDS } from "../src/hooks/rtk-bash-rewriter/constants"
 import {
   createRtkBashRewriterHook,
@@ -65,7 +76,7 @@ function usage(): string {
     "",
     "  --item 1  compact builtin skills table (pending: PR 4)",
     "  --item 2  in-process rtk rewrite spawn counts",
-    "  --item 3  matrix-loop transcript tail reads (pending: PR 3)",
+    "  --item 3  matrix-loop transcript tail reads",
     "  --item 4  rules-injector content cache (pending: PR 2)",
   ].join("\n")
 }
@@ -183,6 +194,69 @@ async function benchItem2(mode: Mode): Promise<string[]> {
   return lines
 }
 
+// ---------------------------------------------------------------- Item 3
+const ITEM3_TRANSCRIPTS: ReadonlyArray<{ key: string; bytes: number; promise: boolean }> = [
+  { key: "t1kb", bytes: 1024, promise: true },
+  { key: "t64kb", bytes: 64 * 1024, promise: true },
+  { key: "t200kb", bytes: 200 * 1024, promise: true },
+  { key: "t1mb", bytes: 1024 * 1024, promise: true },
+  { key: "t1mb_nopromise", bytes: 1024 * 1024, promise: false },
+]
+
+function buildTranscript(targetBytes: number, promise: boolean): string {
+  const padding = JSON.stringify({ type: "assistant", content: [{ type: "text", text: "still working on it" }] })
+  const last = JSON.stringify({
+    type: "assistant",
+    content: [{ type: "text", text: promise ? "finished <promise>DONE</promise>" : "no completion here" }],
+  })
+  const lines: string[] = []
+  let size = last.length + 1
+  while (size + padding.length + 1 <= targetBytes) {
+    lines.push(padding)
+    size += padding.length + 1
+  }
+  lines.push(last)
+  return lines.join("\n") + "\n"
+}
+
+async function benchItem3(mode: Mode): Promise<string[]> {
+  const tailBytes = mode === "before" ? 0 : DEFAULT_COMPLETION_TAIL_BYTES
+  const dir = mkdtempSync(join(tmpdir(), "bench-perf-opt-item3-"))
+  try {
+    const transcripts = ITEM3_TRANSCRIPTS.map(({ key, bytes, promise }) => {
+      const path = join(dir, `${key}.jsonl`)
+      writeFileSync(path, buildTranscript(bytes, promise), "utf-8")
+      return { key, path }
+    })
+    const samples = new Map<string, TranscriptScanResult[]>()
+    for (let run = 0; run < RUNS; run++) {
+      for (const { key, path } of transcripts) {
+        const result = scanTranscript(path, "DONE", tailBytes)
+        samples.set(key, [...(samples.get(key) ?? []), result])
+      }
+    }
+    const lines = ["item=3", `mode=${mode}`, `tail_bytes=${tailBytes}`]
+    for (const { key } of transcripts) {
+      const results = samples.get(key) ?? []
+      lines.push(`${key}_bytes_read=${median(results.map((result) => result.bytesRead))}`)
+      lines.push(`${key}_mode=${results[0]?.mode ?? "none"}`)
+      lines.push(`${key}_json_parses=${median(results.map((result) => result.jsonParses))}`)
+      lines.push(`${key}_completed=${results.every((result) => result.completed) ? 1 : 0}`)
+      // scanTranscript is filesystem-only, so api_calls is structurally 0 in both modes.
+      lines.push(`${key}_api_calls=0`)
+    }
+    const oneMb = transcripts.find((entry) => entry.key === "t1mb")
+    const oneMbBytes = oneMb ? statSync(oneMb.path).size : 0
+    const windowIterations = Math.ceil(oneMbBytes / DEFAULT_COMPLETION_TAIL_BYTES)
+    lines.push(
+      `tradeoff=1 MB completes from the tail until iteration ${windowIterations}; every later non-completion idle reads window + full (plan R4 fallback, not a regression)`,
+    )
+    return lines
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // ---------------------------------------------------------------- main
 async function main(): Promise<void> {
   const parsed = parseArgs(process.argv.slice(2))
@@ -191,13 +265,13 @@ async function main(): Promise<void> {
     process.exit(2)
   }
   const { item, mode } = parsed
-  if (item !== 2) {
+  if (item !== 2 && item !== 3) {
     process.stdout.write(
       [`item=${item}`, `mode=${mode}`, "measurement-exempt: bench lands with the item's PR"].join("\n") + "\n",
     )
     process.exit(0)
   }
-  const lines = await benchItem2(mode)
+  const lines = item === 2 ? await benchItem2(mode) : await benchItem3(mode)
   const file = writeEvidence(item, mode, lines)
   process.stdout.write(lines.join("\n") + "\n")
   process.stderr.write(`wrote ${file}\n`)
