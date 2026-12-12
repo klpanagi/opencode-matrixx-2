@@ -22,10 +22,11 @@
  * Item 3 scans five generated transcripts (1 KB, 64 KB, 200 KB, 1 MB, and a
  * 1 MB transcript without a promise), the first four with a promise on the last
  * line, through the real completion detector. `--mode before` passes tailBytes 0
- * (the pre-change full read); `--mode after` passes the 64 KiB default. Item 4
- * measures the rule-file cache module in isolation (injector dedupe excluded)
- * and labels that level explicitly in its output. Item 1 is measurement-exempt
- * until its own PR adds a bench.
+ * (the pre-change full read); `--mode after` passes the 64 KiB default. Item 1
+ * renders the real Morpheus, Keymaker and Niobe prompts and gates the skills
+ * SECTION only (full prompts are informational). Item 4 measures the rule-file
+ * cache module in isolation (injector dedupe excluded) and labels that level
+ * explicitly in its output. All four items are implemented.
  */
 /// <reference types="bun-types" />
 import { execSync } from "node:child_process"
@@ -47,6 +48,14 @@ import {
 import { REWRITE_TABLE, REWRITE_TABLE_SIZE } from "../src/hooks/rtk-bash-rewriter/in-process-rewrite"
 import { createRuleFileCache } from "../src/hooks/post-read-injector/rule-file-cache"
 import type { MatrixxContext } from "../src/plugin/tool/context"
+import { createKeymakerAgent } from "../src/agents/definitions/keymaker"
+import { createMorpheusAgent } from "../src/agents/definitions/morpheus"
+import { createNiobeAgent } from "../src/agents/definitions/niobe"
+import { buildAvailableSkills } from "../src/agents/registry/available-skills"
+import type { AvailableCategory, AvailableSkill } from "../src/agents/shared/dynamic-agent-prompt-builder"
+import { CATEGORY_DESCRIPTIONS } from "../src/shared/subagent/delegation-constants"
+import { mergeCategories } from "../src/shared/tool/merge-categories"
+import { createBuiltinSkills } from "../src/skills"
 
 type Mode = "before" | "after"
 
@@ -77,7 +86,7 @@ function usage(): string {
   return [
     "usage: bun script/bench-perf-opt.ts --item <1..4> --mode <before|after>",
     "",
-    "  --item 1  compact builtin skills table (pending: PR 4)",
+    "  --item 1  compact builtin skills table (rendered section chars)",
     "  --item 2  in-process rtk rewrite spawn counts",
     "  --item 3  matrix-loop transcript tail reads",
     "  --item 4  rule-file content cache read counts",
@@ -110,6 +119,89 @@ function writeEvidence(item: number, mode: Mode, lines: string[]): string {
   const filePath = join(EVIDENCE_DIR, `item-${item}-${mode}.txt`)
   Bun.write(filePath, [...header, ...lines].join("\n") + "\n")
   return filePath
+}
+
+// ---------------------------------------------------------------- Item 1
+// The skills SECTION is the gate, not the whole prompt: agent prompts carry
+// role, category and protocol prose this item does not touch. Every entrypoint
+// that renders the delegation guide is measured on its real `.system`, and
+// full-prompt sizes stay informational.
+const ITEM1_SECTION_START = "#### Available Skills (Domain Expertise Injection)"
+const ITEM1_SECTION_END = "\n\n---"
+const ITEM1_SECTION_GATE = 5_000
+const ITEM1_ENV_KEY = "MATRIXX_COMPACT_SKILL_TABLE"
+const ITEM1_ENTRYPOINTS = ["morpheus", "keymaker", "niobe"] as const
+
+type Item1Builder = (skills: AvailableSkill[], categories: AvailableCategory[]) => string
+
+function item1Entrypoints(): Array<{ name: string; build: Item1Builder }> {
+  const model = "anthropic/claude-sonnet-4"
+  return [
+    {
+      name: "morpheus",
+      build: (skills, categories) => createMorpheusAgent(model, [], [], skills, categories).system ?? "",
+    },
+    {
+      name: "keymaker",
+      build: (skills, categories) => createKeymakerAgent(model, [], [], skills, categories).system ?? "",
+    },
+    {
+      name: "niobe",
+      build: (skills) => createNiobeAgent({ model, availableSkills: skills }).system ?? "",
+    },
+  ]
+}
+
+function extractSkillsSection(prompt: string): string {
+  const start = prompt.indexOf(ITEM1_SECTION_START)
+  if (start < 0) throw new Error(`skills section not found: ${ITEM1_SECTION_START}`)
+  const end = prompt.indexOf(ITEM1_SECTION_END, start)
+  return end < 0 ? prompt.slice(start) : prompt.slice(start, end)
+}
+
+function item1Sample(mode: Mode): Record<string, number> {
+  const previous = process.env[ITEM1_ENV_KEY]
+  if (mode === "before") process.env[ITEM1_ENV_KEY] = "0"
+  else delete process.env[ITEM1_ENV_KEY]
+  try {
+    const opts = { browserProvider: undefined, disabledSkills: undefined }
+    const builtin = createBuiltinSkills(opts)
+    const skills = buildAvailableSkills(builtin, opts.browserProvider, opts.disabledSkills)
+    const categories: AvailableCategory[] = Object.entries(mergeCategories(undefined)).map(([name]) => ({
+      name,
+      description: CATEGORY_DESCRIPTIONS[name] ?? "General tasks",
+    }))
+    let namesRendered = builtin.length
+    const sample: Record<string, number> = { builtin_skills: builtin.length }
+    for (const entrypoint of item1Entrypoints()) {
+      const prompt = entrypoint.build(skills, categories)
+      const section = extractSkillsSection(prompt)
+      const rendered = builtin.filter((skill) => section.includes(`\`${skill.name}\``)).length
+      namesRendered = Math.min(namesRendered, rendered)
+      sample[`${entrypoint.name}_section_chars`] = section.length
+      sample[`${entrypoint.name}_prompt_chars`] = prompt.length
+    }
+    sample.skill_names_rendered = namesRendered
+    return sample
+  } finally {
+    if (previous === undefined) delete process.env[ITEM1_ENV_KEY]
+    else process.env[ITEM1_ENV_KEY] = previous
+  }
+}
+
+async function benchItem1(mode: Mode): Promise<string[]> {
+  const samples: Array<Record<string, number>> = []
+  for (let run = 0; run < RUNS; run++) samples.push(item1Sample(mode))
+  const pick = (key: string): number => median(samples.map((sample) => sample[key] ?? 0))
+  const lines = ["item=1", `mode=${mode}`]
+  for (const name of ITEM1_ENTRYPOINTS) lines.push(`${name}_section_chars=${pick(`${name}_section_chars`)}`)
+  for (const name of ITEM1_ENTRYPOINTS) {
+    lines.push(`${name}_prompt_chars_informational=${pick(`${name}_prompt_chars`)}`)
+  }
+  lines.push(`skill_names_rendered=${pick("skill_names_rendered")}`)
+  lines.push(`builtin_skills=${pick("builtin_skills")}`)
+  lines.push(`section_gate_chars=${ITEM1_SECTION_GATE}`)
+  return lines
 }
 
 // ---------------------------------------------------------------- Item 2
@@ -337,13 +429,14 @@ async function main(): Promise<void> {
     process.exit(2)
   }
   const { item, mode } = parsed
-  if (item === 1) {
-    process.stdout.write(
-      [`item=${item}`, `mode=${mode}`, "measurement-exempt: bench lands with the item's PR"].join("\n") + "\n",
-    )
-    process.exit(0)
-  }
-  const lines = item === 2 ? await benchItem2(mode) : item === 3 ? await benchItem3(mode) : await benchItem4(mode)
+  const lines =
+    item === 1
+      ? await benchItem1(mode)
+      : item === 2
+        ? await benchItem2(mode)
+        : item === 3
+          ? await benchItem3(mode)
+          : await benchItem4(mode)
   const file = writeEvidence(item, mode, lines)
   process.stdout.write(lines.join("\n") + "\n")
   process.stderr.write(`wrote ${file}\n`)

@@ -98,6 +98,32 @@ describe("bench-perf-opt evidence", () => {
   })
 })
 
+describe("bench-perf-opt item 1", () => {
+  test("compacts every entrypoint skills section without losing names", () => {
+    //#given a throwaway working directory
+    const cwd = makeTempDir()
+    //#when both modes run through the real agent entrypoints
+    const before = run(["--item", "1", "--mode", "before"], cwd)
+    const after = run(["--item", "1", "--mode", "after"], cwd)
+    //#then both write gate counters
+    expect(before.code).toBe(0)
+    expect(after.code).toBe(0)
+    const beforeBody = readFileSync(join(cwd, EVIDENCE_REL, "item-1-before.txt"), "utf-8")
+    const afterBody = readFileSync(join(cwd, EVIDENCE_REL, "item-1-after.txt"), "utf-8")
+    const gate = (body: string, key: string): number =>
+      Number(new RegExp(`^${key}=(\\d+)$`, "m").exec(body)?.[1] ?? Number.NaN)
+    const sectionKeys = ["morpheus_section_chars", "keymaker_section_chars", "niobe_section_chars"]
+    for (const key of sectionKeys) {
+      expect(gate(beforeBody, key)).toBeGreaterThan(5_000)
+      expect(gate(afterBody, key)).toBeLessThanOrEqual(5_000)
+    }
+    const builtin = gate(afterBody, "builtin_skills")
+    expect(builtin).toBeGreaterThan(0)
+    expect(gate(afterBody, "skill_names_rendered")).toBe(builtin)
+    expect(gate(beforeBody, "skill_names_rendered")).toBe(builtin)
+  })
+})
+
 describe("bench-perf-opt item 3 transcript tail", () => {
   function readMetric(body: string, key: string): number {
     const match = new RegExp(`^${key}=(\\d+)$`, "m").exec(body)
@@ -180,3 +206,4 @@ describe("bench-perf-opt item 4", () => {
     expect(gate(afterBody, "rules_injected")).toBe(100)
   })
 })
+

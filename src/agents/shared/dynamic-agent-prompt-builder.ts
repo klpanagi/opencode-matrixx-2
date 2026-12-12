@@ -9,7 +9,19 @@ import {
 import { type DcpCompressionMode, resolveDcpCompressionMode } from "../../shared/policy/dcp-guidance"
 import { log } from "../../shared/runtime/logger"
 import { appendModelDirective } from "./model-directives"
+import { triggerFor } from "./skill-triggers"
 import type { AgentPromptMetadata } from "./types"
+
+/**
+ * Compact builtin rows are the default; `MATRIXX_COMPACT_SKILL_TABLE=0|false`
+ * restores the legacy full-description table for comparison and rollback.
+ */
+export function resolveCompactSkillTable(): boolean {
+  const raw = process.env.MATRIXX_COMPACT_SKILL_TABLE
+  return raw !== "0" && raw !== "false"
+}
+
+const BUILTIN_SKILLS_FOOTER = "Call skill(name) for full detail; triggers are shown to save context."
 
 export interface AvailableAgent {
   name: string
@@ -219,7 +231,11 @@ ${customRows.join("\n")}
 > The user installed ${customSkillNames} for a reason — USE THEM when the task overlaps with their domain.`
 }
 
-export function buildCategorySkillsDelegationGuide(categories: AvailableCategory[], skills: AvailableSkill[]): string {
+export function buildCategorySkillsDelegationGuide(
+  categories: AvailableCategory[],
+  skills: AvailableSkill[],
+  compactSkillTable = resolveCompactSkillTable()
+): string {
   if (categories.length === 0 && skills.length === 0) return ""
 
   const categoryRows = categories.map((c) => {
@@ -230,10 +246,12 @@ export function buildCategorySkillsDelegationGuide(categories: AvailableCategory
   const builtinSkills = skills.filter((s) => s.location === "plugin")
   const customSkills = skills.filter((s) => s.location !== "plugin")
 
-   const builtinRows = builtinSkills.map((s) => {
-     const desc = truncateDescription(s.description)
-     return `| \`${s.name}\` | ${desc} |`
-   })
+  const builtinRows = builtinSkills.map((s) => {
+    const cell = compactSkillTable ? triggerFor(s.name, s.description) : truncateDescription(s.description)
+    return `| \`${s.name}\` | ${cell} |`
+  })
+  const builtinHeader = compactSkillTable ? "| Skill | Trigger |" : "| Skill | Expertise Domain |"
+  if (compactSkillTable && builtinSkills.length > 0) builtinRows.push("", BUILTIN_SKILLS_FOOTER)
 
    const customRows = customSkills.map((s) => {
      const desc = truncateDescription(s.description)
@@ -248,7 +266,7 @@ export function buildCategorySkillsDelegationGuide(categories: AvailableCategory
   if (customSkills.length > 0 && builtinSkills.length > 0) {
     skillsSection = `#### Built-in Skills
 
-| Skill | Expertise Domain |
+${builtinHeader}
 |-------|------------------|
 ${builtinRows.join("\n")}
 
@@ -260,7 +278,7 @@ ${customSkillBlock}`
 
 Skills inject specialized instructions into the subagent. Read the description to understand when each skill applies.
 
-| Skill | Expertise Domain |
+${builtinHeader}
 |-------|------------------|
 ${builtinRows.join("\n")}`
   }
