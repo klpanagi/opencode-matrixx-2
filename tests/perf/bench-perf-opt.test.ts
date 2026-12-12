@@ -1,0 +1,99 @@
+/**
+ * CLI contract for `script/bench-perf-opt.ts`.
+ *
+ * The harness is a plain script (`bun script/bench-perf-opt.ts --item <1..4>
+ * --mode <before|after>`), so every assertion drives it through a subprocess in
+ * a throwaway working directory. Bad arguments must print usage to stderr and
+ * exit non-zero WITHOUT creating the evidence directory; a valid run writes
+ * `.matrixx/evidence/perf-opt/item-<N>-<mode>.txt` with the provenance header.
+ */
+import { afterEach, describe, expect, test } from "bun:test"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+const SCRIPT = join(import.meta.dir, "../../script/bench-perf-opt.ts")
+const EVIDENCE_REL = join(".matrixx", "evidence", "perf-opt")
+
+const tempDirs: string[] = []
+
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "bench-perf-opt-"))
+  tempDirs.push(dir)
+  return dir
+}
+
+function run(args: string[], cwd: string): { code: number; stdout: string; stderr: string } {
+  const proc = Bun.spawnSync([process.execPath, SCRIPT, ...args], {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  return {
+    code: proc.exitCode ?? -1,
+    stdout: proc.stdout.toString(),
+    stderr: proc.stderr.toString(),
+  }
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+describe("bench-perf-opt argument validation", () => {
+  test("rejects an out-of-range item without writing evidence", () => {
+    //#given
+    const cwd = makeTempDir()
+    //#when
+    const result = run(["--item", "9", "--mode", "before"], cwd)
+    //#then
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain("usage:")
+    expect(existsSync(join(cwd, ".matrixx"))).toBe(false)
+  })
+
+  test("rejects an invalid mode without writing evidence", () => {
+    //#given
+    const cwd = makeTempDir()
+    //#when
+    const result = run(["--item", "2", "--mode", "later"], cwd)
+    //#then
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain("usage:")
+    expect(existsSync(join(cwd, ".matrixx"))).toBe(false)
+  })
+
+  test("rejects a missing mode without writing evidence", () => {
+    //#given
+    const cwd = makeTempDir()
+    //#when
+    const result = run(["--item", "2"], cwd)
+    //#then
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain("usage:")
+    expect(existsSync(join(cwd, ".matrixx"))).toBe(false)
+  })
+})
+
+describe("bench-perf-opt evidence", () => {
+  test("writes a counts-only evidence file with a HEAD/timestamp header", () => {
+    //#given
+    const cwd = makeTempDir()
+    //#when
+    const result = run(["--item", "2", "--mode", "before"], cwd)
+    //#then
+    expect(result.code).toBe(0)
+    const evidencePath = join(cwd, EVIDENCE_REL, "item-2-before.txt")
+    expect(existsSync(evidencePath)).toBe(true)
+    const body = readFileSync(evidencePath, "utf-8")
+    expect(body).toContain("# item=2 mode=before")
+    expect(body).toMatch(/^# git_head=\S+$/m)
+    expect(body).toMatch(/^# timestamp=\d{4}-\d{2}-\d{2}T/m)
+    expect(body).toContain("# runs=5")
+    expect(body).toMatch(/^eligible_spawns=\d+$/m)
+    expect(body).toMatch(/^passthrough_spawns=\d+$/m)
+    expect(body).toMatch(/^rewrites_changed=\d+$/m)
+  })
+})
