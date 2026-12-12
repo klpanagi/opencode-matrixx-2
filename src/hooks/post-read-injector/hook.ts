@@ -1,3 +1,4 @@
+import type { PostReadInjectorConfig } from "../../config/schema/post-read-injector";
 import type { MatrixxContext } from "../../plugin/tool/context";
 import { createDynamicTruncator } from "../../shared/compaction/dynamic-truncator";
 import { clearInjectedPaths } from "../directory-agents-injector/storage";
@@ -8,13 +9,17 @@ import { createUnifiedPostReadProcessor } from "./injector";
 const DEFAULT_TRACKED_TOOLS = ["read", "write", "edit", "multiedit"];
 
 import type { V2Event } from "../../plugin/tool/context"
-export function createPostReadInjectorHook(ctx: MatrixxContext, options?: { trackedTools?: string[]; injectorId?: string }) {
+export function createPostReadInjectorHook(
+  ctx: MatrixxContext,
+  options?: { trackedTools?: string[]; injectorId?: string; postReadInjectorConfig?: PostReadInjectorConfig },
+) {
   const truncator = createDynamicTruncator(ctx);
   const { processFilePathForInjection, clearSessionCache } = createUnifiedPostReadProcessor({
     workspaceDirectory: ctx.directory,
     truncator,
     ctx,
     injectorId: options?.injectorId ?? "post-read-injector",
+    postReadInjectorConfig: options?.postReadInjectorConfig,
   });
   const tracked = (options?.trackedTools ?? DEFAULT_TRACKED_TOOLS).map((tool) => tool.toLowerCase());
 

@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
-import { createContentHash, isDuplicateByContentHash } from "../rules-injector/matcher";
-import { parseRuleFrontmatter } from "../rules-injector/parser";
+import { isDuplicateByContentHash } from "../rules-injector/matcher";
 import type { UnifiedTruncator } from "./injector";
+import type { RuleFileCache } from "./rule-file-cache";
 
 export type RulesCache = { contentHashes: Set<string>; realPaths: Set<string> };
 
@@ -26,23 +25,23 @@ export async function readAgentsSection(
 }
 
 export async function readRuleSection(
-  candidate: string,
+  realPath: string,
   rel: string,
   reason: string,
   sessionID: string,
   truncator: UnifiedTruncator,
   rulesCache: RulesCache,
+  ruleFileCache: RuleFileCache,
 ): Promise<string | null> {
   try {
-    const raw = readFileSync(candidate, "utf-8");
-    const { body } = parseRuleFrontmatter(raw);
-    const hash = createContentHash(body);
-    if (isDuplicateByContentHash(hash, rulesCache.contentHashes)) return null;
-    const { result, truncated } = await truncator.truncate(sessionID, body);
+    const entry = ruleFileCache.get(realPath);
+    if (!entry) return null;
+    if (isDuplicateByContentHash(entry.contentHash, rulesCache.contentHashes)) return null;
+    const { result, truncated } = await truncator.truncate(sessionID, entry.body);
     const notice = truncated
       ? `\n\n[Note: Content was truncated to save context window space. For full context, please read the file directly: ${rel}]`
       : "";
-    rulesCache.contentHashes.add(hash);
+    rulesCache.contentHashes.add(entry.contentHash);
     return `[Rule: ${rel}]\n[Match: ${reason}]\n${result}${notice}`;
   } catch {
     return null;
