@@ -98,6 +98,65 @@ describe("bench-perf-opt evidence", () => {
   })
 })
 
+describe("bench-perf-opt item 3 transcript tail", () => {
+  function readMetric(body: string, key: string): number {
+    const match = new RegExp(`^${key}=(\\d+)$`, "m").exec(body)
+    return match ? Number(match[1]) : Number.NaN
+  }
+
+  test("after mode bounds the 1 MB read and reports tail mode on 200 KB and 1 MB", () => {
+    //#given
+    const cwd = makeTempDir()
+
+    //#when
+    const result = run(["--item", "3", "--mode", "after"], cwd)
+
+    //#then
+    expect(result.code).toBe(0)
+    const evidencePath = join(cwd, EVIDENCE_REL, "item-3-after.txt")
+    expect(existsSync(evidencePath)).toBe(true)
+    const body = readFileSync(evidencePath, "utf-8")
+    expect(body).toContain("# item=3 mode=after")
+    expect(body).toContain("# runs=5")
+    expect(readMetric(body, "t1mb_bytes_read")).toBeLessThanOrEqual(65536)
+    expect(readMetric(body, "t200kb_bytes_read")).toBeLessThanOrEqual(65536)
+    expect(body).toMatch(/^t1mb_mode=tail$/m)
+    expect(body).toMatch(/^t200kb_mode=tail$/m)
+    expect(body).toMatch(/^t1kb_mode=full$/m)
+    expect(readMetric(body, "t1kb_api_calls")).toBe(0)
+    expect(readMetric(body, "t1mb_api_calls")).toBe(0)
+    expect(readMetric(body, "t1mb_completed")).toBe(1)
+    expect(body).toMatch(/^t1mb_nopromise_mode=full$/m)
+    expect(readMetric(body, "t1mb_nopromise_bytes_read")).toBeGreaterThan(1_000_000)
+    expect(readMetric(body, "t1mb_nopromise_bytes_read")).toBeGreaterThan(readMetric(body, "t1mb_bytes_read"))
+    expect(readMetric(body, "t1mb_nopromise_completed")).toBe(0)
+    expect(readMetric(body, "t1mb_nopromise_api_calls")).toBe(0)
+    expect(body).toMatch(/^tradeoff=.*R4.*$/m)
+  })
+
+  test("before mode reads the whole file for every transcript", () => {
+    //#given
+    const cwd = makeTempDir()
+
+    //#when
+    const result = run(["--item", "3", "--mode", "before"], cwd)
+
+    //#then
+    expect(result.code).toBe(0)
+    const body = readFileSync(join(cwd, EVIDENCE_REL, "item-3-before.txt"), "utf-8")
+    expect(body).toContain("# item=3 mode=before")
+    expect(readMetric(body, "t1mb_bytes_read")).toBeGreaterThan(65536)
+    expect(readMetric(body, "t200kb_bytes_read")).toBeGreaterThan(65536)
+    expect(body).toMatch(/^t1mb_mode=full$/m)
+    expect(body).toMatch(/^t200kb_mode=full$/m)
+    expect(readMetric(body, "t1mb_api_calls")).toBe(0)
+    expect(readMetric(body, "t1mb_completed")).toBe(1)
+    expect(body).toMatch(/^t1mb_nopromise_mode=full$/m)
+    expect(readMetric(body, "t1mb_nopromise_bytes_read")).toBeGreaterThan(1_000_000)
+    expect(readMetric(body, "t1mb_nopromise_completed")).toBe(0)
+  })
+})
+
 describe("bench-perf-opt item 4", () => {
   test("measures rule-content cache reads before and after with identical injections", () => {
     //#given a throwaway working directory
