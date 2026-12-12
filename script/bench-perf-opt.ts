@@ -17,12 +17,14 @@
  * no network). `--mode before` probes a mismatched version so the in-process
  * table always falls through to spawn; `--mode after` probes the pinned version
  * so table hits rewrite in-process. `eligible_spawns` is the gate that separates
- * the two modes. Items 1/3/4 are measurement-exempt until their own PRs add a
- * bench.
+ * the two modes. Items 1/3 are measurement-exempt until their own PRs add a
+ * bench; item 4 measures the rule-file cache module in isolation (injector
+ * dedupe excluded) and labels that level explicitly in its output.
  */
 /// <reference types="bun-types" />
 import { execSync } from "node:child_process"
-import { mkdirSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { MatrixxConfig } from "../src/config"
 import { IN_PROCESS_PINNED_VERSION, RTK_PASSTHROUGH_COMMANDS } from "../src/hooks/rtk-bash-rewriter/constants"
@@ -32,6 +34,7 @@ import {
   type RtkRewriteProcess,
 } from "../src/hooks/rtk-bash-rewriter/hook"
 import { REWRITE_TABLE, REWRITE_TABLE_SIZE } from "../src/hooks/rtk-bash-rewriter/in-process-rewrite"
+import { createRuleFileCache } from "../src/hooks/post-read-injector/rule-file-cache"
 import type { MatrixxContext } from "../src/plugin/tool/context"
 
 type Mode = "before" | "after"
@@ -66,7 +69,7 @@ function usage(): string {
     "  --item 1  compact builtin skills table (pending: PR 4)",
     "  --item 2  in-process rtk rewrite spawn counts",
     "  --item 3  matrix-loop transcript tail reads (pending: PR 3)",
-    "  --item 4  rules-injector content cache (pending: PR 2)",
+    "  --item 4  rule-file content cache read counts",
   ].join("\n")
 }
 
@@ -183,6 +186,75 @@ async function benchItem2(mode: Mode): Promise<string[]> {
   return lines
 }
 
+// ---------------------------------------------------------------- Item 4
+// Cache-module microbenchmark, NOT an injector-level measurement: a synthetic
+// workspace of 20 rule files is driven through 5 `cache.get()` passes with the
+// injector's seenRulePaths / realPaths / contentHash dedupe deliberately
+// excluded. `before` disables the cache, which restores one content read per
+// candidate per pass; `after` reuses the parsed entry, so content reads
+// collapse to one per file per session. Stat probes and successful gets stay
+// identical because every pass still validates freshness. Gate line names are
+// fixed by the plan; the `model=` line records the level being measured.
+const ITEM4_RULE_COUNT = 20
+const ITEM4_PASSES = 5
+const ITEM4_COUNTERS = ["content_reads", "bytes_read", "stat_calls", "rules_injected"] as const
+
+function createRuleWorkspace(): { root: string; rulePaths: string[] } {
+  const root = mkdtempSync(join(tmpdir(), "bench-perf-opt-item4-"))
+  const rulesDir = join(root, ".cursor", "rules")
+  mkdirSync(rulesDir, { recursive: true })
+  const rulePaths: string[] = []
+  for (let i = 0; i < ITEM4_RULE_COUNT; i++) {
+    const name = `rule-${String(i).padStart(2, "0")}.mdc`
+    const rulePath = join(rulesDir, name)
+    writeFileSync(
+      rulePath,
+      `---\nalwaysApply: true\ndescription: rule ${i}\n---\nrule body ${i} ${"x".repeat(40)}\n`,
+    )
+    rulePaths.push(rulePath)
+  }
+  return { root, rulePaths }
+}
+
+function item4Sample(mode: Mode): Record<string, number> {
+  const { root, rulePaths } = createRuleWorkspace()
+  const cache = createRuleFileCache({ config: { rule_content_cache: mode === "after" } })
+  let rulesInjected = 0
+  for (let pass = 0; pass < ITEM4_PASSES; pass++) {
+    for (const rulePath of rulePaths) {
+      if (cache.get(rulePath) !== null) rulesInjected += 1
+    }
+  }
+  const stats = cache.stats()
+  rmSync(root, { recursive: true, force: true })
+  return {
+    content_reads: stats.reads,
+    bytes_read: stats.bytesRead,
+    stat_calls: stats.stats,
+    rules_injected: rulesInjected,
+  }
+}
+
+async function benchItem4(mode: Mode): Promise<string[]> {
+  const envKey = "MATRIXX_RULE_CONTENT_CACHE"
+  const previous = process.env[envKey]
+  delete process.env[envKey]
+  try {
+    const samples: Array<Record<string, number>> = []
+    for (let run = 0; run < RUNS; run++) samples.push(item4Sample(mode))
+    const lines = ["item=4", `mode=${mode}`]
+    for (const key of ITEM4_COUNTERS) {
+      lines.push(`${key}=${median(samples.map((sample) => sample[key] ?? 0))}`)
+    }
+    lines.push(`rule_files=${ITEM4_RULE_COUNT}`)
+    lines.push(`passes=${ITEM4_PASSES}`)
+    lines.push("model=cache-level (injector dedupe excluded)")
+    return lines
+  } finally {
+    if (previous !== undefined) process.env[envKey] = previous
+  }
+}
+
 // ---------------------------------------------------------------- main
 async function main(): Promise<void> {
   const parsed = parseArgs(process.argv.slice(2))
@@ -191,13 +263,13 @@ async function main(): Promise<void> {
     process.exit(2)
   }
   const { item, mode } = parsed
-  if (item !== 2) {
+  if (item === 1 || item === 3) {
     process.stdout.write(
       [`item=${item}`, `mode=${mode}`, "measurement-exempt: bench lands with the item's PR"].join("\n") + "\n",
     )
     process.exit(0)
   }
-  const lines = await benchItem2(mode)
+  const lines = item === 2 ? await benchItem2(mode) : await benchItem4(mode)
   const file = writeEvidence(item, mode, lines)
   process.stdout.write(lines.join("\n") + "\n")
   process.stderr.write(`wrote ${file}\n`)
