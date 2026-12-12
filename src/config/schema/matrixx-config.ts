@@ -27,6 +27,7 @@ import { MorpheusConfigSchema } from "./morpheus"
 import { MorpheusAgentConfigSchema } from "./morpheus-agent"
 import { NotificationConfigSchema } from "./notification"
 import { PlansConfigSchema } from "./plans"
+import { PostReadInjectorConfigSchema } from "./post-read-injector"
 import { RtkConfigSchema } from "./rtk"
 import { RuntimeFallbackConfigSchema } from "./runtime-fallback"
 import { SecurityConfigSchema } from "./security"
@@ -92,6 +93,8 @@ export const MatrixxConfigSchema = z.object({
   /** Per-session effort accounting: weights, prices, trace limits, report channels */
   effort: EffortConfigSchema.optional(),
   plans: PlansConfigSchema.optional(),
+  /** Post-read context injection (rule content cache) configuration */
+  post_read_injector: PostReadInjectorConfigSchema.optional(),
   babysitting: BabysittingConfigSchema.optional(),
   /** Canonical task-system configuration (master switch, storage, enforcer, poll timeout).
    * Legacy `task`, `morpheus.tasks`, `experimental.task_system` still parse

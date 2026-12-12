@@ -156,3 +156,27 @@ describe("bench-perf-opt item 3 transcript tail", () => {
     expect(readMetric(body, "t1mb_nopromise_completed")).toBe(0)
   })
 })
+
+describe("bench-perf-opt item 4", () => {
+  test("measures rule-content cache reads before and after with identical injections", () => {
+    //#given a throwaway working directory
+    const cwd = makeTempDir()
+    //#when both modes run
+    const before = run(["--item", "4", "--mode", "before"], cwd)
+    const after = run(["--item", "4", "--mode", "after"], cwd)
+    //#then both write gate counters
+    expect(before.code).toBe(0)
+    expect(after.code).toBe(0)
+    const beforeBody = readFileSync(join(cwd, EVIDENCE_REL, "item-4-before.txt"), "utf-8")
+    const afterBody = readFileSync(join(cwd, EVIDENCE_REL, "item-4-after.txt"), "utf-8")
+    const gate = (body: string, key: string): number =>
+      Number(new RegExp(`^${key}=(\\d+)$`, "m").exec(body)?.[1] ?? Number.NaN)
+    expect(gate(beforeBody, "content_reads")).toBe(100)
+    expect(gate(afterBody, "content_reads")).toBe(20)
+    expect(gate(beforeBody, "bytes_read")).toBe(gate(afterBody, "bytes_read") * 5)
+    expect(gate(beforeBody, "stat_calls")).toBe(100)
+    expect(gate(afterBody, "stat_calls")).toBe(100)
+    expect(gate(beforeBody, "rules_injected")).toBe(100)
+    expect(gate(afterBody, "rules_injected")).toBe(100)
+  })
+})

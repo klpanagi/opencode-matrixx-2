@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import type { PostReadInjectorConfig } from "../../config/schema/post-read-injector";
 import type { MatrixxContext } from "../../plugin/tool/context";
 import { notifyInjection } from "../../shared/policy/injection-notifier";
 import { AGENTS_FILENAME } from "../directory-agents-injector/constants";
@@ -12,7 +12,6 @@ import {
   isDuplicateByRealPath,
   shouldApplyRule,
 } from "../rules-injector/matcher";
-import { parseRuleFrontmatter } from "../rules-injector/parser";
 import { findProjectRoot } from "../rules-injector/project-root-finder";
 import {
   findRuleFilesRecursive,
@@ -24,6 +23,7 @@ import {
 } from "../rules-injector/storage";
 import { buildDirectoryContextBlock } from "./block";
 import { DIRECTORY_CONTEXT_HEADER } from "./constants";
+import { createRuleFileCache, type RuleFileCache } from "./rule-file-cache";
 import type { RulesCache } from "./sections";
 import { readAgentsSection, readRuleSection } from "./sections";
 import { collectAncestorDirs } from "./unified-walk";
@@ -55,6 +55,8 @@ export function createUnifiedPostReadProcessor(deps: {
   onVisitDir?: (dir: string) => void;
   ctx?: MatrixxContext;
   injectorId?: string;
+  createRuleFileCache?: (config?: PostReadInjectorConfig) => RuleFileCache;
+  postReadInjectorConfig?: PostReadInjectorConfig;
 }): {
   processFilePathForInjection: (
     filePath: string,
@@ -64,8 +66,11 @@ export function createUnifiedPostReadProcessor(deps: {
   clearSessionCache: (sessionID: string) => void;
 } {
   const { workspaceDirectory, truncator, onVisitDir } = deps;
+  const makeRuleFileCache =
+    deps.createRuleFileCache ?? ((config) => createRuleFileCache({ config }));
   const agentsCaches = new Map<string, Set<string>>();
   const rulesCaches = new Map<string, RulesCache>();
+  const ruleFileCaches = new Map<string, RuleFileCache>();
 
   function getAgentsCache(sessionID: string): Set<string> {
     let cache = agentsCaches.get(sessionID);
@@ -85,9 +90,19 @@ export function createUnifiedPostReadProcessor(deps: {
     return cache;
   }
 
+  function getRuleFileCache(sessionID: string): RuleFileCache {
+    let cache = ruleFileCaches.get(sessionID);
+    if (!cache) {
+      cache = makeRuleFileCache(deps.postReadInjectorConfig);
+      ruleFileCaches.set(sessionID, cache);
+    }
+    return cache;
+  }
+
   function clearSessionCache(sessionID: string): void {
     agentsCaches.delete(sessionID);
     rulesCaches.delete(sessionID);
+    ruleFileCaches.delete(sessionID);
   }
 
   async function processFilePathForInjection(
@@ -101,6 +116,7 @@ export function createUnifiedPostReadProcessor(deps: {
     const projectRoot = findProjectRoot(resolved);
     const agentsCache = getAgentsCache(sessionID);
     const rulesCache = getRulesCache(sessionID);
+    const ruleFileCache = getRuleFileCache(sessionID);
     const dirs = collectAncestorDirs(resolved, workspaceDirectory, projectRoot, onVisitDir);
     const sections: string[] = [];
     const seenRulePaths = new Set<string>();
@@ -128,11 +144,20 @@ export function createUnifiedPostReadProcessor(deps: {
           if (seenRulePaths.has(realPath)) continue;
           seenRulePaths.add(realPath);
           if (isDuplicateByRealPath(realPath, rulesCache.realPaths)) continue;
-          const { metadata } = parseRuleFrontmatter(readFileSync(candidate, "utf-8"));
-          const match = shouldApplyRule(metadata, resolved, projectRoot);
+          const entry = ruleFileCache.get(realPath);
+          if (!entry) continue;
+          const match = shouldApplyRule(entry.metadata, resolved, projectRoot);
           if (!match.applies) continue;
           const rel = projectRoot ? relative(projectRoot, candidate) : candidate;
-          const section = await readRuleSection(candidate, rel, match.reason ?? "matched", sessionID, truncator, rulesCache);
+          const section = await readRuleSection(
+            realPath,
+            rel,
+            match.reason ?? "matched",
+            sessionID,
+            truncator,
+            rulesCache,
+            ruleFileCache,
+          );
           if (section) {
             sections.push(section);
             rulesCache.realPaths.add(realPath);
@@ -147,7 +172,15 @@ export function createUnifiedPostReadProcessor(deps: {
           if (seenRulePaths.has(realPath)) continue;
           seenRulePaths.add(realPath);
           if (isDuplicateByRealPath(realPath, rulesCache.realPaths)) continue;
-          const section = await readRuleSection(candidate, single, "copilot-instructions (always apply)", sessionID, truncator, rulesCache);
+          const section = await readRuleSection(
+            realPath,
+            single,
+            "copilot-instructions (always apply)",
+            sessionID,
+            truncator,
+            rulesCache,
+            ruleFileCache,
+          );
           if (section) {
             sections.push(section);
             rulesCache.realPaths.add(realPath);
