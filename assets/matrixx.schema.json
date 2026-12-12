@@ -4819,6 +4819,19 @@
       },
       "additionalProperties": false
     },
+    "post_read_injector": {
+      "type": "object",
+      "properties": {
+        "rule_content_cache": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rule_content_cache"
+      ],
+      "additionalProperties": false
+    },
     "babysitting": {
       "type": "object",
       "properties": {
