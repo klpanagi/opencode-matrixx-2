@@ -4,7 +4,7 @@ import { withTimeout } from "../../shared/runtime/with-timeout"
 import type { NativePluginContext } from "../../shared/session/session-context-source"
 import { fetchSessionMessages } from "../../shared/session/session-context-source"
 import type { OpenCodeSessionMessage } from "./completion-promise-detector"
-import { detectCompletionInSessionMessages, detectCompletionInTranscript } from "./completion-promise-detector"
+import { DEFAULT_COMPLETION_TAIL_BYTES, detectCompletionInSessionMessages, scanTranscript } from "./completion-promise-detector"
 import { verifyCompletion } from "./completion-verifier"
 import { DEFAULT_VERIFICATION_AGENT, DEFAULT_VERIFICATION_MAX_RETRIES, DEFAULT_VERIFICATION_TIMEOUT_MS, HOOK_NAME } from "./constants"
 import { buildContinuationPrompt } from "./continuation-prompt-builder"
@@ -13,7 +13,7 @@ import type { MatrixLoopOptions, MatrixLoopState } from "./types"
 
 type SessionRecovery = { isRecovering: (sessionID: string) => boolean; markRecovering: (sessionID: string) => void; clear: (sessionID: string) => void }
 type LoopStateController = { getState: () => MatrixLoopState | null; clear: () => boolean; incrementIteration: () => MatrixLoopState | null }
-type MatrixLoopEventHandlerOptions = { directory: string; apiTimeoutMs: number; promptTimeoutMs?: number; getTranscriptPath: (sessionID: string) => string | undefined; checkSessionExists?: MatrixLoopOptions["checkSessionExists"]; sessionRecovery: SessionRecovery; loopState: LoopStateController; verification?: MatrixLoopOptions["verification"] }
+type MatrixLoopEventHandlerOptions = { directory: string; apiTimeoutMs: number; promptTimeoutMs?: number; completionTailBytes?: number; getTranscriptPath: (sessionID: string) => string | undefined; checkSessionExists?: MatrixLoopOptions["checkSessionExists"]; sessionRecovery: SessionRecovery; loopState: LoopStateController; verification?: MatrixLoopOptions["verification"] }
 
 // The continuation prompt blocks on the assistant turn, so it needs its own bound
 // below the 120s default inside promptNativeWithModelSuggestionRetry.
@@ -115,7 +115,13 @@ export function createMatrixLoopEventHandler(ctx: NativePluginContext, options: 
 				}
 
 				const transcriptPath = options.getTranscriptPath(sessionID)
-				const completionViaTranscript = detectCompletionInTranscript(transcriptPath, state.completion_promise)
+				const completionViaTranscript =
+					transcriptPath !== undefined &&
+					scanTranscript(
+						transcriptPath,
+						state.completion_promise,
+						options.completionTailBytes ?? DEFAULT_COMPLETION_TAIL_BYTES,
+					).completed
 
 				// Cache the session context response so detector AND verifier can share it (H4)
 				let messages: OpenCodeSessionMessage[] | undefined

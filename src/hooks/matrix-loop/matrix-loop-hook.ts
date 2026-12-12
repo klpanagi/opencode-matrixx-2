@@ -1,6 +1,7 @@
 import type { V2Event } from "../../plugin/tool/context"
 import type { NativePluginContext } from "../../shared/session/session-context-source"
 import { getTranscriptPath as getDefaultTranscriptPath } from "../../shared/session/transcript-path"
+import { DEFAULT_COMPLETION_TAIL_BYTES } from "./completion-promise-detector"
 import { createLoopSessionRecovery } from "./loop-session-recovery"
 import { createLoopStateController } from "./loop-state-controller"
 import { createMatrixLoopEventHandler } from "./matrix-loop-event-handler"
@@ -18,6 +19,15 @@ export interface MatrixLoopHook {
 
 const DEFAULT_API_TIMEOUT = 5000 as const
 
+function resolveCompletionTailBytes(config: MatrixLoopOptions["config"]): number {
+  const raw = process.env.MATRIXX_COMPLETION_TAIL_BYTES?.trim()
+  if (raw) {
+    const parsed = Number(raw)
+    if (Number.isInteger(parsed) && parsed >= 0) return parsed
+  }
+  return config?.completion_tail_bytes ?? DEFAULT_COMPLETION_TAIL_BYTES
+}
+
 export function createMatrixLoopHook(
   ctx: NativePluginContext,
   options?: MatrixLoopOptions
@@ -27,6 +37,7 @@ export function createMatrixLoopHook(
   const getTranscriptPath = options?.getTranscriptPath ?? getDefaultTranscriptPath
   const apiTimeout = options?.apiTimeout ?? DEFAULT_API_TIMEOUT
   const checkSessionExists = options?.checkSessionExists
+  const completionTailBytes = resolveCompletionTailBytes(config)
 
 	const loopState = createLoopStateController({
 		directory: ctx.directory,
@@ -38,6 +49,7 @@ export function createMatrixLoopHook(
 	const event = createMatrixLoopEventHandler(ctx, {
 		directory: ctx.directory,
 		apiTimeoutMs: apiTimeout,
+		completionTailBytes,
 		getTranscriptPath,
 		checkSessionExists,
 		sessionRecovery,
