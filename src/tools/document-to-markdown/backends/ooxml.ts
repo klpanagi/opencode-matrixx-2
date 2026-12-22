@@ -199,9 +199,37 @@ function parseSharedStrings(xml: string): string[] {
   return values
 }
 
-function attribute(token: string, name: string): string | undefined {
-  const match = new RegExp(`\\s${name}="([^"]*)"`).exec(token)
-  return match?.[1]
+// Extra code points matched by JS `\s` outside ASCII and the U+2000-U+200A range.
+const EXTRA_REGEX_WHITESPACE = new Set([
+  0x00a0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+])
+
+function isRegexWhitespace(code: number): boolean {
+  return (
+    (code >= 0x09 && code <= 0x0d) ||
+    code === 0x20 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    EXTRA_REGEX_WHITESPACE.has(code)
+  )
+}
+
+// Linear scan equivalent to `\s${name}="([^"]*)"` without per-call RegExp compilation.
+export function attribute(token: string, name: string): string | undefined {
+  const marker = `${name}="`
+  let searchFrom = 0
+  while (searchFrom < token.length) {
+    const markerIndex = token.indexOf(marker, searchFrom)
+    if (markerIndex === -1) {
+      return undefined
+    }
+    if (markerIndex > 0 && isRegexWhitespace(token.charCodeAt(markerIndex - 1))) {
+      const valueStart = markerIndex + marker.length
+      const valueEnd = token.indexOf('"', valueStart)
+      return valueEnd === -1 ? undefined : token.slice(valueStart, valueEnd)
+    }
+    searchFrom = markerIndex + 1
+  }
+  return undefined
 }
 
 function resolveCell(
