@@ -4,6 +4,7 @@ import { getOpenCodeCacheDir } from "../config/data-path"
 import { log } from "../runtime/logger"
 import { unwrapList } from "../runtime/unwrap-list"
 import * as connectedProvidersCache from "./connected-providers-cache"
+import { createProviderCacheSnapshot, type ProviderCacheSnapshot } from "./provider-cache-snapshot"
 
 /**
  * Fuzzy match a target model name against available models
@@ -140,8 +141,9 @@ export async function getConnectedProviders(client: { provider?: { list?: () => 
 
 export async function fetchAvailableModels(
 	client?: { provider?: { list?: () => Promise<unknown> }; model?: { list?: () => Promise<unknown> } },
-	options?: { connectedProviders?: string[] | null }
+	options?: { connectedProviders?: string[] | null; providerCacheSnapshot?: ProviderCacheSnapshot }
 ): Promise<Set<string>> {
+	const cacheSnapshot = options?.providerCacheSnapshot ?? createProviderCacheSnapshot()
 	let connectedProviders = options?.connectedProviders ?? null
 	let connectedProvidersUnknown = connectedProviders === null
 
@@ -188,7 +190,7 @@ export async function fetchAvailableModels(
 	const connectedSet = new Set(connectedProvidersList)
 	const modelSet = new Set<string>()
 
-	const providerModelsCache = connectedProvidersCache.readProviderModelsCache()
+	const providerModelsCache = cacheSnapshot.readProviderModels()
 	if (providerModelsCache) {
 		const providerCount = Object.keys(providerModelsCache.models).length
 		if (providerCount === 0) {
@@ -295,6 +297,7 @@ export function isAnyFallbackModelAvailable(
 	fallbackChain: Array<{ providers: string[]; model: string }>,
 	availableModels: Set<string>,
 ): boolean {
+	const cacheSnapshot = createProviderCacheSnapshot()
 	// If we have models, check them first
 	if (availableModels.size > 0) {
 		for (const entry of fallbackChain) {
@@ -310,7 +313,7 @@ export function isAnyFallbackModelAvailable(
 	// Fallback: check if any provider in the chain is connected
 	// This handles race conditions where availableModels is empty or incomplete
 	// but we know the provider is connected.
-	const connectedProviders = connectedProvidersCache.readConnectedProvidersCache()
+	const connectedProviders = cacheSnapshot.readConnected()
 	if (connectedProviders) {
 		const connectedSet = new Set(connectedProviders)
 		for (const entry of fallbackChain) {
@@ -331,6 +334,7 @@ export function isAnyProviderConnected(
 	providers: string[],
 	availableModels: Set<string>,
 ): boolean {
+	const cacheSnapshot = createProviderCacheSnapshot()
 	if (availableModels.size > 0) {
 		const providerSet = new Set(providers)
 		for (const model of availableModels) {
@@ -342,7 +346,7 @@ export function isAnyProviderConnected(
 		}
 	}
 
-	const connectedProviders = connectedProvidersCache.readConnectedProvidersCache()
+	const connectedProviders = cacheSnapshot.readConnected()
 	if (connectedProviders) {
 		const connectedSet = new Set(connectedProviders)
 		for (const provider of providers) {

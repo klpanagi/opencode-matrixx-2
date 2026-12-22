@@ -28,6 +28,7 @@ import {
   readConnectedProvidersCache,
   readProviderModelsCache,
 } from "../../../src/shared/model/connected-providers-cache"
+import { resolveModelPipeline } from "../../../src/shared/model/model-resolution-pipeline"
 import * as logger from "../../../src/shared/runtime/logger"
 import {
   createFsCallCounter,
@@ -125,6 +126,15 @@ function main(): void {
   // The read functions log on every call. Logger owns real fs (P9 hand-off),
   // so silencing `log` keeps the counters and timing isolated to the cache.
   const logSpy = spyOn(logger, "log").mockImplementation(() => {})
+  const runResolutionPass = () =>
+    resolveModelPipeline({
+      intent: { categoryDefaultModel: "zai-coding-plan/glm-4.7" },
+      constraints: { availableModels: new Set() },
+      policy: {
+        fallbackChain: [{ providers: ["openai"], model: "gpt-5.2" }],
+        systemDefaultModel: "system/default",
+      },
+    })
 
   try {
     console.log(`== real fs, XDG_CACHE_HOME=${workDir} (host-dependent wall clock) ==`)
@@ -132,6 +142,7 @@ function main(): void {
     console.log(formatTimingStats("hasProviderModelsCache", time(() => hasProviderModelsCache(), ITERS)))
     console.log(formatTimingStats("readConnectedProvidersCache", time(() => readConnectedProvidersCache(), ITERS)))
     console.log(formatTimingStats("readProviderModelsCache", time(() => readProviderModelsCache(), ITERS)))
+    console.log(formatTimingStats("T9_resolveModelPipeline_pass", time(() => runResolutionPass(), ITERS)))
     console.log("")
 
     const counter = createFsCallCounter()
@@ -163,11 +174,17 @@ function main(): void {
     restore()
     report("readProviderModelsCache", readModels)
 
+    restore = instrumentFs(counter, { exists: true, contents: connectedPayload })
+    const resolutionPass = countPerCall(runResolutionPass, counter, ITERS)
+    restore()
+    report("T9_resolveModelPipeline_pass", resolutionPass)
+
     assertPerCall("hasConnectedProvidersCache [present]", hasPresent, 1)
     assertPerCall("hasConnectedProvidersCache [absent]", hasAbsent, 1)
     assertPerCall("hasProviderModelsCache", hasModels, 1)
     assertPerCall("readConnectedProvidersCache", readConnected, 2)
     assertPerCall("readProviderModelsCache", readModels, 2)
+    assertPerCall("T9_resolveModelPipeline_pass", resolutionPass, 2)
     if ((readConnected.breakdown["JSON.parse"] ?? 0) !== 1) {
       throw new Error("readConnectedProvidersCache did not parse the cache JSON once per call")
     }
@@ -180,6 +197,9 @@ function main(): void {
     if ((hasPresent.breakdown["JSON.parse"] ?? 0) !== 0) {
       throw new Error("hasConnectedProvidersCache parsed JSON; expected existsSync only")
     }
+    if ((resolutionPass.breakdown["JSON.parse"] ?? 0) !== 1) {
+      throw new Error("T9 resolution pass did not parse the connected cache exactly once per pass")
+    }
 
     console.log("")
     console.log(
@@ -187,6 +207,12 @@ function main(): void {
         `fs_ops_per_call=${hasPresent.fsOpsPerCall} readFileSync_per_call=0 JSON.parse_per_call=0 ` +
         `(readConnectedProvidersCache fs_ops_per_call=${readConnected.fsOpsPerCall} + ` +
         `JSON.parse_per_call=${readConnected.breakdown["JSON.parse"]} is the read path)`,
+    )
+    console.log(
+      "T9 verdict=PASS — resolution pass reads the connected cache once " +
+        `(fs_ops_per_pass=${resolutionPass.fsOpsPerCall}, ` +
+        `JSON.parse_per_pass=${resolutionPass.breakdown["JSON.parse"]}); ` +
+        "pre-snapshot pass performed 4 fs ops (2 reads) per pass",
     )
   } finally {
     logSpy.mockRestore()

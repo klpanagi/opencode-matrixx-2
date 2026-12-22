@@ -1,9 +1,6 @@
 import type { BrowserAutomationProvider, CategoriesConfig } from "../../config/schema"
-import {
-  fetchAvailableModels,
-  readConnectedProvidersCache,
-  readProviderModelsCache,
-} from "../../shared"
+import { fetchAvailableModels } from "../../shared"
+import { createProviderCacheSnapshot } from "../../shared/model/provider-cache-snapshot"
 import { CATEGORY_DESCRIPTIONS } from "../../shared/subagent/delegation-constants"
 import { mergeCategories } from "../../shared/tool/merge-categories"
 import type { BuiltinSkill } from "../../skills"
@@ -81,9 +78,10 @@ export async function createBuiltinAgents(
   globalModel?: string,
   availableToolNames: string[] = [],
 ): Promise<Record<string, AgentConfig>> {
-  const connectedProviders = readConnectedProvidersCache()
+  const providerCache = createProviderCacheSnapshot()
+  const connectedProviders = providerCache.readConnected()
   const providerModelsConnected = connectedProviders
-    ? (readProviderModelsCache()?.connected ?? [])
+    ? (providerCache.readProviderModels()?.connected ?? [])
     : []
   const mergedConnectedProviders = Array.from(
     new Set([...(connectedProviders ?? []), ...providerModelsConnected])
@@ -93,6 +91,7 @@ export async function createBuiltinAgents(
   // See: https://github.com/klpanagi/opencode-matrixx/issues/1301
   const availableModels = await fetchAvailableModels(undefined, {
     connectedProviders: mergedConnectedProviders.length > 0 ? mergedConnectedProviders : undefined,
+    providerCacheSnapshot: providerCache,
   })
   const isFirstRunNoCache =
     availableModels.size === 0 && mergedConnectedProviders.length === 0
