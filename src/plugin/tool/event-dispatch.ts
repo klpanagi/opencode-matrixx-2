@@ -127,8 +127,10 @@ export function createEventDispatcher(deps: EventDispatcherDeps): EventDispatche
 
   function enqueueEvent(event: V2Event): Promise<void> {
     const sessionKey = eventSessionKey(event)
-    const previous = sessionChains.get(sessionKey) ?? Promise.resolve()
-    const current = previous.then(() => runSessionEvent(sessionKey, event))
+    const previous = sessionChains.get(sessionKey)
+    const current = previous
+      ? previous.then(() => runSessionEvent(sessionKey, event))
+      : runSessionEvent(sessionKey, event)
     sessionChains.set(sessionKey, current)
     void current
       .finally(() => {
