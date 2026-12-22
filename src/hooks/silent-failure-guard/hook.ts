@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs"
+import { statSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
 import picomatch from "picomatch"
 import type { MatrixxContext } from "../../plugin/tool/context"
@@ -24,8 +24,19 @@ interface ToolExecuteAfterOutput {
   metadata: unknown
 }
 
+const financePathMatcher = picomatch(FINANCE_PATH_GLOBS, { dot: true, bash: true })
+
 function isFinancePath(filePath: string): boolean {
-  return picomatch.isMatch(filePath, FINANCE_PATH_GLOBS, { dot: true, bash: true })
+  return financePathMatcher(filePath)
+}
+
+function statFileSize(filePath: string): number | null {
+  try {
+    return statSync(filePath).size
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "ENOENT") return null
+    throw error
+  }
 }
 
 function buildWarning(
@@ -73,9 +84,8 @@ export function createSilentFailureGuardHook(ctx: MatrixxContext) {
 
         const resolvedPath = isAbsolute(filePath) ? filePath : resolve(ctx.directory, filePath)
         if (!isFinancePath(resolvedPath)) return
-        if (!existsSync(resolvedPath)) return
-
-        const size = statSync(resolvedPath).size
+        const size = statFileSize(resolvedPath)
+        if (size === null) return
         if (size > SILENT_FAILURE_GUARD_MAX_CONTENT_BYTES) {
           log("[silent-failure-guard] Skipping oversized file", { sessionID: input.sessionID, resolvedPath, size })
           return
