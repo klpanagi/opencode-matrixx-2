@@ -27,6 +27,9 @@ const FLAG_SPLIT_RE = /\s+--/
 const MAX_ITERATIONS_RE = /--max-iterations=(\d+)/i
 const COMPLETION_PROMISE_RE = /--completion-promise=["']?([^"'\s]+)["']?/i
 
+type WaveHook = (input: never, output: never) => Promise<void>
+type WaveHookDescriptor = readonly [name: string, hook: WaveHook | undefined]
+
 export function createToolExecuteBeforeHandler(args: {
   ctx: MatrixxContext & SessionContextCarrier
   hooks: DomainHooks
@@ -64,6 +67,32 @@ export function createToolExecuteBeforeHandler(args: {
 const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
   const webfetchRedirectGuardHook = hooks.webfetchRedirectGuard?.["tool.execute.before"]
 
+  // Precompute wave-1/wave-2 descriptors once at handler creation so the
+  // per-call path iterates fixed tables instead of allocating a wave-1
+  // Record + Object.keys/Object.values views and a wave-2 array literal.
+  const wave1Descriptors: readonly WaveHookDescriptor[] = [
+    ["qualityGate", qualityGateHook],
+    ["commentChecker", commentCheckerHook],
+    ["directoryAgentsInjector", directoryAgentsInjectorHook],
+    ["rulesInjector", rulesInjectorHook],
+  ]
+  const wave2Descriptors: readonly WaveHookDescriptor[] = [
+    ["secretLeakGuard", secretLeakGuardHook],
+    ["envFileWriteGuard", envFileWriteGuardHook],
+    ["writeExistingFileGuard", writeExistingFileGuardHook],
+    ["taskEditGuard", taskEditGuardHook],
+    ["documentReaderGuard", documentReaderGuardHook],
+    ["knowledgeHubGuard", knowledgeHubGuardHook],
+    ["knowledgeHubSearchNudge", knowledgeHubSearchNudgeHook],
+    ["docsLookupGuard", docsLookupGuardHook],
+    ["oracleMdOnly", oracleMdOnlyHook],
+    ["contextModeEnforcer", contextModeEnforcerHook],
+  ]
+  // Filled and consumed synchronously (no await between fill and Promise.all/
+  // allSettled), so concurrent invocations cannot overlap in these slots.
+  const wave1PromiseSlots: Array<Promise<void> | undefined> = new Array(wave1Descriptors.length)
+  const wave2PromiseSlots: Array<Promise<void> | undefined> = new Array(wave2Descriptors.length)
+
   return async (input, output): Promise<void> => {
     // webfetch-redirect-guard: MUTATOR + NETWORK (non-blocking, try/catch).
     // Resolves output.args.url before any other hook inspects args; no other
@@ -85,18 +114,15 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
     //   "never rejects": one hook's failure is logged and swallowed so it
     //   cannot cancel its siblings or abort the tool call. Wave 2 below stays
     //   fail-fast on purpose.
-    const wave1Hooks: Record<string, Promise<void> | undefined> = {
-      qualityGate: qualityGateHook?.(input, output),
-      commentChecker: commentCheckerHook?.(input, output),
-      directoryAgentsInjector: directoryAgentsInjectorHook?.(input, output),
-      rulesInjector: rulesInjectorHook?.(input, output),
+    for (let index = 0; index < wave1Descriptors.length; index++) {
+      wave1PromiseSlots[index] = wave1Descriptors[index][1]?.(input as never, output as never)
     }
-    const wave1Names = Object.keys(wave1Hooks)
-    const wave1Outcomes = await Promise.allSettled(Object.values(wave1Hooks))
-    for (const [index, outcome] of wave1Outcomes.entries()) {
+    const wave1Outcomes = await Promise.allSettled(wave1PromiseSlots)
+    for (let index = 0; index < wave1Outcomes.length; index++) {
+      const outcome = wave1Outcomes[index]
       if (outcome.status === "rejected") {
         log("[tool.execute.before] wave-1 hook rejected", {
-          hook: wave1Names[index],
+          hook: wave1Descriptors[index][0],
           tool: input.tool,
           callID: input.callID,
           error: outcome.reason,
@@ -117,18 +143,10 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
     //   It runs here for the BLOCKING behavior, then again in Wave 3 for
     //   the output.args.prompt prepend. The first invocation never mutates
     //   the throw path (throws on BLOCKED_TOOLS usage).
-    await Promise.all([
-      secretLeakGuardHook?.(input, output),
-      envFileWriteGuardHook?.(input, output),
-      writeExistingFileGuardHook?.(input, output),
-      taskEditGuardHook?.(input, output),
-      documentReaderGuardHook?.(input, output),
-      knowledgeHubGuardHook?.(input, output),
-      knowledgeHubSearchNudgeHook?.(input as never, output as never),
-      docsLookupGuardHook?.(input as never, output as never),
-      oracleMdOnlyHook?.(input, output),
-      contextModeEnforcerHook?.(input as never, output as never),
-    ])
+    for (let index = 0; index < wave2Descriptors.length; index++) {
+      wave2PromiseSlots[index] = wave2Descriptors[index][1]?.(input as never, output as never)
+    }
+    await Promise.all(wave2PromiseSlots)
 
     // Wave 3 (8 hooks): MUTATOR — must run sequentially to preserve
     //   mutation order. Specifically:
