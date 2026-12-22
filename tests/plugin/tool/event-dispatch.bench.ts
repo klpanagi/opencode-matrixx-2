@@ -24,7 +24,7 @@ import { handleKnowledgeHubEvent } from "../../../src/plugin/message-hooks/knowl
 import type { DomainHooks, DomainManagers } from "../../../src/plugin/setup-domains"
 import type { V2Event } from "../../../src/plugin/tool/context"
 import { createEventHandler } from "../../../src/plugin/tool/event"
-import { DEDUPLICATE_WINDOW_MS } from "../../../src/plugin/tool/event-dispatch"
+import { createEventDispatcher, DEDUPLICATE_WINDOW_MS } from "../../../src/plugin/tool/event-dispatch"
 import { pruneRecentSyntheticIdles } from "../../../src/plugin/tool/recent-synthetic-idles"
 import { normalizeSessionStatusToIdle } from "../../../src/plugin/tool/session-status-normalizer"
 import { formatTimingStats, timeAsync } from "../../perf/bench-utils"
@@ -242,5 +242,103 @@ describe("event dispatch index", () => {
       expect(legacyCounts[name]).toBe(0)
       expect(indexedCounts[name]).toBe(0)
     }
+  })
+})
+const FIRST_EVENT_ITERS = 200
+const FIRST_EVENT_BURST = 25
+const FIRST_EVENT_ROUNDS = 3
+const FIRST_EVENT: V2Event = {
+  type: "session.idle",
+  data: { sessionID: "ses_first_event_bench" },
+}
+
+function waitForAbort(signal: AbortSignal): Promise<IteratorResult<V2Event>> {
+  return new Promise<IteratorResult<V2Event>>((resolve) => {
+    signal.addEventListener("abort", () => resolve({ value: undefined, done: true }), { once: true })
+  })
+}
+
+function createOneShotSubscribe(events: readonly V2Event[]) {
+  return function subscribe(options: { signal: AbortSignal }): AsyncIterable<V2Event> {
+    let position = 0
+    return {
+      [Symbol.asyncIterator]() {
+        return {
+          next(): Promise<IteratorResult<V2Event>> {
+            const event = events[position]
+            if (event) {
+              position += 1
+              return Promise.resolve({ value: event, done: false })
+            }
+            return waitForAbort(options.signal)
+          },
+        }
+      },
+    }
+  }
+}
+
+async function measureHandlerDeferralTicks(): Promise<number> {
+  let handled = false
+  const controller = new AbortController()
+  const dispatcher = createEventDispatcher({
+    handler: async () => {
+      handled = true
+      controller.abort()
+    },
+    guard: async (_label, fn) => fn(),
+  })
+  dispatcher.start(createOneShotSubscribe([FIRST_EVENT]), controller.signal)
+  let ticks = 0
+  while (!handled && ticks < 16) {
+    await Promise.resolve()
+    ticks += 1
+  }
+  dispatcher.stop()
+  controller.abort()
+  return ticks
+}
+
+function runFirstEventBurst(burst: number): Promise<void> {
+  return new Promise<void>((resolveDone) => {
+    const controller = new AbortController()
+    const events: V2Event[] = Array.from({ length: burst }, (_unused, index) => ({
+      type: "session.idle",
+      data: { sessionID: `ses_first_event_burst_${index}` },
+    }))
+    let completed = 0
+    const dispatcher = createEventDispatcher({
+      handler: async () => {
+        completed += 1
+        if (completed === burst) {
+          dispatcher.stop()
+          controller.abort()
+          resolveDone()
+        }
+      },
+      guard: async (_label, fn) => fn(),
+      maxInFlightSessions: 0,
+    })
+    dispatcher.start(createOneShotSubscribe(events), controller.signal)
+  })
+}
+
+describe("event dispatch first-event fast path", () => {
+  test("handler runs within two microtask ticks and burst timing is recorded", async () => {
+    //#given - a dispatcher whose session chain is empty on every event
+    const ticks = await measureHandlerDeferralTicks()
+
+    //#when - a burst of empty-chain first events is sampled over alternating rounds
+    let best = await timeAsync(() => runFirstEventBurst(FIRST_EVENT_BURST), FIRST_EVENT_ITERS)
+    for (let round = 1; round < FIRST_EVENT_ROUNDS; round += 1) {
+      const next = await timeAsync(() => runFirstEventBurst(FIRST_EVENT_BURST), FIRST_EVENT_ITERS)
+      if (next.p50 < best.p50) best = next
+    }
+    console.log(`event dispatch first-event handler_deferral_ticks=${ticks}`)
+    console.log(formatTimingStats("event dispatch first-event burst", best))
+
+    //#then - deterministic count gate: one fewer microtask deferral than the
+    // pre-fast-path chain (3 ticks), with the timing rows recorded above
+    expect(ticks).toBe(2)
   })
 })

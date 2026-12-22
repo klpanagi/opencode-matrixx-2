@@ -63,6 +63,10 @@ export function createChatMessageHandler(args: {
   const designIntentPreserverHook = hooks.designIntentPreserver?.["chat.message"]
   const runtimeFallbackHook = hooks.runtimeFallback?.["chat.message"]
 
+  // Per-handler probe gate: the connected-providers cache is checked once
+  // and never re-probed on later messages handled by the same closure.
+  let connectedProvidersProbeRan = false
+
   return async (input: ChatMessageInput, output: ChatMessageHandlerOutput): Promise<void> => {
     if (input.agent) {
       setSessionAgent(input.sessionID, input.agent)
@@ -145,8 +149,13 @@ export function createChatMessageHandler(args: {
       }
     }
 
-    if (!hasConnectedProvidersCache()) {
-      notify("warn", "Provider Cache Missing: Model filtering disabled. RESTART OpenCode to enable full functionality.")
+    if (!connectedProvidersProbeRan) {
+      connectedProvidersProbeRan = true
+      // Without a notify sink, notify falls back to log() (notify.ts:17-23);
+      // gating the probe here makes that fallback once per handler too.
+      if (!hasConnectedProvidersCache()) {
+        notify("warn", "Provider Cache Missing: Model filtering disabled. RESTART OpenCode to enable full functionality.")
+      }
     }
 
     if (hooks.matrixLoop) {

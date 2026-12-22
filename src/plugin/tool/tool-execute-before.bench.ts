@@ -46,7 +46,29 @@
  * to the workflow files.
  */
 import { describe, expect, test } from "bun:test"
+import { createRequire } from "node:module"
 import { createToolExecuteBeforeHandler } from "./tool-execute-before"
+
+interface WaveBenchTimingStats {
+  readonly iters: number
+  readonly p50: number
+  readonly p95: number
+  readonly p99: number
+}
+
+interface WaveBenchUtils {
+  timeAsync: (
+    fn: (iteration: number) => Promise<unknown>,
+    iters: number,
+  ) => Promise<WaveBenchTimingStats>
+  formatTimingStats: (label: string, stats: WaveBenchTimingStats) => string
+}
+
+// tests/perf/bench-utils.ts lives outside tsconfig rootDir ("src"), so it is
+// loaded through createRequire to reuse the shared harness without a TS6059.
+const waveBenchUtils = createRequire(import.meta.url)(
+  "../../../tests/perf/bench-utils",
+) as WaveBenchUtils
 
 type HookName = string
 
@@ -255,6 +277,65 @@ describe("tool.execute.before T1.1 (3-wave parallelized)", () => {
       // Sanity
       expect(p99).toBeGreaterThanOrEqual(p50)
       expect(totalMs).toBeLessThan(30_000)
+    },
+    30_000,
+  )
+
+  test(
+    "wave-array dispatch with bench-utils",
+    async () => {
+      //#given all hooks invoked by the handler are present as no-op stubs
+      const allHookNames = [
+        "webfetchRedirectGuard",
+        ...WAVE_1,
+        "secretLeakGuard",
+        "envFileWriteGuard",
+        "writeExistingFileGuard",
+        "taskEditGuard",
+        "documentReaderGuard",
+        "knowledgeHubGuard",
+        "knowledgeHubSearchNudge",
+        "docsLookupGuard",
+        "oracleMdOnly",
+        "contextModeEnforcer",
+        "rtkBashRewriter",
+        "nonInteractiveEnv",
+        "bashFileReadGuard",
+        "mouseNotepad",
+        "niobeHook",
+        "softwareDevEnforcement",
+      ]
+      const hooks: Record<string, unknown> = {}
+      for (const name of allHookNames) {
+        hooks[name] = { "tool.execute.before": async () => {} }
+      }
+      const ctx = {
+        client: {},
+      } as unknown as Parameters<typeof createToolExecuteBeforeHandler>[0]["ctx"]
+      const handler = createToolExecuteBeforeHandler({
+        ctx,
+        hooks: hooks as Parameters<typeof createToolExecuteBeforeHandler>[0]["hooks"],
+      })
+      const input = {
+        tool: "bash",
+        sessionID: "ses_wave_bench",
+        callID: "call_wave_bench",
+      }
+      const output = { args: { command: "ls" } as Record<string, unknown> }
+      const iters = 2000
+
+      //#when
+      const stats = await waveBenchUtils.timeAsync(() => handler(input, output), iters)
+
+      //#then
+      console.log(
+        `${waveBenchUtils.formatTimingStats("T1_WAVE_ARRAY tool_execute_before_precomputed", stats)} ` +
+          `hooks=${allHookNames.length} waves=3`,
+      )
+      expect(stats.iters).toBe(iters)
+      expect(stats.p50).toBeGreaterThan(0)
+      expect(stats.p95).toBeGreaterThanOrEqual(stats.p50)
+      expect(stats.p99).toBeGreaterThanOrEqual(stats.p95)
     },
     30_000,
   )
