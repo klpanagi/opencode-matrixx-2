@@ -4,6 +4,7 @@ import {
   PROJECT_RULE_FILES,
   PROJECT_RULE_SUBDIRS,
 } from "./constants";
+import { clearProjectRootCache } from "./project-root-finder";
 import { findRuleFilesRecursive, safeRealpathSync } from "./rule-file-scanner";
 import type { RuleFileCandidate } from "./types";
 
@@ -19,6 +20,7 @@ function makeDiscoveryCacheKey(
 
 export function clearRuleDiscoveryCache(): void {
   discoveryCache.clear();
+  clearProjectRootCache();
 }
 
 export function invalidateRuleDiscoveryCacheForPath(realPath: string): void {
@@ -27,6 +29,7 @@ export function invalidateRuleDiscoveryCacheForPath(realPath: string): void {
       discoveryCache.delete(key);
     }
   }
+  clearProjectRootCache();
 }
 
 /**
