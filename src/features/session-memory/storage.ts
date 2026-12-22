@@ -168,6 +168,29 @@ export function appendMemoryEntry(input: MemoryEntryInput, directory?: string): 
   return entry
 }
 
+export function appendMemoryEntries(inputs: MemoryEntryInput[], directory?: string): MemoryEntry[] {
+  const entries: MemoryEntry[] = []
+  for (const input of inputs) {
+    if (isSyntheticMessage(input.text)) continue
+    entries.push(toStoredEntry(input))
+  }
+  if (entries.length === 0) return []
+  const dir = getMemoryDir(directory)
+  ensureDir(dir)
+  const lock = acquireLock(dir)
+  if (!lock.acquired) {
+    log(`[session-memory] appendMemoryEntries lock contention, write skipped`, { dir })
+    return []
+  }
+  try {
+    const payload = entries.map((entry) => `${JSON.stringify(entry)}\n`).join("")
+    appendFileSync(join(dir, MEMORY_FILE_NAME), payload, "utf-8")
+  } finally {
+    lock.release()
+  }
+  return entries
+}
+
 export function readMemoryEntries(directory?: string): MemoryEntry[] {
   const filePath = getMemoryFilePath(directory)
   if (!existsSync(filePath)) return []

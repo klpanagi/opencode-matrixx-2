@@ -192,6 +192,7 @@ export function findNearestMessageWithFields(messageDir: string): StoredMessage 
       .sort()
       .reverse()
 
+    let firstPartial: StoredMessage | null = null
     for (const file of files) {
       try {
         const content = readFileSync(join(messageDir, file), "utf-8")
@@ -199,24 +200,19 @@ export function findNearestMessageWithFields(messageDir: string): StoredMessage 
         if (msg.agent && msg.model?.providerID && msg.model?.modelID) {
           return msg
         }
-      } catch {
-      }
-    }
-
-    for (const file of files) {
-      try {
-        const content = readFileSync(join(messageDir, file), "utf-8")
-        const msg = JSON.parse(content) as StoredMessage
-        if (msg.agent || (msg.model?.providerID && msg.model?.modelID)) {
-          return msg
+        if (
+          firstPartial === null &&
+          (msg.agent || (msg.model?.providerID && msg.model?.modelID))
+        ) {
+          firstPartial = msg
         }
       } catch {
       }
     }
+    return firstPartial
   } catch {
     return null
   }
-  return null
 }
 
 /**
@@ -254,6 +250,44 @@ export function findFirstMessageWithAgent(messageDir: string): string | null {
     return null
   }
   return null
+}
+
+function readJsonMessageContext(messageDir: string): {
+  prevMessage: StoredMessage | null
+  firstMessageAgent: string | null
+} {
+  try {
+    const files = readdirSync(messageDir)
+      .filter((f) => f.endsWith(".json"))
+      .sort()
+
+    let firstMessageAgent: string | null = null
+    let nearestFull: StoredMessage | null = null
+    let nearestPartial: StoredMessage | null = null
+
+    for (const file of files) {
+      try {
+        const content = readFileSync(join(messageDir, file), "utf-8")
+        const msg = JSON.parse(content) as StoredMessage
+        if (firstMessageAgent === null && msg.agent) {
+          firstMessageAgent = msg.agent
+        }
+        if (msg.agent && msg.model?.providerID && msg.model?.modelID) {
+          nearestFull = msg
+        } else if (msg.agent || (msg.model?.providerID && msg.model?.modelID)) {
+          nearestPartial = msg
+        }
+      } catch {
+      }
+    }
+
+    return {
+      prevMessage: nearestFull ?? nearestPartial,
+      firstMessageAgent,
+    }
+  } catch {
+    return { prevMessage: null, firstMessageAgent: null }
+  }
 }
 
 function generateMessageId(): string {
@@ -417,15 +451,17 @@ export async function resolveMessageContext(
   client: MessageSource,
   messageDir: string | null
 ): Promise<{ prevMessage: StoredMessage | null; firstMessageAgent: string | null }> {
-  const [prevMessage, firstMessageAgent] = isSqliteBackend()
-    ? await Promise.all([
-        findNearestMessageWithFieldsFromSDK(client, sessionID),
-        findFirstMessageWithAgentFromSDK(client, sessionID),
-      ])
-    : [
-        messageDir ? findNearestMessageWithFields(messageDir) : null,
-        messageDir ? findFirstMessageWithAgent(messageDir) : null,
-      ]
+  if (isSqliteBackend()) {
+    const [prevMessage, firstMessageAgent] = await Promise.all([
+      findNearestMessageWithFieldsFromSDK(client, sessionID),
+      findFirstMessageWithAgentFromSDK(client, sessionID),
+    ])
+    return { prevMessage, firstMessageAgent }
+  }
 
-  return { prevMessage, firstMessageAgent }
+  if (!messageDir) {
+    return { prevMessage: null, firstMessageAgent: null }
+  }
+
+  return readJsonMessageContext(messageDir)
 }

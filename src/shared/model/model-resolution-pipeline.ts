@@ -1,7 +1,7 @@
 import { log } from "../runtime/logger"
-import * as connectedProvidersCache from "./connected-providers-cache"
 import { fuzzyMatchModel } from "./model-availability"
 import type { FallbackEntry } from "./model-requirements"
+import { createProviderCacheSnapshot } from "./provider-cache-snapshot"
 
 export type ModelResolutionRequest = {
   intent?: {
@@ -47,6 +47,7 @@ export function resolveModelPipeline(
   const availableModels = constraints.availableModels
   const fallbackChain = policy?.fallbackChain
   const systemDefaultModel = policy?.systemDefaultModel
+  const cacheSnapshot = createProviderCacheSnapshot()
 
   const normalizedGlobalOverride = normalizeModel(intent?.globalOverrideModel)
   if (normalizedGlobalOverride) {
@@ -81,7 +82,7 @@ export function resolveModelPipeline(
         return { model: match, provenance: "category-default", attempted }
       }
     } else {
-      const connectedProviders = constraints.connectedProviders ?? connectedProvidersCache.readConnectedProvidersCache()
+      const connectedProviders = constraints.connectedProviders ?? cacheSnapshot.readConnected()
       if (connectedProviders === null) {
         log("Model resolved via category default (no cache, first run)", {
           model: normalizedCategoryDefault,
@@ -106,7 +107,7 @@ export function resolveModelPipeline(
 
   if (fallbackChain && fallbackChain.length > 0) {
     if (availableModels.size === 0) {
-      const connectedProviders = constraints.connectedProviders ?? connectedProvidersCache.readConnectedProvidersCache()
+      const connectedProviders = constraints.connectedProviders ?? cacheSnapshot.readConnected()
       const connectedSet = connectedProviders ? new Set(connectedProviders) : null
 
       if (connectedSet === null) {
