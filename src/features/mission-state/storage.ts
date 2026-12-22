@@ -4,7 +4,7 @@
  * Handles reading/writing mission.json for active plan tracking.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import {
   MISSION_DIR,
@@ -144,13 +144,12 @@ export function findOraclePlans(directory: string): string[] {
     const files = readdirSync(plansDir)
     return files
       .filter((f) => f !== PLANS_ARCHIVE_DIR_NAME && f.endsWith(".md"))
-      .map((f) => join(plansDir, f))
-      .sort((a, b) => {
-        // Sort by modification time, newest first
-        const aStat = require("node:fs").statSync(a)
-        const bStat = require("node:fs").statSync(b)
-        return bStat.mtimeMs - aStat.mtimeMs
+      .map((f) => {
+        const planPath = join(plansDir, f)
+        return { path: planPath, mtimeMs: statSync(planPath).mtimeMs }
       })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .map(({ path }) => path)
   } catch {
     return []
   }

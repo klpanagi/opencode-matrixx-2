@@ -80,7 +80,19 @@ if __name__ == "__main__":
     extract_figures(**args)
 `
 
-function ensurePythonAvailable(): string | null {
+interface PythonAvailabilityCache {
+  spawnSync: typeof Bun.spawnSync
+  path: string | undefined
+  result: string | null
+}
+
+let pythonAvailabilityCache: PythonAvailabilityCache | null = null
+
+export function _resetPythonAvailabilityCacheForTesting(): void {
+  pythonAvailabilityCache = null
+}
+
+function probePythonAvailable(): string | null {
   try {
     const result = Bun.spawnSync(["python3", "--version"], { stdout: "pipe", stderr: "pipe" })
     if (result.exitCode !== 0) {
@@ -108,6 +120,22 @@ function ensurePythonAvailable(): string | null {
   }
 
   return null
+}
+
+function ensurePythonAvailable(): string | null {
+  const currentSpawnSync = Bun.spawnSync
+  const currentPath = process.env.PATH
+  if (
+    pythonAvailabilityCache !== null &&
+    pythonAvailabilityCache.spawnSync === currentSpawnSync &&
+    pythonAvailabilityCache.path === currentPath
+  ) {
+    return pythonAvailabilityCache.result
+  }
+
+  const result = probePythonAvailable()
+  pythonAvailabilityCache = { spawnSync: currentSpawnSync, path: currentPath, result }
+  return result
 }
 
 export interface PdfExtractFiguresArgs {
