@@ -1,5 +1,6 @@
 import type { NativeMemoryConfig } from "../../config/schema/memory"
-import { appendMemoryEntry, isSyntheticMessage, type MemoryEntryInput } from "../../features/session-memory"
+import { isSyntheticMessage, type MemoryEntryInput } from "../../features/session-memory"
+import { appendMemoryEntries } from "../../features/session-memory/storage"
 import type { MatrixxContext, V2Event } from "../../plugin/tool/context"
 import { notifyInjection } from "../../shared/policy/injection-notifier"
 import { log } from "../../shared/runtime/logger"
@@ -80,9 +81,9 @@ export function createSessionMemoryHook(
   const flush = (sessionID: string): void => {
     if (!enabled) return
     const due = pending.filter((entry) => entry.sessionId === sessionID)
-    for (const entry of due) {
+    if (due.length > 0) {
       try {
-        appendMemoryEntry(entry, directory)
+        appendMemoryEntries(due, directory)
       } catch (error) {
         log(`[${HOOK_NAME}] Flush failed`, { error })
       }
