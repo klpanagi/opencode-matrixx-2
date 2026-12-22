@@ -20,18 +20,20 @@
  *
  * Run: `bun test tests/plugin/tool/chat-message.bench.ts`
  */
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
+import * as fs from "node:fs"
 
 import type { MatrixxConfig } from "../../../src/config"
 import type { DomainHooks } from "../../../src/plugin/setup-domains"
 import { createChatMessageHandler } from "../../../src/plugin/tool/chat-message"
 import type { MatrixxContext } from "../../../src/plugin/tool/context"
-import { formatTimingStats, timeAsync } from "../../perf/bench-utils"
+import { createFsCallCounter, formatTimingStats, timeAsync } from "../../perf/bench-utils"
 
 type Stub = () => Promise<void>
 
 const ITERATIONS = 5000
 const WARMUP = 500
+const MESSAGES_PER_HANDLER = 3
 
 const PROMPT_CHAIN = [
   "inputSecretGuard",
@@ -132,6 +134,75 @@ describe("chat.message T5 (read-only observer wave)", () => {
         `${formatTimingStats("T5 chat_message", stats)} ` +
           `hooks=${ALL_HOOKS.length} mutators=${PROMPT_CHAIN.length} ` +
           `observers=${OBSERVERS.length} critical_path_awaits=${PROMPT_CHAIN.length}`,
+      )
+      expect(stats.p50).toBeGreaterThan(0)
+      expect(stats.p99).toBeGreaterThanOrEqual(stats.p50)
+    },
+    30_000,
+  )
+})
+
+describe("chat.message T4 (per-handler cache probe gate)", () => {
+  test("3 messages in one handler: existsSync probe runs once", async () => {
+    //#given an fs counter and a handler with the full hook set
+    const counter = createFsCallCounter()
+    let recording = true
+    const existsSpy = spyOn(fs, "existsSync").mockImplementation((() => {
+      if (recording) counter.record("existsSync")
+      return true
+    }) as typeof fs.existsSync)
+    const readSpy = spyOn(fs, "readFileSync").mockImplementation((() => {
+      if (recording) counter.record("readFileSync")
+      return ""
+    }) as typeof fs.readFileSync)
+    const handler = createHandler(buildHooks())
+    const input = { sessionID: "ses_t4_multi" }
+
+    try {
+      //#when one handler processes three messages
+      for (let index = 0; index < MESSAGES_PER_HANDLER; index++) {
+        await handler(input, { message: {}, parts: [{ type: "text", text: "hello" }] })
+      }
+    } finally {
+      recording = false
+      existsSpy.mockRestore()
+      readSpy.mockRestore()
+    }
+
+    //#then the probe runs once per handler, not once per message
+    const counts = counter.counts()
+    const existsSyncCount = counts.get("existsSync") ?? 0
+    const readFileSyncCount = counts.get("readFileSync") ?? 0
+    console.log(
+      `T4_PROBE_GATE messages=${MESSAGES_PER_HANDLER} existsSync=${existsSyncCount} ` +
+        `readFileSync=${readFileSyncCount}`,
+    )
+    expect(existsSyncCount).toBe(1)
+    expect(readFileSyncCount).toBe(0)
+  })
+
+  test(
+    "3 messages per handler: p50/p95/p99 profile",
+    async () => {
+      //#given a fresh handler per sample and a shared input
+      const input = { sessionID: "ses_bench_multi" }
+
+      //#when three messages are timed inside one handler per sample
+      const stats = await timeAsync(
+        async () => {
+          const handler = createHandler(buildHooks())
+          for (let index = 0; index < MESSAGES_PER_HANDLER; index++) {
+            await handler(input, { message: {}, parts: [{ type: "text", text: "hello" }] })
+          }
+        },
+        ITERATIONS,
+        { warmup: WARMUP },
+      )
+
+      //#then the multi-message profile is reported alongside the single-message row
+      console.log(
+        `${formatTimingStats("T4 chat_message multi", stats)} ` +
+          `messages_per_handler=${MESSAGES_PER_HANDLER}`,
       )
       expect(stats.p50).toBeGreaterThan(0)
       expect(stats.p99).toBeGreaterThanOrEqual(stats.p50)
