@@ -98,6 +98,12 @@ export const DEFAULT_AGENT_MODEL_REQUIREMENTS: Record<string, ModelRequirement> 
       { providers: ["anthropic", "github-copilot", "opencode"], model: "claude-opus-4-6", variant: "max" }, // allow-hardcoded: first-run fallback
     ],
   },
+  analyst: {
+    fallbackChain: [
+      { providers: ["anthropic", "github-copilot", "opencode"], model: "claude-sonnet-4-6" }, // allow-hardcoded: first-run fallback
+      { providers: ["anthropic", "github-copilot", "opencode"], model: "claude-opus-4-6", variant: "max" }, // allow-hardcoded: first-run fallback
+    ],
+  },
   // Per-category worker subagents (native migration): each mirrors the chain of
   // its delegate-task category from DEFAULT_CATEGORY_MODEL_REQUIREMENTS so the
   // registry model-resolution gate does not drop them pre-factory.
