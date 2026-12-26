@@ -1,3 +1,4 @@
+export { ANALYST_PROMPT_METADATA, ANALYST_SYSTEM_PROMPT, createAnalystAgent } from "./definitions/analyst"
 export { CONSTRUCT_PROMPT_METADATA, createConstructAgent } from "./definitions/construct"
 export { createMerovingianAgent, MEROVINGIAN_PROMPT_METADATA, ORACLE_PROMPT_METADATA } from "./definitions/merovingian"
 export { createMorpheusAgent } from "./definitions/morpheus"
