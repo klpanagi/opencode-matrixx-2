@@ -14,6 +14,7 @@ export const BuiltinAgentNameSchema = z.enum([
   "cipher",
   "sentinel",
   "sati",
+  "analyst",
   "mouse-construct",
   "mouse-source",
   "mouse-rabbit-hole",

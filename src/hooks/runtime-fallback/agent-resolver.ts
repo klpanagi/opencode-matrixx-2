@@ -23,6 +23,7 @@ const AGENT_NAMES = [
   "mouse-transmission",
   "sentinel",
   "sati",
+  "analyst",
 ]
 
 export const agentPattern = new RegExp(
