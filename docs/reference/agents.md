@@ -2,13 +2,13 @@
 
 > **Audience:** User
 
-Matrixx ships 21 built-in agents: 13 core agents that cover orchestration, planning, research, and domain work, plus 8 `mouse-*` workers that act as depth-1 leaf executors. Agents are roles, not models. No agent hardcodes a model; every agent runs on whatever model your setup resolves, and each agent carries tuned settings such as temperature, token caps, permissions, and attached skills. You can override those settings per agent, or disable agents entirely, through configuration.
+Matrixx ships 22 built-in agents: 14 core agents that cover orchestration, planning, research, and domain work, plus 8 `mouse-*` workers that act as depth-1 leaf executors. Agents are roles, not models. No agent hardcodes a model; every agent runs on whatever model your setup resolves, and each agent carries tuned settings such as temperature, token caps, permissions, and attached skills. You can override those settings per agent, or disable agents entirely, through configuration.
 
 Definitions live in `src/agents/definitions/<name>.ts` (or `<name>/`), and the registry wires them in `src/agents/registry/index.ts`. You rarely need those files unless you want the full prompt behind an agent. This page covers the roster, model resolution, and configuration.
 
 ## Quick reference
 
-### Core agents (13)
+### Core agents (14)
 
 | Agent | Mode | Temp | Role |
 |-------|------|------|------|
@@ -25,6 +25,7 @@ Definitions live in `src/agents/definitions/<name>.ts` (or `<name>/`), and the r
 | `cipher` | all | 0.1 | DSL engineering specialist. Loads all 11 `dsl-*` skills. |
 | `sentinel` | all | 0.1 | Security auditor with a read-only invariant. |
 | `sati` | subagent | 0.1 | Frontend specialist. Loads 8 frontend and browser skills. |
+| `analyst` | all | 0.1 | Steam value-for-money analyst with live evidence contracts. |
 
 A `-` in the Temp column means the agent does not set an explicit temperature; it inherits whatever the resolved model defaults to.
 
@@ -75,6 +76,7 @@ Work moves through the `subagent` tool. A call returns a `sessionID` immediately
 | Read a PDF, image, or diagram | `construct` |
 | Grammar, parser, codegen, metamodel work | `cipher` |
 | Security audit or threat modeling | `sentinel` |
+| Best-value Steam game or deal check | `analyst` |
 | Frontend implementation | `sati`, or `mouse-construct` for lighter UI work |
 | Trivial single-file fix | `mouse-bullet-time` |
 | Deep, research-heavy investigation | `mouse-rabbit-hole` |
@@ -117,6 +119,8 @@ Work moves through the `subagent` tool. A call returns a `sessionID` immediately
 **sentinel** is the security auditor: SAST, DAST, dependency auditing, secrets, API review, cryptography, and infrastructure hardening. Mode `all`, temperature 0.1, with a hard read-only invariant enforced through permissions (`edit` and `task` are denied). It loads all 10 `security-*` skills and produces structured audit reports with severity classification. It finds and reports; it never fixes.
 
 **sati** is the frontend specialist for React, Next.js, Svelte, and SvelteKit, covering accessibility, performance, testing, state and data patterns, and build tooling. Mode `subagent`, temperature 0.1, and self-contained: the `task` tool is denied in its permission set, so it does the work itself. Eight skills are attached: `react-nextjs-patterns`, `svelte-sveltekit-patterns`, `frontend-a11y`, `frontend-perf`, `frontend-testing`, `frontend-state-data`, `frontend-build-tooling`, and `playwright`.
+
+**analyst** is the Steam value-for-money analyst. It finds the best-value games on sale on Steam right now and proves every pick with live-fetched evidence: prices and discount depth, review ratios with Wilson 95% lower bounds, and historical lows via CheapShark. It ranks picks with a reproducible value formula (`costPerQHour`, `qualityAdjustedPrice`), red-teams its own picks with counter-evidence, and closes with a falsifiability clause plus re-verify commands. Mode `all`, temperature 0.1, with `edit` and `task` denied in its permission set. When a value cannot be fetched, it writes an `UNAVAILABLE` marker instead of estimating or filling from memory.
 
 ## Model resolution
 
@@ -175,6 +179,7 @@ The `permissions` entries follow the `{ "action": string, "resource": string, "e
 | `construct` | Allow-list only: `read`, `document_to_markdown`, `subagent` |
 | `sentinel` | `edit` and `task` denied (read-only invariant) |
 | `sati` | `task` denied (self-contained) |
+| `analyst` | `edit` and `task` denied (read-only analysis) |
 
 An override replaces the built-in rules for that agent, so copy the built-in entries you want to keep and add yours alongside them.
 
@@ -272,7 +277,7 @@ For planned work, do not delegate to niobe. Start the session instead: `/start-w
 - `mouse-*` workers inherit their category's configured model, for example an active preset's per-category entry. Preset agent keys do not cover the `mouse-*` ids.
 - A legacy V1 `tools` allow/deny map inside an override is dropped. The V2 way to control tool access is the `permissions` array.
 - niobe never appears as a delegation target beyond a referral row. To implement with niobe, start the session with `/start-work`.
-- Mode `all` agents (oracle, cipher, sentinel) can run sessions and be delegated to. Every other agent is exactly one of those.
+- Mode `all` agents (oracle, cipher, sentinel, analyst) can run sessions and be delegated to. Every other agent is exactly one of those.
 - construct's allow-list omits `edit` on purpose. It extracts and reports; the parent session does the editing.
 
 ## Where definitions live
@@ -286,11 +291,12 @@ For planned work, do not delegate to niobe. Start the session instead: `/start-w
 | `src/agents/definitions/cipher.ts` | cipher and the `CIPHER_DSL_SKILLS` list |
 | `src/agents/definitions/sentinel.ts` | sentinel and the `SENTINEL_SECURITY_SKILLS` list |
 | `src/agents/definitions/sati.ts` | sati and the `SATI_FRONTEND_SKILLS` list |
+| `src/agents/definitions/analyst.ts` | analyst and the `ANALYST_PROMPT_METADATA` metadata |
 | `src/agents/definitions/{operator,trinity,construct,seraph,smith,merovingian}.ts` | the specialist agents |
 | `src/agents/definitions/mouse/` | shared mouse prompt, with sources for `default`, `gpt`, `deepseek`, `mimo`, `qwen` |
 | `src/agents/definitions/mouse-subagents.ts` | the 8 worker factories |
 | `src/agents/registry/index.ts` | registry wiring, including the oracle and niobe exclusions |
-| `src/config/schema/agent-names.ts` | the 21 valid names in `BuiltinAgentNameSchema` |
+| `src/config/schema/agent-names.ts` | the 22 valid names in `BuiltinAgentNameSchema` |
 
 ## Related
 

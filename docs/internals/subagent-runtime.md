@@ -247,7 +247,7 @@ The policy pipeline is small enough to read in one sitting: `src/plugin/tool/sub
 
 ## Related
 
-- [docs/reference/agents.md](../reference/agents.md): the 13 core agents and 8 mouse workers
+- [docs/reference/agents.md](../reference/agents.md): the 14 core agents and 8 mouse workers
 - [docs/reference/hooks.md](../reference/hooks.md): where the spawn policy sits in the before-pipeline
 - [docs/guides/orchestration.md](../guides/orchestration.md): planning, execution, and worker layers in practice
 - [task-storage.md](task-storage.md): the task store children own records in

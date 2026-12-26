@@ -4,6 +4,7 @@ import { createProviderCacheSnapshot } from "../../shared/model/provider-cache-s
 import { CATEGORY_DESCRIPTIONS } from "../../shared/subagent/delegation-constants"
 import { mergeCategories } from "../../shared/tool/merge-categories"
 import type { BuiltinSkill } from "../../skills"
+import { ANALYST_PROMPT_METADATA, createAnalystAgent } from "../definitions/analyst"
 import { CIPHER_PROMPT_METADATA, createCipherAgent } from "../definitions/cipher"
 import { CONSTRUCT_PROMPT_METADATA, createConstructAgent } from "../definitions/construct"
 import { createKeymakerAgent } from "../definitions/keymaker"
@@ -43,6 +44,7 @@ const agentSources: Partial<Record<BuiltinAgentName, AgentSource>> = {
   cipher: createCipherAgent,
   sentinel: createSentinelAgent,
   sati: createSatiAgent,
+  analyst: createAnalystAgent,
   ...mouseSubagentFactories,
 }
 
@@ -61,6 +63,7 @@ const agentMetadata: Partial<Record<BuiltinAgentName, AgentPromptMetadata>> = {
   niobe: niobePromptMetadata,
   cipher: CIPHER_PROMPT_METADATA,
   sentinel: SENTINEL_PROMPT_METADATA,
+  analyst: ANALYST_PROMPT_METADATA,
   ...MOUSE_SUBAGENT_PROMPT_METADATA,
 }
 

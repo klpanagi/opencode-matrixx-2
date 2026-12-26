@@ -12,7 +12,7 @@ Counts below are the canonical numbers for this release. Other pages link here i
 
 | Component | Count | Reference |
 |---|---|---|
-| Agents | 21 (13 core + 8 `mouse-*` workers) | [Agents](reference/agents.md) |
+| Agents | 22 (14 core + 8 `mouse-*` workers) | [Agents](reference/agents.md) |
 | Skills | 72 across 7 categories | [Skills](reference/skills.md) |
 | Slash commands | 26 | [Commands](reference/commands.md) |
 | Tool directories | 33 (~60 exposed tools) | [Tools](reference/tools.md) |
@@ -49,7 +49,7 @@ The numbers come from the Zod schemas in `src/config/schema/` and the command/to
 
 | Page | What you get |
 |---|---|
-| [Agents](reference/agents.md) | All 21 agents: role, mode, temperature, attached skills, and when to delegate |
+| [Agents](reference/agents.md) | All 22 agents: role, mode, temperature, attached skills, and when to delegate |
 | [Skills](reference/skills.md) | All 72 skills by category, lazy loading, custom `SKILL.md` |
 | [Tools](reference/tools.md) | Every custom tool, its exposed name, and when it is registered |
 | [MCPs](reference/mcps.md) | `context7`: configuration and verification |

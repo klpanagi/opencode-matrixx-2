@@ -2,7 +2,7 @@
 
 ## OVERVIEW
 
-21 agent names in `BuiltinAgentNameSchema` (13 core agents + 8 `mouse-*` category workers) with factory functions, fallback chains, and model-specific prompt variants. Each agent has metadata (category, cost, triggers) and configurable tool restrictions.
+22 agent names in `BuiltinAgentNameSchema` (14 core agents + 8 `mouse-*` category workers) with factory functions, fallback chains, and model-specific prompt variants. Each agent has metadata (category, cost, triggers) and configurable tool restrictions.
 
 `Smith` is the **pre-execution** reviewer (binary `[OKAY]`/`[REJECT]`, max 3 blockers).
 
@@ -21,6 +21,7 @@ agents/
 │   ├── seraph.ts               # Pre-planning analysis
 │   ├── cipher.ts               # DSL engineering specialist
 │   ├── sentinel.ts             # Security auditor
+│   ├── analyst.ts              # Steam value-for-money analyst
 │   ├── merovingian.ts          # High-IQ consultation
 │   ├── smith.ts                # Plan validator — pre-execution reviewer
 │   ├── construct.ts            # Media analyzer
@@ -31,7 +32,7 @@ agents/
 │   ├── mouse-subagents.ts      # The 8 `mouse-*` category workers (Nested_Delegation block)
 │   ├── niobe/                  # Master orchestrator (agent + default/gpt prompts)
 │   ├── oracle/                 # Plan Builder / Planner (index + 7 prompt sections)
-│   └── index.ts                # Definitions barrel (re-exports all 13)
+│   └── index.ts                # Definitions barrel (re-exports all 14)
 ├── registry/                   # Registry wiring ONLY (renamed from builtin-agents*)
 │   ├── index.ts                # Sole registry entry (createBuiltinAgents, agentSources, agentMetadata)
 │   ├── agent-overrides.ts
@@ -69,6 +70,7 @@ agents/
 | Smith | claude-sonnet-4-6 | 0.1 | claude-sonnet-4-6 → claude-opus-4-6 | EXPENSIVE |
 | Construct | claude-sonnet-4-6 | 0.1 | claude-sonnet-4-6 → claude-opus-4-6 | EXPENSIVE |
 | Sati | claude-sonnet-4-6 | 0.1 | claude-sonnet-4-6 → claude-opus-4-6 | EXPENSIVE |
+| Analyst | claude-sonnet-4-6 | 0.1 | claude-sonnet-4-6 → claude-opus-4-6 | EXPENSIVE |
 | Mouse | per category tier (see `DEFAULT_CATEGORY_MODEL_REQUIREMENTS`) | 0.1 | per category | EXPENSIVE |
 | Trinity | claude-haiku-4-5 | 0.1 | claude-haiku-4-5 → claude-sonnet-4-6 | CHEAP |
 | Operator | claude-haiku-4-5 | 0.1 | claude-haiku-4-5 → claude-sonnet-4-6 | CHEAP |
@@ -86,6 +88,7 @@ An agent receives `task_*` iff `MODE ∈ {primary, all}` and its work is multi-s
 | Mouse | subagent | — (task permitted, see carve-out) | `task_*` — owns its delegated task records |
 | Niobe | primary | — (task permitted) | `task_*`, teammate — orchestration only |
 | Sentinel | all | edit, task (delegation denied, `task_*` tracking allowed) | Read-only security auditing |
+| Analyst | all | edit, task (delegation denied, `task_*` tracking allowed) | Read-only Steam value analysis |
 | Cipher | all | — | `task_*`, teammate — delegates per target language |
 | Keymaker | primary | — | `task_*`, teammate |
 
@@ -99,6 +102,7 @@ An agent receives `task_*` iff `MODE ∈ {primary, all}` and its work is multi-s
 | Seraph | 12000 budget tokens | — |
 | Smith | 8000 budget tokens | reasoningEffort: "medium" |
 | Sentinel | 8000 budget tokens | reasoningEffort: "medium" |
+| Analyst | 8000 budget tokens | reasoningEffort: "medium" |
 | Mouse | 32k budget tokens | reasoningEffort: "medium" |
 
 ## HOW TO ADD

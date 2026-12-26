@@ -59,6 +59,7 @@ export const AgentOverridesSchema = z.object({
   cipher: AgentOverrideConfigSchema.optional(),
   sentinel: AgentOverrideConfigSchema.optional(),
   sati: AgentOverrideConfigSchema.optional(),
+  analyst: AgentOverrideConfigSchema.optional(),
 })
 
 export type AgentOverrideConfig = z.infer<typeof AgentOverrideConfigSchema>

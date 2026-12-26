@@ -2,7 +2,7 @@
 
 > **Audience:** User
 
-Matrixx coordinates work through a team of 21 named agents, each with its own role, tools, and prompt shape. You never manage the roster by hand. You give the system a goal, a plan, or a keyword, and the orchestrator routes the work through three layers: planning, execution, and workers.
+Matrixx coordinates work through a team of 22 named agents, each with its own role, tools, and prompt shape. You never manage the roster by hand. You give the system a goal, a plan, or a keyword, and the orchestrator routes the work through three layers: planning, execution, and workers.
 
 This page explains the layers, the delegation mechanics, and the two execution modes. For the full per-agent reference, see [Agents](../reference/agents.md). For task and plan files, see [Tasks and Plans](tasks-and-plans.md).
 
@@ -69,14 +69,15 @@ Specialists are named agents you can delegate to directly:
 | `construct` | PDF, image, and diagram analysis |
 | `cipher` | DSLs, grammars, parsers, code generation |
 | `sati` | Frontend work (React, Svelte, accessibility, performance) |
+| `analyst` | Steam value-for-money analysis with a live-evidence contract (read-only) |
 
 ## The Agent Roster
 
-21 built-in names, registered in `src/agents/registry/index.ts` (`BuiltinAgentNameSchema` in `src/config/schema/agent-names.ts`): 13 core agents plus 8 `mouse-*` workers. Oracle is built dynamically from its metadata rather than a static definition.
+22 built-in names, registered in `src/agents/registry/index.ts` (`BuiltinAgentNameSchema` in `src/config/schema/agent-names.ts`): 14 core agents plus 8 `mouse-*` workers. Oracle is built dynamically from its metadata rather than a static definition.
 
 | Group | Names |
 |-------|-------|
-| Core (13) | `morpheus`, `keymaker`, `oracle`, `merovingian`, `operator`, `trinity`, `construct`, `seraph`, `smith`, `niobe`, `cipher`, `sentinel`, `sati` |
+| Core (14) | `morpheus`, `keymaker`, `oracle`, `merovingian`, `operator`, `trinity`, `construct`, `seraph`, `smith`, `niobe`, `cipher`, `sentinel`, `sati`, `analyst` |
 | Mouse workers (8) | `mouse-construct`, `mouse-source`, `mouse-rabbit-hole`, `mouse-glitch`, `mouse-bullet-time`, `mouse-blue-pill`, `mouse-the-one`, `mouse-transmission` |
 
 Mouse categories describe intent, not models:
