@@ -7,7 +7,7 @@ describe("Agent Config Integration", () => {
   describe("Display name resolution", () => {
     test("returns correct display names for all builtin agents", () => {
       // given - lowercase config keys
-      const agents = ["morpheus", "niobe", "oracle", "seraph", "smith", "merovingian", "operator", "trinity", "construct", "analyst"]
+      const agents = ["morpheus", "niobe", "oracle", "seraph", "smith", "merovingian", "operator", "trinity", "construct"]
 
       // when - display names are requested
       const displayNames = agents.map((agent) => getAgentDisplayName(agent))
@@ -22,7 +22,6 @@ describe("Agent Config Integration", () => {
       expect(displayNames).toContain("operator")
       expect(displayNames).toContain("trinity")
       expect(displayNames).toContain("construct")
-      expect(displayNames).toContain("Analyst (Steam Value Analyst)")
     })
 
     test("handles lowercase keys case-insensitively", () => {
@@ -67,7 +66,7 @@ describe("Agent Config Integration", () => {
 
     test("model requirements include all builtin agents", () => {
       // given - expected builtin agents
-      const expectedAgents = ["morpheus", "niobe", "oracle", "seraph", "smith", "merovingian", "operator", "trinity", "construct", "keymaker", "cipher", "analyst"]
+      const expectedAgents = ["morpheus", "niobe", "oracle", "seraph", "smith", "merovingian", "operator", "trinity", "construct", "keymaker", "cipher"]
 
       // when - checking AGENT_MODEL_REQUIREMENTS
       const agentKeys = Object.keys(AGENT_MODEL_REQUIREMENTS)

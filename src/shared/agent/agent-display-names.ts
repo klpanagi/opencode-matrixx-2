@@ -23,7 +23,6 @@ export const AGENT_DISPLAY_NAMES: Record<string, string> = {
   operator: "operator",
   sentinel: "Sentinel (Security Auditor)",
   sati: "Sati (Frontend Specialist)",
-  analyst: "Analyst (Steam Value Analyst)",
   trinity: "trinity",
   construct: "construct",
   cipher: "Cipher (DSL Expert)",
