@@ -100,7 +100,7 @@ Matrixx is a **plugin for OpenCode**. You will frequently need to examine OpenCo
 
 ## OVERVIEW
 
-Matrixx is a multi-agent orchestration **plugin for OpenCode**. 21 agent names in `BuiltinAgentNameSchema` (13 core agents + 8 `mouse-*` workers) via 59 hook names + 11 retained-deprecated no-op literals + 1 alias (71 parseable), and 33 custom tool dirs (conditional registration via `src/plugin/tool/tool-policy.ts`, assembled in `tool-catalog.ts`). 26 built-in commands, 72 built-in skills (77 modules, no SKILL.md assets), 19 features, 1 built-in MCP (context7). ~1170 TS source files, ~626 test files.
+Matrixx is a multi-agent orchestration **plugin for OpenCode**. 22 agent names in `BuiltinAgentNameSchema` (14 core agents + 8 `mouse-*` workers) via 59 hook names + 11 retained-deprecated no-op literals + 1 alias (71 parseable), and 33 custom tool dirs (conditional registration via `src/plugin/tool/tool-policy.ts`, assembled in `tool-catalog.ts`). 26 built-in commands, 72 built-in skills (77 modules, no SKILL.md assets), 19 features, 1 built-in MCP (context7). ~1170 TS source files, ~626 test files.
 
 > **v2-only note:** this document describes the OpenCode V2 plugin line only (`{ id, setup }` entrypoint). The last V1-API release line (`2.6.18`, targeting `@opencode-ai/plugin` v1.x) does not load in OpenCode V2. `@opencode-ai/plugin` is provided by the host OpenCode install and is not a dependency of this repository.
 
@@ -120,7 +120,7 @@ matrixx/
 │   ├── tool-entry.ts               # Side-effect-free entry for bench/sandbox use (not the plugin entry)
 │   ├── plugin-config.ts            # Config load + Zod validation
 │   ├── plugin-state.ts             # Model context-limit cache
-│   ├── agents/   → 13 core agents + 8 mouse-* workers + AGENTS.md
+│   ├── agents/   → 14 core agents + 8 mouse-* workers + AGENTS.md
 │   ├── hooks/    → 59 hook names (+11 deprecated no-ops +1 alias) in 5 factories
 │   ├── tools/    → 32 dirs (LSP, AST-grep, bdd-*, handoff, removed-tools guards, etc.; gated via plugin/tool/tool-policy.ts)
 │   ├── features/ → 19 dirs (builtin-commands, context-injection, task-storage, handoff, knowledge-hub, ...)
@@ -239,9 +239,9 @@ Mandatory when `tdd_enforcer.enabled=true` (now enabled in `~/.config/opencode/m
 | Bash | `sleep N` (use conditional waits); `cd dir && cmd` (use `workdir`) |
 | Publishing | `bun publish` directly — CI only, never bump version locally |
 
-## AGENTS (21 names via `BuiltinAgentNameSchema`)
+## AGENTS (22 names via `BuiltinAgentNameSchema`)
 
-21 names: 13 core agents (morpheus, keymaker, oracle, merovingian, operator, trinity, construct, seraph, smith, niobe, cipher, sentinel, sati) plus 8 `mouse-*` category workers (see `src/agents/AGENTS.md` for model/temperature/fallback chains).
+22 names: 14 core agents (morpheus, keymaker, oracle, merovingian, operator, trinity, construct, seraph, smith, niobe, cipher, sentinel, sati, analyst) plus 8 `mouse-*` category workers (see `src/agents/AGENTS.md` for model/temperature/fallback chains).
 
 ## DEPLOYMENT
 

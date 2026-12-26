@@ -12,7 +12,7 @@ src/
 ├── tool-entry.ts                     # Side-effect-free bench/sandbox entry (not the plugin entry)
 ├── plugin-config.ts                  # Config loading orchestration (user + project merge)
 ├── plugin-state.ts                   # Model cache state (context limits)
-├── agents/                           # 13 core agents + 8 mouse-* workers (52 files) — see agents/AGENTS.md
+├── agents/                           # 14 core agents + 8 mouse-* workers (54 files) — see agents/AGENTS.md
 ├── cli/                              # CLI installer, doctor (27 files, no per-area AGENTS.md)
 ├── config/                           # Zod schema — see config/AGENTS.md
 ├── features/                         # Commands, task storage, mission/plan state (19 dirs) — see features/AGENTS.md

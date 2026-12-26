@@ -33,12 +33,12 @@ The surface stays OpenCode. You keep your editor, your `opencode` CLI, and your 
 
 ## The Three-Tier Team
 
-Matrixx organizes its 21 agents into three tiers. The full roster, with per-agent details, lives in the [Agents reference](../reference/agents.md); the table below is the map, not the catalog.
+Matrixx organizes its 22 agents into three tiers. The full roster, with per-agent details, lives in the [Agents reference](../reference/agents.md); the table below is the map, not the catalog.
 
 | Tier | Who sits here | What they do |
 |------|---------------|--------------|
 | **Orchestrator** | Morpheus (default), Niobe (plan execution) | Talk to you, decompose work, delegate, verify results |
-| **Specialists** | Oracle (planner), Keymaker, Cipher, Sati, Operator, Trinity, Construct, Sentinel, Smith, Seraph, Merovingian, and the others | Deep, focused work: planning, research, DSLs, frontend, security review |
+| **Specialists** | Oracle (planner), Keymaker, Cipher, Sati, Analyst, Operator, Trinity, Construct, Sentinel, Smith, Seraph, Merovingian, and the others | Deep, focused work: planning, research, DSLs, frontend, security review |
 | **Substrate** | The 8 `mouse-*` workers | Small, single-concern execution tasks |
 
 You normally speak only to the top tier. Morpheus routes work down the tiers, and the specialists report back. Skills (72 of them across 7 categories) and slash commands (26) extend the same roster; see the [Skills reference](../reference/skills.md) and [Commands reference](../reference/commands.md).
@@ -196,6 +196,6 @@ Matrixx works with the plain install. A set of optional companions improves spec
 - [Orchestration](../guides/orchestration.md): how Morpheus, the specialists, and the workers fit together
 - [Tasks and plans](../guides/tasks-and-plans.md): task lists, Oracle plans, and `/start-work` in depth
 - [Configuration reference](../reference/configuration.md): every `matrixx.jsonc` key
-- [Agents reference](../reference/agents.md): all 21 agents and when to reach for each
+- [Agents reference](../reference/agents.md): all 22 agents and when to reach for each
 - [CLI guide](../guides/cli.md): the `matrixx` binary: `install`, `doctor`, `setup`, `skill`, `skill-pack`
 - [Documentation index](../README.md): the full doc tree, including the doctrine pages

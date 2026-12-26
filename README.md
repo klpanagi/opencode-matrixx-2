@@ -20,7 +20,7 @@
 
 Matrixx turns OpenCode into a coordinated team instead of a single agent. An orchestrator plans the work, then delegates to specialists — planning, implementation, security review, frontend, research, code search — each with its own model, prompt, and tools.
 
-It is a plugin. Install it and OpenCode gains 21 agents, 72 skills, 26 commands, 32 tool suites, persistent tasks, and a layered context budget.
+It is a plugin. Install it and OpenCode gains 22 agents, 72 skills, 26 commands, 32 tool suites, persistent tasks, and a layered context budget.
 
 > Requires OpenCode v2 and Bun 1.4 or newer.
 
@@ -79,7 +79,7 @@ rp add authentication to my Next.js app
 
 | Component | Count | Explore |
 |---|---|---|
-| Agents | 21 | [Agents reference](docs/reference/agents.md) |
+| Agents | 22 | [Agents reference](docs/reference/agents.md) |
 | Skills | 72 | [Skills reference](docs/reference/skills.md) |
 | Commands | 26 | [Commands reference](docs/reference/commands.md) |
 | Tool suites | 32 | [Tools reference](docs/reference/tools.md) |
@@ -98,7 +98,7 @@ rp add authentication to my Next.js app
 ## Trade-offs
 
 - **OpenCode-only.** Matrixx is a plugin, not a standalone agent or IDE.
-- **There is a learning curve.** 21 agents and 72 skills take time to master; `redpill` hides most of it.
+- **There is a learning curve.** 22 agents and 72 skills take time to master; `redpill` hides most of it.
 - **Multiple providers help.** It runs on one, but multi-model routing is the point.
 - **Orchestration costs tokens.** Use direct mode for one-line edits.
 

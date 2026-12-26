@@ -104,7 +104,7 @@ Model resolution order, first match wins: `global_model` override, UI-selected m
 | `agent_definitions` | `string[]` | Paths to external agent definition files. |
 | `morpheus_agent` | `object` | Orchestrator toggles: `disabled`, `default_builder_enabled`, `planner_enabled`, `replace_plan`. |
 
-The 21 built-in agent names (`BuiltinAgentNameSchema`): 13 core agents (`morpheus`, `keymaker`, `oracle`, `merovingian`, `operator`, `trinity`, `construct`, `seraph`, `smith`, `niobe`, `cipher`, `sentinel`, `sati`) and 8 `mouse-*` workers. The 8 category names (`BuiltinCategoryNameSchema`): `construct`, `source`, `rabbit-hole`, `glitch`, `bullet-time`, `blue-pill`, `the-one`, `transmission`.
+The 22 built-in agent names (`BuiltinAgentNameSchema`): 14 core agents (`morpheus`, `keymaker`, `oracle`, `merovingian`, `operator`, `trinity`, `construct`, `seraph`, `smith`, `niobe`, `cipher`, `sentinel`, `sati`, `analyst`) and 8 `mouse-*` workers. The 8 category names (`BuiltinCategoryNameSchema`): `construct`, `source`, `rabbit-hole`, `glitch`, `bullet-time`, `blue-pill`, `the-one`, `transmission`.
 
 Per-agent override fields (`AgentOverrideConfigSchema`):
 
@@ -154,7 +154,7 @@ Six deny lists, each an array of names:
 | Key | Accepts | Source of names |
 |-----|---------|-----------------|
 | `disabled_mcps` | MCP names | `context7` (see [Tools and MCPs](#tools-and-mcps)) |
-| `disabled_agents` | Built-in agent names | 21 names, see [Agents and categories](#agents-and-categories) |
+| `disabled_agents` | Built-in agent names | 22 names, see [Agents and categories](#agents-and-categories) |
 | `disabled_skills` | Built-in skill names | 72 names, `BuiltinSkillNameSchema` in `src/config/schema/agent-names.ts` |
 | `disabled_hooks` | Hook names | 59 enum names + 11 retained no-op literals + 1 alias, `src/config/schema/hooks.ts` |
 | `disabled_commands` | Built-in command names | 26 names, see [Commands](../reference/commands.md) |
