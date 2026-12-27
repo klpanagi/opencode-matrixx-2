@@ -1,4 +1,3 @@
-/** matrix-loop barrel: explicit named re-exports of local modules only. */
 export {
   detectCompletionInSessionMessages,
   detectCompletionInTranscript,
@@ -10,12 +9,10 @@ export {
 export {
   DEFAULT_COMPLETION_PROMISE,
   DEFAULT_MAX_ITERATIONS,
-  DEFAULT_STATE_FILE,
   DEFAULT_VERIFICATION_AGENT,
   DEFAULT_VERIFICATION_MAX_RETRIES,
   DEFAULT_VERIFICATION_TIMEOUT_MS,
   HOOK_NAME,
-  MATRIX_LOOP_STATE_DIR,
 } from "./constants"
 export {
   buildContinuationPrompt,
@@ -37,11 +34,12 @@ export {
   type MatrixLoopHook,
 } from "./matrix-loop-hook"
 export {
+  clearLoopFeedback,
   clearState,
   incrementIteration,
   incrementIterationSync,
   readState,
-  sessionStatePath,
+  stopState,
   writeState,
 } from "./storage"
 export type {

@@ -1,7 +1,16 @@
+import {
+  clearMissionStop,
+  clearMissionStopRequest,
+  readMissionState,
+  requestMissionStop,
+  updateMissionState,
+} from "../../features/mission-state"
+import type { V2Event } from "../../plugin/tool/context"
 import { log } from "../../shared/runtime/logger"
 import { hasPendingQuestionMessage } from "../../shared/session/awaiting-user"
 import type { NativePluginContext } from "../../shared/session/session-context-source"
 import { fetchSessionMessages } from "../../shared/session/session-context-source"
+import { stateRootFromPluginContext } from "../../shared/session/state-root"
 import { stopWithDeadline } from "./stop-deadline"
 
 const HOOK_NAME = "stop-continuation-guard"
@@ -16,24 +25,15 @@ function getMonotonicNow(): number {
 }
 
 interface StopContinuationGuardOptions {
+  directory?: string
   backgroundManager?: {
     cancelAllForSession: (sessionID: string) => number
   }
-  // Parity with the countdown-start / inject-time awaiting-user guards:
-  // consulted before cancelling background tasks so in-flight subagents
-  // that asked a question are not killed while the user owes an answer.
   isAwaitingUser?: (sessionID: string) => boolean
-  // Settle probe + timer disarm for the deadline-bounded stop path (Task 9):
-  // pendingIds lists unsettled task ids for a session (drives Task 2 cancel
-  // wiring settlement check); disarm clears a leftover timer (Task 3 hygiene).
   pendingIdsForSession?: (sessionID: string) => string[]
   disarmTask?: (taskId: string) => void
   disarmAllTasks?: () => void
   stopDeadlineMs?: number
-  // Authoritative busy/idle signal (B13 idle/cooldown API wiring point).
-  // When provided and returns false, the session is considered idle and a
-  // fresh stop entry no longer blocks. Defaults to busy (conservative,
-  // preserves pre-B14 blocking behaviour).
   isBusy?: (sessionID: string) => boolean
   nowMonotonic?: () => number
 }
@@ -44,7 +44,6 @@ export interface StopBlockVerdict {
   continuationHint?: string
 }
 
-import type { V2Event } from "../../plugin/tool/context"
 export interface StopContinuationGuard {
   event: (event: V2Event) => Promise<void>
   "chat.message": (input: { sessionID?: string }) => Promise<void>
@@ -57,10 +56,29 @@ export interface StopContinuationGuard {
 
 export function createStopContinuationGuardHook(
   ctx: NativePluginContext,
-  options?: StopContinuationGuardOptions
+  options?: StopContinuationGuardOptions,
 ): StopContinuationGuard {
-  const stoppedSessions = new Map<string, number>()
+  const stateRoot = options?.directory ?? stateRootFromPluginContext(ctx)
   const nowMonotonic = options?.nowMonotonic ?? getMonotonicNow
+  let lastStopMonotonic: number | undefined
+
+  const requestStopOnMission = (sessionID: string): void => {
+    const next = updateMissionState(stateRoot, requestMissionStop)
+    if (next) {
+      lastStopMonotonic = nowMonotonic()
+      log(`[${HOOK_NAME}] Continuation stopped for session`, { sessionID })
+    } else {
+      log(`[${HOOK_NAME}] No active mission to stop`, { sessionID })
+    }
+  }
+
+  const clearStopOnMission = (reason: string, sessionID?: string): void => {
+    const cleared = updateMissionState(stateRoot, clearMissionStop)
+    lastStopMonotonic = undefined
+    if (cleared) {
+      log(`[${HOOK_NAME}] Continuation guard cleared (${reason})`, { sessionID })
+    }
+  }
 
   const isSessionAwaitingUser = async (sessionID: string): Promise<boolean> => {
     if (options?.isAwaitingUser?.(sessionID)) return true
@@ -73,8 +91,7 @@ export function createStopContinuationGuardHook(
   }
 
   const stop = async (sessionID: string): Promise<void> => {
-    stoppedSessions.set(sessionID, nowMonotonic())
-    log(`[${HOOK_NAME}] Continuation stopped for session`, { sessionID })
+    requestStopOnMission(sessionID)
 
     if (!options?.backgroundManager) return
 
@@ -92,8 +109,7 @@ export function createStopContinuationGuardHook(
   const stopBounded = async (
     sessionID: string,
   ): Promise<{ forced: boolean; abandoned: string[] }> => {
-    stoppedSessions.set(sessionID, nowMonotonic())
-    log(`[${HOOK_NAME}] Bounded continuation stop for session`, { sessionID })
+    requestStopOnMission(sessionID)
     if (await isSessionAwaitingUser(sessionID)) {
       log(`[${HOOK_NAME}] Background cancellation suppressed: awaiting user`, { sessionID })
       return { forced: false, abandoned: [] }
@@ -115,25 +131,21 @@ export function createStopContinuationGuardHook(
   }
 
   const shouldBlock = (sessionID: string): StopBlockVerdict => {
-    const stoppedAt = stoppedSessions.get(sessionID)
-    if (stoppedAt === undefined) {
+    const mission = readMissionState(stateRoot)
+    if (!mission?.stop_requested) {
       return { blocked: false, reason: "not-stopped" }
     }
-    if (nowMonotonic() - stoppedAt > STALE_STOP_MS) {
-      stoppedSessions.delete(sessionID)
-      log(`[${HOOK_NAME}] Stale stop entry expired, allowing continuation`, {
-        sessionID,
-        reason: "stale-enforcer-state",
-      })
+    const ageMs =
+      lastStopMonotonic !== undefined
+        ? nowMonotonic() - lastStopMonotonic
+        : Date.now() - Date.parse(mission.updated_at)
+    if (!Number.isFinite(ageMs) || ageMs > STALE_STOP_MS) {
+      clearStopOnMission("stale-enforcer-state", sessionID)
       return { blocked: false, reason: "stale-enforcer-state" }
     }
     const busy = options?.isBusy?.(sessionID) ?? true
     if (!busy) {
-      stoppedSessions.delete(sessionID)
-      log(`[${HOOK_NAME}] Session idle per authoritative check, allowing continuation`, {
-        sessionID,
-        reason: "idle-authoritative",
-      })
+      clearStopOnMission("idle-authoritative", sessionID)
       return { blocked: false, reason: "idle-authoritative" }
     }
     return {
@@ -149,7 +161,8 @@ export function createStopContinuationGuardHook(
   }
 
   const clear = (sessionID: string): void => {
-    stoppedSessions.delete(sessionID)
+    clearMissionStopRequest(stateRoot)
+    lastStopMonotonic = undefined
     log(`[${HOOK_NAME}] Continuation guard cleared for session`, { sessionID })
   }
 
@@ -170,8 +183,11 @@ export function createStopContinuationGuardHook(
   }: {
     sessionID?: string
   }): Promise<void> => {
-    if (sessionID && stoppedSessions.get(sessionID) !== undefined) {
-      clear(sessionID)
+    if (!sessionID) return
+    const mission = readMissionState(stateRoot)
+    if (mission?.stop_requested) {
+      clearMissionStopRequest(stateRoot)
+      lastStopMonotonic = undefined
       log(`[${HOOK_NAME}] Cleared stop state on new user message`, { sessionID })
     }
   }

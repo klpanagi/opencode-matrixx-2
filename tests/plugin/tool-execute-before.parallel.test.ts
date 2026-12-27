@@ -84,6 +84,8 @@ function buildStubHooks(spies: Record<FastFailHookName, ReturnType<typeof spyOn>
   // but we need a structurally compatible object for the type system.
   const NOOP_HOOKS = {
     "tool.execute.before": async () => {},
+    startLoop: () => true,
+    cancelLoop: () => true,
   }
   for (const name of [
     "categorySkillReminder",
