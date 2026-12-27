@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { renderReviewReport } from "../../../src/features/completion-review/report"
 import { buildReviewSidecar } from "../../../src/features/completion-review/report-sidecar"
 import { classifyFindings } from "../../../src/features/completion-review/report-taxonomy"
-import { deriveGateState } from "../../../src/features/completion-review/report-gate"
+import { deriveGateState, needsTriageNote } from "../../../src/features/completion-review/report-gate"
 import { REVIEW_SIDECAR_VERSION } from "../../../src/features/completion-review/report-types"
 import { admission, dimensions, GENERATED_AT, input, progress, scoredDownInput } from "./report-fixtures"
 
@@ -314,6 +314,20 @@ describe("the admission gate", () => {
     //#then it is a disagreement, not agreement
     expect(state.state).toBe("disagree")
     expect(state.evidence).toBe("unavailable")
+  })
+
+  test("zero-task progress is never treated as complete even with a stale isComplete flag", () => {
+    //#given a zero-task plan with needsTriage true and a stale isComplete: true
+    const zeroTask = progress({ total: 0, completed: 0, remaining: 0, isComplete: true, needsTriage: true })
+
+    //#when the gate state and triage note are derived
+    const state = deriveGateState(zeroTask, admission(0))
+
+    //#then the canonical predicate keeps it out of completion and the note explains triage
+    expect(state.state).toBe("unavailable")
+    expect(state.detail).not.toContain("reports complete")
+    expect(needsTriageNote(zeroTask)).toMatch(/needs triage/i)
+    expect(needsTriageNote(progress())).toBe("")
   })
 })
 

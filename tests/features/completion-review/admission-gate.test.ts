@@ -166,4 +166,20 @@ describe("evaluateAdmission — admission gate", () => {
     expect(GATE_HEURISTIC_WARNING).toMatch(/admit/i)
     expect(GATE_HEURISTIC_WARNING).toMatch(/heuristic/i)
   })
+
+  test("applies the canonical zero-task rule even when a stale isComplete flag is true", () => {
+    //#given a zero-checkbox plan with needsTriage true and a stale isComplete: true
+    const input = {
+      progress: progress({ total: 0, completed: 0, isComplete: true, needsTriage: true }),
+      admission: admission({ linkedTerminalTasks: [terminal("T-1")] }),
+    }
+
+    //#when the gate is evaluated
+    const decision = evaluateAdmission(input)
+
+    //#then vacuous completeness still refuses despite the stale flag
+    expect(decision.outcome).toBe("refused")
+    expect(decision.refuseCause).toBe("vacuous_completeness")
+  })
+
 })

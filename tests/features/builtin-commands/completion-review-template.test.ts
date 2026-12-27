@@ -5,8 +5,24 @@ import { join, resolve } from "node:path"
 
 import { buildBuiltinCommandEntries } from "../../../src/features/builtin-commands/commands.transform"
 import { COMPLETION_REVIEW_TEMPLATE } from "../../../src/features/builtin-commands/templates/completion-review"
+import { RUBRIC_DIMENSIONS } from "../../../src/features/completion-review/rubric-dimensions"
 
 const REPO_ROOT = resolve(import.meta.dir, "../../..")
+const MODEL_IDS = RUBRIC_DIMENSIONS.filter((dimension) => dimension.kind === "MODEL").map(
+  (dimension) => dimension.id,
+)
+const DETERMINISTIC_IDS = RUBRIC_DIMENSIONS.filter(
+  (dimension) => dimension.kind === "DETERMINISTIC",
+).map((dimension) => dimension.id)
+const REMOVED_TS_FN_NAMES = [
+  "gatherCompletionReviewInputs",
+  "evaluateAdmission",
+  "evaluateReview",
+  "buildReviewDirCommand",
+  "writeReviewReport",
+  "detectMissingModelSections",
+  "scoreRubric",
+]
 
 describe("/completion-review command template", () => {
   test("is registered as a builtin command", () => {
@@ -57,6 +73,59 @@ describe("/completion-review command template", () => {
     expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/never proceed on an empty or partial resolution/i)
   })
 
+  test("is a thin runner that calls exposed tools in order", () => {
+    //#given the template text
+    //#when its steps are read
+    //#then the tool sequence is plan_list -> plan_tasks -> plan_read -> gather -> panel -> write
+    const template = COMPLETION_REVIEW_TEMPLATE
+    expect(template).toMatch(/plan_list/)
+    expect(template).toMatch(/plan_tasks/)
+    expect(template).toMatch(/plan_read/)
+    expect(template).toMatch(/completion_review/)
+    expect(template).toMatch(/action: "gather"/)
+    expect(template).toMatch(/action: "write"/)
+    expect(template).toMatch(/planName/)
+    expect(template).toMatch(/modelDimensions/)
+    expect(template).toMatch(/generatedAt/)
+
+    const markers = [
+      "plan_list",
+      "plan_tasks",
+      "plan_read",
+      'action: "gather"',
+      "merovingian",
+      'action: "write"',
+    ]
+    const positions = markers.map((marker) => template.indexOf(marker))
+    expect(positions.every((position) => position >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+  })
+
+  test("delegates MODEL dimensions to the review-work panel with merovingian seats", () => {
+    //#given the template text
+    //#when the panel step is read
+    //#then it names the review-work panel, merovingian seats #1 and #3, and MODEL dimensions 2,3,4,6,8
+    const template = COMPLETION_REVIEW_TEMPLATE
+    expect(template).toMatch(/review-work/i)
+    expect(template).toMatch(/merovingian/)
+    expect(template).toMatch(/Seats #1 Goal Verifier/)
+    expect(template).toMatch(/#3 Code Reviewer/)
+    expect(template).toMatch(/MODEL dimensions 2, 3, 4, 6 and 8/)
+  })
+
+  test("references the verdict schema and embeds its MODEL dimension contract", () => {
+    //#given the template text and the rubric MODEL list
+    const template = COMPLETION_REVIEW_TEMPLATE
+
+    //#when the verdict schema section is read
+    //#then it names verdict-schema.ts, its MODEL dimensions + rationales + admission echo
+    expect(template).toMatch(/verdict schema/i)
+    expect(template).toMatch(/verdict-schema/)
+    expect(template).toMatch(/admission echo/)
+    for (const id of MODEL_IDS) expect(template).toContain(id)
+    for (const id of DETERMINISTIC_IDS) expect(template).not.toContain(id)
+  })
+
   test("admits on a conjunction and never on isComplete alone", () => {
     //#given the template text
     //#when the admission step is read
@@ -68,12 +137,12 @@ describe("/completion-review command template", () => {
 
   test("embeds the gate's own honesty notice, so the warning cannot drift from the code", () => {
     //#given the exported heuristic warning
-    const warning = COMPLETION_REVIEW_TEMPLATE
+    const template = COMPLETION_REVIEW_TEMPLATE
 
     //#when the template is read
     //#then it carries the same text the gate module exports
-    expect(warning).toContain("HEURISTIC")
-    expect(warning).toMatch(/BOTH directions/)
+    expect(template).toContain("HEURISTIC")
+    expect(template).toMatch(/BOTH directions/)
   })
 
   test("proceeds and records a disagreement instead of picking a winner", () => {
@@ -92,16 +161,21 @@ describe("/completion-review command template", () => {
     expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/MUST NOT emit a `gateDisagreement`/)
   })
 
-  test("names every shipped pipeline stage in the plan's order", () => {
+  test("contains no template-level TypeScript evaluation functions", () => {
     //#given the template text
-    //#when the pipeline steps are read
-    //#then gather, merovingian, rubric, render, report-path appear
-    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/gatherCompletionReviewInputs/)
-    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/merovingian/)
-    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/scoreRubric|evaluateReview/)
-    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/writeReviewReport/)
-    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/buildReviewDirCommand/)
-    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/detectMissingModelSections\(buildSectionIndex\(planContent\)\)/)
+    //#when scanned for the removed TS pipeline function names
+    //#then execution happens inside the exposed tool, never in template prose
+    for (const name of REMOVED_TS_FN_NAMES) {
+      expect(COMPLETION_REVIEW_TEMPLATE).not.toContain(name)
+    }
+  })
+
+  test("unfinished plans do nothing: no report file, no agent invocation", () => {
+    //#given the template text
+    //#when the unfinished-plan constraint is read
+    //#then it forbids both report creation and agent invocation
+    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/unfinished plan, create NO report file and invoke NO agent/i)
+    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/not scorable yet/i)
   })
 
   test("forbids writing into the plan file and blocking on a low score", () => {
@@ -111,5 +185,16 @@ describe("/completion-review command template", () => {
     expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/Never write the report into the plan file/)
     expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/advisory/i)
     expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/four required parts/i)
+    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/`unscorable` is never rendered as 0/)
+  })
+
+  test("reports the report path returned by the completion_review write result", () => {
+    //#given the template text
+    //#when the reporting step is read
+    //#then the write result's reportPath and sidecarPath are returned to the user
+    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/reportPath/)
+    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/sidecarPath/)
+    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/Report the path back to the user/)
+    expect(COMPLETION_REVIEW_TEMPLATE).toMatch(/completion_review` action `write` result/)
   })
 })

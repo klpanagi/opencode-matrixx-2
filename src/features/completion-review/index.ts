@@ -49,3 +49,4 @@ export {
 } from "./report-types"
 export { buildReviewDirCommand, REVIEWS_DIR, type ReviewWriteResult, reviewReportPath, reviewSidecarPath, writeReviewReport } from "./report-write"
 export * from "./rubric"
+export * from "./verdict-schema"
