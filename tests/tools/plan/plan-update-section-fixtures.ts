@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { serializePlanFrontMatter } from "../../../src/features/plan-contract"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 import { buildSectionIndex } from "../../../src/tools/plan/section-index"
 
 const TEST_ABORT = new AbortController()
@@ -48,31 +49,21 @@ export function md5OfFile(path: string): string {
 }
 
 /**
- * Four blank-separated H2 sections. Front matter is PRESENT on purpose: the
- * first `plan_update` injects it, which shifts every section's `startLine` and
- * would (correctly) change every section hash. A section-hash stability test
- * must isolate the section edit from that unrelated whole-file shift.
+ * Strict-conformant fixture with front-matter pre-serialized. Front matter is
+ * PRESENT on purpose: the first `plan_update` injects it when absent, which
+ * shifts every section's `startLine` and would change every section hash.
  */
 export function buildSectionedPlan(): string {
-  const body = [
-    "# Section Fixture",
-    "",
-    "## TL;DR",
-    "Tldr marker line.",
-    "",
-    "## Execution Strategy",
-    "Strategy body one.",
-    "Strategy body two.",
-    "",
-    "## TODOs",
-    "- [ ] 1. first task",
-    "- [ ] 2. second task",
-    "",
-    "## Commit Strategy",
-    "Merge commit only.",
-    "",
-  ].join("\n")
-  return `${serializePlanFrontMatter({ status: "pending", revision: 1 })}${body}`
+  return buildConformantPlan({
+    title: "# Section Fixture",
+    frontMatter: serializePlanFrontMatter({ status: "pending", revision: 1 }),
+    sectionBodies: {
+      "TL;DR": "Tldr marker line.",
+      "Execution Strategy": "Strategy body one.\nStrategy body two.",
+      "Commit Strategy": "Merge commit only.",
+    },
+    tasks: ["first task", "second task"],
+  })
 }
 
 export function indexOf(content: string, id: string) {

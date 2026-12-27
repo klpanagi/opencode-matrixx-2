@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { MAX_PLAN_FILE_BYTES, measurePlanBytes } from "../../../src/features/mission-state/constants"
 import { createPlanUpdateTool } from "../../../src/tools/plan/plan-update"
 import { buildSectionedPlan, makePlanDir, md5OfFile, planFile, readPlan, removePlanDir, testContext, writePlan } from "./plan-update-section-fixtures"
+import { buildConformantPlan, buildTaskBlock } from "../../fixtures/plan-contract/conformant"
 
 /**
  * Task 11 — the apply -> cap-check window.
@@ -17,7 +18,7 @@ import { buildSectionedPlan, makePlanDir, md5OfFile, planFile, readPlan, removeP
  */
 const PLAN_REL = ".matrixx/plans/section-plan.md"
 
-const APPEND_TODOS = { op: "append" as const, section: "todos", lines: ["- [ ] 3. injected line"] }
+const APPEND_TODOS = { op: "append" as const, section: "todos", lines: buildTaskBlock(3, "injected line").split("\n") }
 
 function tmpResidue(testDir: string): string[] {
   return readdirSync(join(testDir, ".matrixx/plans")).filter((name) => name.includes(".tmp."))
@@ -108,8 +109,8 @@ describe("plan_update crash-safe cap window", () => {
 
   test("the cap re-check measures bytes, not UTF-16 length", async () => {
     //#given a plan written in 2-byte characters: its .length sits far below the cap
-    const wide = "é".repeat(Math.floor((MAX_PLAN_FILE_BYTES - 64) / 2))
-    const body = ["# Wide", "", "## TODOs", "- [ ] 1. wide", ""].join("\n")
+    const body = buildConformantPlan({ title: "# Wide", tasks: ["wide"] })
+    const wide = "é".repeat(Math.floor((MAX_PLAN_FILE_BYTES - measurePlanBytes(body) - 64) / 2))
     const content = `${wide}\n${body}`
     expect(content.length).toBeLessThan(MAX_PLAN_FILE_BYTES)
     expect(measurePlanBytes(content)).toBeLessThan(MAX_PLAN_FILE_BYTES)

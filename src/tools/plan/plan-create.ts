@@ -4,16 +4,16 @@ import { z } from "zod"
 import { countPlanProgressFromContent } from "../../features/mission-state"
 import { measurePlanBytes } from "../../features/mission-state/constants"
 import { atomicWrite, ensurePlanDir, upsertMetadataComment } from "../../features/mission-state/plan-storage"
-import { validatePlanContract } from "../../features/plan-contract"
+import { validatePlanContract, validatePlanContractStrict } from "../../features/plan-contract"
 import type { MatrixxContext } from "../../plugin/tool/context"
 import { defineTool, type MatrixxToolDefinition } from "../../shared/tool/define-tool"
 import { MAX_PLAN_FILE_BYTES } from "./constants"
-import { planSizeExceededFields } from "./error-codes"
+import { planContractViolationPayload, planSizeExceededFields } from "./error-codes"
 import { resolveDirectory, validatePlanFilePath } from "./types"
 
 export function createPlanCreateTool(ctx?: MatrixxContext, cap: number = MAX_PLAN_FILE_BYTES): MatrixxToolDefinition {
   return defineTool("plan_create", {
-    description: `Create a new plan file under .matrixx/plans/*.md.\nValidated via isAllowedFile(join(directory,PLANS_DIR), filePath) + .md + kebab-case.\nUses atomicWrite (.tmp.pid+rename) + upsertMetadataComment. Warns if file already exists.`,
+    description: `Create a new plan file under .matrixx/plans/*.md.\nValidated via isAllowedFile(join(directory,PLANS_DIR), filePath) + .md + kebab-case.\nUses atomicWrite (.tmp.pid+rename) + upsertMetadataComment. Warns if file already exists.\nStrict plan contract enforced before write: the 10 canonical H2 sections in order, non-empty Global Constraints and Review Focus, required task subfields, and at least one numbered task. Violations return { error: "plan_contract_violation", message, errors } and write nothing.`,
     args: {
       filePath: z.string().describe("Path to plan file (must be inside .matrixx/plans, kebab-case .md)"),
       content: z.string().describe("Markdown content for the plan"),
@@ -57,6 +57,10 @@ export function createPlanCreateTool(ctx?: MatrixxContext, cap: number = MAX_PLA
             error: "size_exceeded",
             ...planSizeExceededFields(byteLength, cap),
           })
+        }
+        const strict = validatePlanContractStrict(content, cap)
+        if (!strict.ok) {
+          return planContractViolationPayload(strict.errors)
         }
         const ok = atomicWrite(resolved, contentWithMeta)
         if (!ok) {

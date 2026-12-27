@@ -1,4 +1,5 @@
 import { MAX_PLAN_FILE_BYTES } from "../../features/mission-state/constants"
+import type { PlanContractError } from "../../features/plan-contract/types"
 
 /**
  * Plan Tool Error-Code Taxonomy (Task 14)
@@ -21,6 +22,7 @@ import { MAX_PLAN_FILE_BYTES } from "../../features/mission-state/constants"
  * | `size_exceeded` | a write would exceed the cap | no — shrink |
  * | `trim_required` | consecutive growing writes refused; same content will keep failing | no same-content — retry only with trimmed/deferred content |
  * | `status_transition_rejected` | backward status jump without `forceCompletion` | no — retry forward or with force |
+ * | `plan_contract_violation` | content violates the strict plan contract | no — fix content |
  *
  * RESERVED — declared here, produced by a later task:
  * - `section_stale`, `section_not_found`, `section_ambiguous` — Task 10/15
@@ -92,6 +94,7 @@ export const PLAN_ERROR_CODES = {
   sizeExceeded: "size_exceeded",
   trimRequired: "trim_required",
   statusTransitionRejected: "status_transition_rejected",
+  planContractViolation: "plan_contract_violation",
 } as const
 
 export type PlanErrorCode = (typeof PLAN_ERROR_CODES)[keyof typeof PLAN_ERROR_CODES]
@@ -110,6 +113,8 @@ export const PLAN_ERROR_MEANINGS: Record<PlanErrorCode, string> = {
     "Consecutive growing writes to this path were refused for size; retrying the same content will keep failing. Retry only with smaller content (trimmed or deferred).",
   status_transition_rejected:
     "Backward plan-status jump without { forceCompletion: true }; status moves forward only (pending -> in_progress -> completed).",
+  plan_contract_violation:
+    "Content violates the strict plan contract (canonical sections, non-empty Global Constraints and Review Focus, required task subfields, numbered task, size cap); the write was not persisted.",
 }
 
 export const PLAN_ERROR_RETRYABLE: Record<PlanErrorCode, boolean> = {
@@ -124,6 +129,7 @@ export const PLAN_ERROR_RETRYABLE: Record<PlanErrorCode, boolean> = {
   size_exceeded: false,
   trim_required: false,
   status_transition_rejected: false,
+  plan_contract_violation: false,
 }
 
 /** Recovery hint for `file_too_large`: name a concrete next call, not "split the file". */
@@ -176,5 +182,15 @@ export function statusTransitionRejectedPayload(from: string, to: string): strin
     hint: STATUS_TRANSITION_REJECTED_HINT,
     from,
     to,
+  })
+}
+
+/** `{ error, message, errors }` — strict plan-contract violation refusal. */
+export function planContractViolationPayload(errors: PlanContractError[]): string {
+  const summary = errors.map((entry) => entry.message).join("; ")
+  return JSON.stringify({
+    error: PLAN_ERROR_CODES.planContractViolation,
+    message: `Plan contract violation: ${summary}`,
+    errors,
   })
 }

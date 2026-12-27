@@ -141,4 +141,28 @@ describe("ORACLE_SYSTEM_PROMPT delegation policy", () => {
     expect(planGeneration).toMatch(/agent="seraph"[\s\S]*?description=/)
     expect(planGeneration).toContain("session_read(session_id=seraphTask.sessionID)")
   })
+
+  test("should always consult Seraph before planning with a recorded strict_gates opt-out", () => {
+    //#given
+    const planGeneration = ORACLE_PLAN_GENERATION
+
+    //#when
+    const gatedWording = ["Complexity ≥ 3", "Seraph bypassed", "High Accuracy Review"]
+
+    //#then
+    expect(planGeneration).toContain("consult Seraph unconditionally")
+    expect(planGeneration).toContain("process.strict_gates.seraph === false")
+    for (const phrase of gatedWording) {
+      expect(planGeneration).not.toContain(phrase)
+    }
+  })
+
+  test("should always submit the plan to Smith unless strict_gates.smith is recorded false", () => {
+    //#given
+    const prompt = ORACLE_SYSTEM_PROMPT
+
+    //#when / #then
+    expect(prompt).toContain("Smith ALWAYS runs after the plan")
+    expect(prompt).toContain("process.strict_gates.smith === false")
+  })
 })

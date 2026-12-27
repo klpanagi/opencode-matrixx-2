@@ -24,6 +24,7 @@ import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from "node
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { serializePlanFrontMatter } from "../../../src/features/plan-contract"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 import { PLAN_ERROR_CODES } from "../../../src/tools/plan/error-codes"
 import { buildSectionIndex } from "../../../src/tools/plan/section-index"
 import { createPlanReadTool } from "../../../src/tools/plan/plan-read"
@@ -58,25 +59,16 @@ function planFile(testDir: string): string {
 }
 
 function buildMatrixPlan(): string {
-  const body = [
-    "# Red Matrix Fixture",
-    "",
-    "## TL;DR",
-    "Tldr marker line.",
-    "",
-    "## Execution Strategy",
-    "Strategy body one.",
-    "Strategy body two.",
-    "",
-    "## TODOs",
-    "- [ ] 1. first task",
-    "- [ ] 2. second task",
-    "",
-    "## Commit Strategy",
-    "Merge commit only.",
-    "",
-  ].join("\n")
-  return `${serializePlanFrontMatter({ status: "pending", revision: 1 })}${body}`
+  return buildConformantPlan({
+    title: "# Red Matrix Fixture",
+    frontMatter: serializePlanFrontMatter({ status: "pending", revision: 1 }),
+    sectionBodies: {
+      "TL;DR": "Tldr marker line.",
+      "Execution Strategy": "Strategy body one.\nStrategy body two.",
+      "Commit Strategy": "Merge commit only.",
+    },
+    tasks: ["first task", "second task"],
+  })
 }
 
 function corruptHashChar(hash: string): string {

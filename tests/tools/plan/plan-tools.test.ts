@@ -10,6 +10,7 @@ import { createPlanListTool } from "../../../src/tools/plan/plan-list"
 import { createPlanReadTool } from "../../../src/tools/plan/plan-read"
 import { createPlanUpdateTool } from "../../../src/tools/plan/plan-update"
 import { validatePlanFilePath } from "../../../src/tools/plan/types"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 
 const TEST_ABORT = new AbortController()
 function testContext(testDir: string) {
@@ -84,7 +85,7 @@ describe("plan_* tools", () => {
       const ctx = testContext(testDir)
 
       //#when create
-      const created = JSON.parse(await createTool.execute({ filePath: ".matrixx/plans/my-plan.md", content: "# Title\nline2\nline3\n" }, ctx))
+      const created = JSON.parse(await createTool.execute({ filePath: ".matrixx/plans/my-plan.md", content: buildConformantPlan({ title: "# Title" }) }, ctx))
       //#then created
       expect(created.error).toBeUndefined()
       expect(created.filePath).toContain("my-plan.md")
@@ -116,8 +117,8 @@ describe("plan_* tools", () => {
     test("create warns on existing file", async () => {
       const createTool = createPlanCreateTool()
       const ctx = testContext(testDir)
-      await createTool.execute({ filePath: ".matrixx/plans/dup-plan.md", content: "# A\n" }, ctx)
-      const second = JSON.parse(await createTool.execute({ filePath: ".matrixx/plans/dup-plan.md", content: "# B\n" }, ctx))
+      await createTool.execute({ filePath: ".matrixx/plans/dup-plan.md", content: buildConformantPlan({ title: "# A" }) }, ctx)
+      const second = JSON.parse(await createTool.execute({ filePath: ".matrixx/plans/dup-plan.md", content: buildConformantPlan({ title: "# B" }) }, ctx))
       expect(second.warning ?? second.filePath ?? "").toBeDefined()
     })
 
@@ -145,7 +146,7 @@ describe("plan_* tools", () => {
       const createTool = createPlanCreateTool()
       const listTool = createPlanListTool()
       const ctx = testContext(testDir)
-      await createTool.execute({ filePath: ".matrixx/plans/good-plan.md", content: "# ok\n" }, ctx)
+      await createTool.execute({ filePath: ".matrixx/plans/good-plan.md", content: buildConformantPlan({ title: "# ok" }) }, ctx)
       // plant invalid files directly via Bun
       await Bun.write(join(testDir, ".matrixx/plans/notes.txt"), "hi")
       await Bun.write(join(testDir, ".matrixx/plans/BadName.md"), "hi")
@@ -192,7 +193,7 @@ describe("plan_* tools", () => {
       const readTool = createPlanReadTool()
       const updateTool = createPlanUpdateTool()
       const ctx = testContext(testDir)
-      await createTool.execute({ filePath: ".matrixx/plans/edit-plan.md", content: "# Title\nline2\nline3\n" }, ctx)
+      await createTool.execute({ filePath: ".matrixx/plans/edit-plan.md", content: buildConformantPlan({ title: "# Title" }) }, ctx)
 
       //#when read to get anchor
       const read = JSON.parse(await readTool.execute({ filePath: ".matrixx/plans/edit-plan.md" }, ctx))

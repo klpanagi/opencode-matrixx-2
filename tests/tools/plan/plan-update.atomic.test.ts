@@ -23,9 +23,10 @@ mock.module("node:fs", () => ({
 
 import { createPlanUpdateTool } from "../../../src/tools/plan/plan-update"
 import { makePlanDir, planFile, removePlanDir, testContext, writePlan } from "./plan-update-section-fixtures"
+import { buildConformantPlan, buildTaskBlock } from "../../fixtures/plan-contract/conformant"
 
 const PLAN_REL = ".matrixx/plans/atomic-plan.md"
-const PLAN_BODY = ["# Atomic Plan", "", "## TODOs", "- [ ] 1. first task", ""].join("\n")
+const PLAN_BODY = buildConformantPlan({ title: "# Atomic Plan", tasks: ["first task"] })
 
 describe("plan_update atomic persistence failure", () => {
   let testDir: string
@@ -50,7 +51,7 @@ describe("plan_update atomic persistence failure", () => {
 
     //#when the post-edit front-matter write is forced to fail
     const raw = await createPlanUpdateTool().execute(
-      { filePath: PLAN_REL, edits: [{ op: "append", section: "todos", lines: ["- [ ] 2. second task"] }] },
+      { filePath: PLAN_REL, edits: [{ op: "append", section: "todos", lines: buildTaskBlock(2, "second task").split("\n") }] },
       ctx,
     )
     const res = JSON.parse(raw)

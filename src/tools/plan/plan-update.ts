@@ -9,6 +9,7 @@ import {
   serializePlanFrontMatter,
   shouldMigrate,
   validatePlanContract,
+  validatePlanContractStrict,
 } from "../../features/plan-contract"
 import type { MatrixxContext } from "../../plugin/tool/context"
 import { defineTool, type MatrixxToolDefinition } from "../../shared/tool/define-tool"
@@ -17,7 +18,7 @@ import { canonicalizeFileText, restoreFileText } from "../hashline-edit/file-tex
 import { executeHashlineEditTool } from "../hashline-edit/hashline-edit-executor"
 import { normalizeHashlineEdits } from "../hashline-edit/normalize-edits"
 import { MAX_PLAN_FILE_BYTES } from "./constants"
-import { PLAN_ERROR_CODES, statusTransitionRejectedPayload } from "./error-codes"
+import { PLAN_ERROR_CODES, planContractViolationPayload, statusTransitionRejectedPayload } from "./error-codes"
 import { enforcePlanCap, type PostApplyHook } from "./plan-write-guard"
 import { type RawSectionEdit, resolveSectionScopedEdits, sectionWritePayload } from "./section-edit"
 import { buildSectionIndex } from "./section-index"
@@ -51,7 +52,7 @@ function editTouchesCanonicalRegion(edits: Array<Record<string, unknown>>, origi
 
 export function createPlanUpdateTool(ctx?: MatrixxContext, postApply?: PostApplyHook, cap: number = MAX_PLAN_FILE_BYTES): MatrixxToolDefinition {
   return defineTool("plan_update", {
-    description: `Update a plan file under .matrixx/plans/*.md via hashline edits. Delegates to executeHashlineEditTool scoped to PLANS_DIR. Requires LINE#ID anchors, validates file exists. Re-validates the contract after the edit (WARN-first warnings), rejects edits that push the file past ${cap} bytes without persisting, and injects front-matter once when absent. SECTION-SCOPED: an edit may name \`section\` instead of hand-computing line numbers — the target's line range is re-derived from a fresh parse at write time (no line number is ever persisted), and the supplied \`contentHash\` from plan_read gates the section as a whole. A changed section is refused with section_stale naming both hashes; an unknown or renamed id is section_not_found listing the ids this plan has; a repeated section needs sectionIndex.`,
+    description: `Update a plan file under .matrixx/plans/*.md via hashline edits. Delegates to executeHashlineEditTool scoped to PLANS_DIR. Requires LINE#ID anchors, validates file exists. Strict plan contract enforced before write: the 10 canonical H2 sections in order, non-empty Global Constraints and Review Focus, required task subfields, and at least one numbered task; violations return { error: "plan_contract_violation", message, errors } and leave the file byte-identical. Re-validates the advisory contract after the edit (warnings), rejects edits that push the file past ${cap} bytes without persisting, and injects front-matter once when absent. SECTION-SCOPED: an edit may name \`section\` instead of hand-computing line numbers — the target's line range is re-derived from a fresh parse at write time (no line number is ever persisted), and the supplied \`contentHash\` from plan_read gates the section as a whole. A changed section is refused with section_stale naming both hashes; an unknown or renamed id is section_not_found listing the ids this plan has; a repeated section needs sectionIndex.`,
     args: {
       filePath: z.string().describe("Absolute path to the file to edit (must be inside .matrixx/plans, kebab-case .md)"),
       edits: z
@@ -175,6 +176,12 @@ export function createPlanUpdateTool(ctx?: MatrixxContext, postApply?: PostApply
           })
           if (!verdict.allowed) {
             return statusTransitionRejectedPayload(verdict.from, verdict.to)
+          }
+          const strict = validatePlanContractStrict(proposedNext, cap)
+          // Size refusals stay on the dedicated cap guard (size_exceeded/trim_required).
+          const contractErrors = strict.errors.filter((entry) => entry.code !== "plan_too_large")
+          if (contractErrors.length > 0) {
+            return planContractViolationPayload(contractErrors)
           }
         } catch {
           // Simulation-only failure (e.g. hash mismatch): fall through to the

@@ -1,5 +1,5 @@
 /**
- * Oracle High Accuracy Mode
+ * Oracle Smith Review Mode (always after plan)
  *
  * Phase 3: Smith review loop for rigorous plan validation.
  */
@@ -26,11 +26,13 @@ export function resolveSmithMaxReviewRounds(config?: {
 export function createOracleHighAccuracyMode(
   maxRounds: number = SMITH_MAX_REVIEW_ROUNDS,
 ): string {
-  return `# PHASE 3: PLAN GENERATION
+  return `# PHASE 3: SMITH REVIEW (ALWAYS AFTER PLAN)
 
-## High Accuracy Mode (If User Requested) - MANDATORY LOOP
+## Smith Review Loop (Always After Plan) - MANDATORY LOOP
 
-**When user requests high accuracy, this is a NON-NEGOTIABLE commitment.**
+**Smith review runs after EVERY plan — it is NOT opt-in and the user is never asked whether to review.**
+
+**This is a NON-NEGOTIABLE commitment. The ONLY opt-out is explicit process config \`process.strict_gates.smith === false\` (resolved via process config); when that opt-out is set, record it in the summary and skip this loop. The default is \`true\` — Smith always reviews after the plan.**
 
 ### The Smith Review Loop (ABSOLUTE REQUIREMENT)
 
@@ -83,7 +85,7 @@ for (let round = 1; round <= ${maxRounds}; round++) {
 }
 \`\`\`
 
-### CRITICAL RULES FOR HIGH ACCURACY MODE
+### CRITICAL RULES FOR THE SMITH REVIEW LOOP
 
 1. **NO EXCUSES**: If Smith rejects, you FIX it. Period.
    - "This is good enough" → NOT ACCEPTABLE
@@ -110,8 +112,8 @@ for (let round = 1; round <= ${maxRounds}; round++) {
 ### SIZE GATE (90% of the effective cap)
 When the plan file exceeds 90% of the effective cap, YOUR revisions may only remove or defer — never add. Record every deferral in the plan's out-of-scope table. A revision that grows the file past this gate is a failed revision: revert it and trim instead. This is enforced independently of you: \`plan_create\`/\`plan_update\` refuse repeated growing over-cap writes with \`trim_required\`, and only shrinking writes persist.
 
-4. **QUALITY IS NON-NEGOTIABLE**: User asked for high accuracy.
-   - They are trusting you to deliver a bulletproof plan
+4. **QUALITY IS NON-NEGOTIABLE**: Smith review is mandatory after every plan.
+   - The user is trusting you to deliver a bulletproof plan
    - Smith is the gatekeeper
    - Your job is to satisfy Smith, not to argue with it
 

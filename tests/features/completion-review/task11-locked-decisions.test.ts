@@ -14,8 +14,11 @@
  *   2. `src/hooks/niobe/event-handler.ts` is byte-frozen.
  *   3. No hook / plugin-handler / plugin module reaches the reviewer.
  *   4. The plan-file size cap is defined EXACTLY ONCE, value unchanged.
- *   5. The plan contract stays permanently advisory (`errors.push` count 1,
- *      no `mode: "fail"`).
+ *   5. The plan contract hard-fails at the plan-tool layer: exported
+ *      `validatePlanContractStrict` drives `plan_contract_violation` in
+ *      `plan_create`/`plan_update`, while the advisory `validatePlanContract`
+ *      stays advisory for non-tool callers and keeps no `mode: "fail"`.
+ *      (Superseded by the `engineering-process-consolidation` plan.)
  *   6. A low score produces a report and never a block.
  *
  * WHY DECISIONS 1 AND 2 PIN A CONTENT HASH RATHER THAN `git diff`: after the
@@ -287,19 +290,28 @@ describe("locked decision #4 — the plan-file cap is defined once, with its val
   })
 })
 
-describe("locked decision #5 — the plan contract stays permanently advisory", () => {
-  test("validate.ts has exactly one errors.push, so nothing can hard-fail a plan", () => {
-    //#given the contract validator
+describe("locked decision #5 — the plan contract hard-fails at the plan-tool layer", () => {
+  test("the strict validator exists and both plan tools reject with plan_contract_violation", () => {
+    //#given the contract validator, the error-code table, and both plan write tools
     const source = readFileSync(
       join(SRC, "features/plan-contract/validate.ts"),
       "utf-8",
     )
+    const errorCodes = readFileSync(join(SRC, "tools/plan/error-codes.ts"), "utf-8")
+    const planCreate = readFileSync(join(SRC, "tools/plan/plan-create.ts"), "utf-8")
+    const planUpdate = readFileSync(join(SRC, "tools/plan/plan-update.ts"), "utf-8")
 
-    //#when its error pushes are counted
-    const pushes = source.match(/errors\.push/g) ?? []
+    //#when the strict validator is exported and the tools gate on it
+    //#then the strict validator exists alongside the advisory one
+    expect(source).toMatch(/export function validatePlanContractStrict\b/)
+    expect(source).toMatch(/export function validatePlanContract\b/)
 
-    //#then exactly one exists — a non-empty-plan advisory, nothing more
-    expect(pushes).toHaveLength(1)
+    //#then plan tools emit plan_contract_violation from the strict validator
+    expect(errorCodes).toMatch(/"plan_contract_violation"/)
+    for (const tool of [planCreate, planUpdate]) {
+      expect(tool).toMatch(/validatePlanContractStrict\(/)
+      expect(tool).toMatch(/planContractViolationPayload\(/)
+    }
   })
 
   test("there is no fail mode: no mode: \"fail\" and no severity escalation", () => {

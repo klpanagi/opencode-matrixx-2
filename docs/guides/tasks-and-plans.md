@@ -71,19 +71,21 @@ The task system itself is always on. `tasks.enabled: false` is parsed but ignore
 
 ### Where plans live
 
-Plans are markdown files at `.matrixx/plans/<name>.md`, written by Oracle during planning. Filenames are kebab-case; `plan_list` silently skips anything else. A plan follows a section contract (TL;DR, Context, Work Objectives, Verification Strategy, Execution Strategy, TODOs, Commit Strategy, Success Criteria). Content after an `## Appendix` heading is exempt from section checks. Archived plans live under `.matrixx/plans/_archive/` and drop out of listings and `/start-work` selection.
+Plans are markdown files at `.matrixx/plans/<name>.md`, written by Oracle during planning. Filenames are kebab-case; `plan_list` silently skips anything else. A plan follows a ten-section contract (TL;DR, Context, Work Objectives, Global Constraints, Verification Strategy (MANDATORY), Execution Strategy, Review Focus, TODOs, Commit Strategy, Success Criteria). Content after an `## Appendix` heading is exempt from section checks. Archived plans live under `.matrixx/plans/_archive/` and drop out of listings and `/start-work` selection.
 
 ### Plan tools
 
 Generic `Write`, `Edit`, and `Read` on `.matrixx/plans/*.md` is blocked, as is bash (`sed`, `python`, `echo >`, and friends). Plans have their own tools:
 
+`plan_create` and `plan_update` enforce the strict section contract and reject violations with `plan_contract_violation` without writing; `plan_update` leaves the existing bytes unchanged.
+
 | Tool | Purpose |
 |------|---------|
-| `plan_create` | Create a plan (kebab-case `<name>.md`). Contract validation returns advisory warnings; only a hard size cap (140,000 bytes) rejects a write. |
+| `plan_create` | Create a plan (kebab-case `<name>.md`). Enforces the strict section contract before writing; violations are rejected with `plan_contract_violation` without persisting. The hard size cap (140,000 bytes) also rejects a write. |
 | `plan_read` | Read a plan. Returns hashline-tagged lines, each carrying a `LINE#ID` anchor you need for edits. Supports `offset`/`limit` pagination and a `section` selector. |
 | `plan_tasks` | Compact manifest: progress, numbered tasks, definition of done. No plan body. Degrades gracefully on over-cap plans instead of failing. |
 | `plan_list` | List plans with per-entry progress (`total`, `completed`, `remaining`, `isComplete`). Non-kebab filenames are silently skipped. |
-| `plan_update` | Edit via `LINE#ID` anchors from a prior `plan_read`. Post-edit contract warnings surface on the response. |
+| `plan_update` | Edit via `LINE#ID` anchors from a prior `plan_read`. Enforces the strict section contract before writing; violations are rejected with `plan_contract_violation` and the existing file stays byte-identical. |
 | `plan_delete` | Remove a plan file. |
 
 ### Progress grammar

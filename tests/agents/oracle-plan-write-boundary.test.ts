@@ -11,6 +11,7 @@ import { createPlanListTool } from "../../src/tools/plan/plan-list"
 import { createPlanReadTool } from "../../src/tools/plan/plan-read"
 import { createPlanTasksTool } from "../../src/tools/plan/plan-tasks"
 import { createPlanUpdateTool } from "../../src/tools/plan/plan-update"
+import { CONFORMANT_PLAN } from "../fixtures/plan-contract/conformant"
 
 const REPO_ROOT = resolve(import.meta.dir, "../..")
 const TEST_ABORT = new AbortController()
@@ -19,7 +20,7 @@ function oraclePermissionMap(): Record<string, string> {
   return Object.fromEntries(ORACLE_PERMISSION.map((rule) => [rule.action, rule.effect]))
 }
 
-const PLAN_CONTENT = ["# Title", "", "## Section One", "alpha", "", "## Section Two", "beta", ""].join("\n")
+const PLAN_CONTENT = CONFORMANT_PLAN
 
 /** Every plan tool the plugin registers, keyed by its registered tool name. */
 const PLAN_TOOLS = {

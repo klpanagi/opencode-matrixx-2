@@ -24,7 +24,7 @@ import {
   parsePlanTasks,
 } from "./parse"
 import { PlanContractSchema } from "./schema"
-import type { PlanContractResult, PlanContractWarning, PlanTask } from "./types"
+import type { PlanContractError, PlanContractResult, PlanContractStrictResult, PlanContractWarning, PlanTask } from "./types"
 
 export type { HashlineAnchors, Heading } from "./parse"
 // Re-exported so this module's public surface is unchanged by the extraction.
@@ -36,13 +36,14 @@ function buildSubfieldRe(label: string): RegExp {
   return new RegExp(`^\\s*\\*\\*\\s*${escaped}(?:\\s*\\([^)]*\\))?\\s*\\*?\\*?\\s*:?`, "i")
 }
 
-// New subfields/sections flow through automatically: this loop iterates REQUIRED_TASK_SUBFIELDS and the section loop iterates CANONICAL_SECTIONS, so grammar additions need no new check code — advisory warnings only, never blocking.
-function appendMissingSubfieldWarnings(
-  lines: string[],
-  tasks: PlanTask[],
-  headings: Heading[],
-  warnings: PlanContractWarning[],
-): void {
+interface MissingSubfield {
+  task: PlanTask
+  label: string
+}
+
+function findMissingSubfields(lines: string[], tasks: PlanTask[], headings: Heading[]): MissingSubfield[] {
+  const missing: MissingSubfield[] = []
+  const optional = new Set<string>([...OPTIONAL_TASK_SUBFIELDS])
   for (let i = 0; i < tasks.length; i++) {
     const task = tasks[i]
     if (!task) continue
@@ -53,18 +54,28 @@ function appendMissingSubfieldWarnings(
     const nextHeading = headings.find((heading) => heading.index > start)
     if (nextHeading) end = Math.min(end, nextHeading.index)
     const body = lines.slice(start + 1, end)
-    const optional = new Set<string>([...OPTIONAL_TASK_SUBFIELDS])
     for (const label of REQUIRED_TASK_SUBFIELDS) {
       if (optional.has(label)) continue
       const re = buildSubfieldRe(label)
-      if (!body.some((line) => re.test(line))) {
-        warnings.push({
-          code: "missing_subfield",
-          message: `Task ${task.n} is missing required subfield "**${label}**"`,
-          line: task.line,
-        })
-      }
+      if (!body.some((line) => re.test(line))) missing.push({ task, label })
     }
+  }
+  return missing
+}
+
+// New subfields/sections flow through automatically: this loop iterates REQUIRED_TASK_SUBFIELDS and the section loop iterates CANONICAL_SECTIONS, so grammar additions need no new check code — advisory warnings only, never blocking.
+function appendMissingSubfieldWarnings(
+  lines: string[],
+  tasks: PlanTask[],
+  headings: Heading[],
+  warnings: PlanContractWarning[],
+): void {
+  for (const { task, label } of findMissingSubfields(lines, tasks, headings)) {
+    warnings.push({
+      code: "missing_subfield",
+      message: `Task ${task.n} is missing required subfield "**${label}**"`,
+      line: task.line,
+    })
   }
 }
 
@@ -173,4 +184,100 @@ export function validatePlanContract(content: string, cap: number = MAX_PLAN_FIL
   pushSchemaWarnings(content, warnings)
 
   return { ok: errors.length === 0, warnings, errors }
+}
+
+const REQUIRED_NONEMPTY_SECTIONS = ["Global Constraints", "Review Focus"] as const
+
+function pushEmptyRequiredSectionErrors(lines: string[], visible: Heading[], errors: PlanContractError[]): void {
+  for (const section of REQUIRED_NONEMPTY_SECTIONS) {
+    const normalized = normalizeSectionTitle(section)
+    const headingIndex = visible.findIndex((candidate) => candidate.normalized === normalized)
+    if (headingIndex === -1) continue
+    const heading = visible[headingIndex]
+    if (!heading) continue
+    const next = visible[headingIndex + 1]
+    const body = lines.slice(heading.index + 1, next ? next.index : lines.length)
+    if (body.join("\n").trim().length === 0) {
+      errors.push({
+        code: "empty_section",
+        message: `Canonical section "## ${section}" must have non-empty body content`,
+        line: heading.line,
+      })
+    }
+  }
+}
+
+function appendMissingSubfieldErrors(
+  lines: string[],
+  tasks: PlanTask[],
+  headings: Heading[],
+  errors: PlanContractError[],
+): void {
+  for (const { task, label } of findMissingSubfields(lines, tasks, headings)) {
+    errors.push({
+      code: "missing_subfield",
+      message: `Task ${task.n} is missing required subfield "**${label}**"`,
+      line: task.line,
+    })
+  }
+}
+
+/**
+ * Validate plan content against the strict write-time contract.
+ *
+ * Unlike the advisory {@link validatePlanContract}, every violation here is
+ * fatal: the 10 canonical H2 sections must be present in canonical order,
+ * Global Constraints and Review Focus must have body content, every numbered
+ * task must declare the required subfields (optional ones exempt), at least one
+ * numbered task must exist, and content must fit within the byte cap.
+ */
+export function validatePlanContractStrict(
+  content: string,
+  cap: number = MAX_PLAN_FILE_BYTES,
+): PlanContractStrictResult {
+  const errors: PlanContractError[] = []
+  if (content.trim().length === 0) {
+    errors.push({ code: "empty_plan", message: "Plan content is empty" })
+    return { ok: false, errors }
+  }
+  const bytes = measurePlanBytes(content)
+  if (bytes > cap) {
+    errors.push({ code: "plan_too_large", message: `Plan exceeds ${cap} bytes (${bytes}/${cap})` })
+  }
+  const lines = content.split("\n")
+  const headings = collectHeadings(lines)
+  const appendixIndex = findAppendixStart(content)
+  const visible = headings.filter((heading) => appendixIndex === -1 || heading.index < appendixIndex)
+  const canonical = CANONICAL_SECTIONS.map(normalizeSectionTitle)
+
+  for (const section of CANONICAL_SECTIONS) {
+    const normalized = normalizeSectionTitle(section)
+    if (!visible.some((heading) => heading.normalized === normalized)) {
+      errors.push({ code: "missing_section", message: `Missing canonical section "## ${section}"` })
+    }
+  }
+
+  let lastCanonicalIndex = -1
+  for (const heading of visible) {
+    const canonicalIndex = canonical.indexOf(heading.normalized)
+    if (canonicalIndex === -1) continue
+    if (canonicalIndex < lastCanonicalIndex) {
+      errors.push({
+        code: "section_out_of_order",
+        message: `Section "## ${heading.normalized}" appears out of canonical order`,
+        line: heading.line,
+      })
+    }
+    lastCanonicalIndex = canonicalIndex
+  }
+
+  pushEmptyRequiredSectionErrors(lines, visible, errors)
+
+  const tasks = parsePlanTasks(content)
+  if (tasks.length === 0) {
+    errors.push({ code: "no_numbered_tasks", message: "Plan has no numbered tasks" })
+  }
+  appendMissingSubfieldErrors(lines, tasks, headings, errors)
+
+  return { ok: errors.length === 0, errors }
 }

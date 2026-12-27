@@ -71,4 +71,19 @@ describe("Oracle interview Seraph handoff artifact (Item 8)", () => {
     expect(source).not.toMatch(/visually confirm/i)
     expect(source).not.toMatch(/ask user to verify/i)
   })
+  test("never self-consults Oracle; reviewer roles stay with the review-work panel", () => {
+    //#given the interview-mode source file
+    const source = readFileSync(
+      join(REPO_ROOT, "src/agents/definitions/oracle/interview-mode.ts"),
+      "utf8",
+    )
+
+    //#when scanned for a self-spawn of the Oracle agent
+    //#then no Oracle consultation subagent spawn exists, the review-work panel is named,
+    //#and the Seraph handoff artifact remains intact
+    expect(source).not.toContain('agent="oracle"')
+    expect(source).not.toMatch(/Oracle Consultation/)
+    expect(source).toMatch(/review-work panel/)
+    expect(ORACLE_INTERVIEW_MODE).toMatch(/Seraph Handoff/i)
+  })
 })

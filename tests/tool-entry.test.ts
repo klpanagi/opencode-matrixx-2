@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { buildConformantPlan } from "./fixtures/plan-contract/conformant"
 
 describe("tool-entry (issue #158)", () => {
   test("re-exports plan tool factories", async () => {
@@ -28,7 +29,7 @@ describe("tool-entry (issue #158)", () => {
     const name = `tool-entry-${process.pid}-${Date.now()}.md`
     const res = String(
       await tool.execute(
-        { filePath: `/tmp/tool-entry-test/.matrixx/plans/${name}`, content: "# hi\n" },
+        { filePath: `/tmp/tool-entry-test/.matrixx/plans/${name}`, content: buildConformantPlan({ title: "# hi" }) },
         { directory: "/tmp/tool-entry-test", sessionID: "ses_test" } as never,
       ),
     )

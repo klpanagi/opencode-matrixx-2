@@ -11,6 +11,7 @@ import {
   parseMetadataComment,
 } from "../../../src/features/mission-state"
 import { createPlanCreateTool } from "../../../src/tools/plan/plan-create"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 
 const TEST_ABORT = new AbortController()
 
@@ -78,7 +79,9 @@ describe("plan_create validation + size cap", () => {
 
   test("keeps a successfully created plan within the byte cap (readable by plan_read)", async () => {
     //#given content comfortably under the cap
-    const content = `# Small\n\n${"y".repeat(MAX_PLAN_FILE_BYTES - 2000)}`
+    const content = buildConformantPlan({
+      sectionBodies: { Context: "y".repeat(MAX_PLAN_FILE_BYTES - 4000) },
+    })
     const createTool = createPlanCreateTool()
     const planPath = join(testDir, ".matrixx/plans/roundtrip-plan.md")
 
@@ -94,16 +97,12 @@ describe("plan_create validation + size cap", () => {
 
   test("stores SSOT progress metadata (numbered-only, indented boxes ignored)", async () => {
     //#given a plan whose indented box would diverge from the SSOT numbered-only count
-    const content = [
-      "# Contract Plan",
-      "",
-      "## TODOs",
-      "- [x] 1. First task",
-      "- [ ] 2. Second task",
-      "- [ ] 3. Third task",
-      "  - [x] 3.1 nested box must not count",
-      "",
-    ].join("\n")
+    const content = buildConformantPlan({
+      title: "# Contract Plan",
+      tasks: ["First task", "Second task", "Third task"],
+    })
+      .replace("- [ ] 1. First task", "- [x] 1. First task")
+      .replace("- [ ] 3. Third task", "- [ ] 3. Third task\n  - [x] 3.1 nested box must not count")
     const expected = countPlanProgressFromContent(content)
     const createTool = createPlanCreateTool()
 
@@ -125,7 +124,7 @@ describe("plan_create validation + size cap", () => {
     expect(stored?.todoCompleted).toBe(1)
   })
 
-  test("drifted content succeeds WITH warnings (WARN-first, non-blocking)", async () => {
+  test("drifted content rejects with plan_contract_violation and writes nothing", async () => {
     //#given a minimal plan missing the canonical sections
     const content = "# Drifted\n\n- [ ] 1. Something\n"
     const createTool = createPlanCreateTool()
@@ -135,17 +134,34 @@ describe("plan_create validation + size cap", () => {
       await createTool.execute({ filePath: ".matrixx/plans/drifted-plan.md", content }, testContext(testDir)),
     )
 
-    //#then success, warnings surfaced, and the file is still persisted
-    expect(res.success).toBe(true)
-    expect(res.error).toBeUndefined()
-    expect(Array.isArray(res.warnings)).toBe(true)
-    expect(res.warnings.length).toBeGreaterThan(0)
-    expect(existsSync(join(testDir, ".matrixx/plans/drifted-plan.md"))).toBe(true)
+    //#then the strict contract rejects it with structured errors and nothing persists
+    expect(res.success).toBeUndefined()
+    expect(res.error).toBe("plan_contract_violation")
+    expect(typeof res.message).toBe("string")
+    expect(Array.isArray(res.errors)).toBe(true)
+    expect(res.errors.length).toBeGreaterThan(0)
+    expect(existsSync(join(testDir, ".matrixx/plans/drifted-plan.md"))).toBe(false)
+  })
+
+  test("missing Review Focus rejects with plan_contract_violation and writes nothing", async () => {
+    //#given conformant content with the Review Focus section removed
+    const content = buildConformantPlan().replace("## Review Focus\n\nBody content.\n\n", "")
+    const createTool = createPlanCreateTool()
+
+    //#when create
+    const res = JSON.parse(
+      await createTool.execute({ filePath: ".matrixx/plans/no-review-plan.md", content }, testContext(testDir)),
+    )
+
+    //#then the violation names Review Focus and nothing is written
+    expect(res.error).toBe("plan_contract_violation")
+    expect(res.errors.some((e: { message: string }) => e.message.includes("Review Focus"))).toBe(true)
+    expect(existsSync(join(testDir, ".matrixx/plans/no-review-plan.md"))).toBe(false)
   })
 
   test("grandfathered content lacking front-matter is not rejected", async () => {
     //#given legacy plan content with no YAML front-matter
-    const content = "# Legacy\n\n## TODOs\n- [ ] 1. Legacy task\n"
+    const content = buildConformantPlan({ title: "# Legacy" })
     const createTool = createPlanCreateTool()
 
     //#when create
