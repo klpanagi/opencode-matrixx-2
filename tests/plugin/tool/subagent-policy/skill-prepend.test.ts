@@ -1,6 +1,10 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
-import { applySkillPrepend, readLoadSkills } from "../../../../src/plugin/tool/subagent-policy/skill-prepend"
+import {
+  applySkillPrepend,
+  readLoadSkills,
+  type SkillResolverFn,
+} from "../../../../src/plugin/tool/subagent-policy/skill-prepend"
 
 function fakeResolver(map: Record<string, string>) {
   return (skills: string[], _options: unknown) => {
@@ -91,5 +95,29 @@ describe("applySkillPrepend", () => {
     //#then
     expect(args.prompt).toBe("keep me")
     expect(args).not.toHaveProperty("load_skills")
+  })
+})
+
+describe("applySkillPrepend disabledSkills plumbing", () => {
+  test("forwards disabledSkills to the resolver options", () => {
+    //#given a delegation with a disabled-skill set
+    const seen: Array<{ browserProvider?: unknown; disabledSkills?: Set<string> }> = []
+    const disabledSkills = new Set(["tdd-enforcer"])
+    const resolver: SkillResolverFn = (_skills, options) => {
+      seen.push(options)
+      return { content: "<TDD/>", error: null }
+    }
+    const args: Record<string, unknown> = {
+      agent: "mouse-source",
+      prompt: "do the thing",
+      load_skills: ["tdd-enforcer"],
+    }
+
+    //#when
+    applySkillPrepend(args, resolver, { disabledSkills })
+
+    //#then the resolver receives the exact disabledSkills set
+    expect(seen).toEqual([{ disabledSkills }])
+    expect(seen[0].disabledSkills).toBe(disabledSkills)
   })
 })

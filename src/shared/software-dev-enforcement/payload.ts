@@ -22,8 +22,8 @@ export interface SoftwareDevEnforcementResult {
  * orchestrator vs executor).
  *
  * Decision table (spec section 4):
- * - orchestrator target (morpheus/keymaker/niobe/oracle) -> FULL software-dev template.
- * - Mouse + code-writing category (source) -> SUBSET: missing tdd-enforcer/git-master
+ * - orchestrator target (default morpheus/niobe, config-overridable) -> FULL software-dev template.
+ * - code-writing executor target (mouse-<category>, sati→construct) -> SUBSET: missing tdd-enforcer/git-master
  *   templates only, never full. Caller-present skills dedupe by name.
  * - anything else -> undefined, no payload.
  *

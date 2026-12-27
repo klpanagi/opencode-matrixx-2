@@ -25,6 +25,20 @@ function defaultModelForAgent(pluginConfig: MatrixxConfig, agentId: string): str
   return resolution?.model
 }
 
+function resolveDisabledSkills(pluginConfig: MatrixxConfig): Set<string> {
+  const disabledSkills = new Set<string>(pluginConfig.disabled_skills ?? [])
+  // Mirror agent-config-handler.ts: matrixx-self-config is opt-in and
+  // tdd-enforcer is disabled by config, so both must be excluded everywhere
+  // (including subagent skill resolution and software-dev enforcement).
+  if (pluginConfig.matrixx_self_config?.enabled !== true) {
+    disabledSkills.add("matrixx-self-config")
+  }
+  if (!isTddEnforcerEnabled(pluginConfig.tdd_enforcer)) {
+    disabledSkills.add("tdd-enforcer")
+  }
+  return disabledSkills
+}
+
 export function buildSubagentPolicyDeps(pluginConfig: MatrixxConfig): SubagentPolicyDeps {
   const userDowngrades: Record<string, Record<string, string>> = {}
   for (const [category, entry] of Object.entries(pluginConfig.categories ?? {})) {
@@ -32,6 +46,7 @@ export function buildSubagentPolicyDeps(pluginConfig: MatrixxConfig): SubagentPo
       userDowngrades[category] = entry.complexity_downgrades
     }
   }
+  const enforcement = resolveSoftwareDevEnforcement(pluginConfig.softwareDevEnforcement)
   return {
     complexity: {
       downgrades: pluginConfig.complexityDowngrades,
@@ -39,6 +54,10 @@ export function buildSubagentPolicyDeps(pluginConfig: MatrixxConfig): SubagentPo
       defaultModelFor: (agentId: string) => defaultModelForAgent(pluginConfig, agentId),
     },
     tddEnabled: isTddEnforcerEnabled(pluginConfig.tdd_enforcer),
-    enforcementMode: resolveSoftwareDevEnforcement(pluginConfig.softwareDevEnforcement).mode,
+    enforcementMode: enforcement.mode,
+    enabled: enforcement.enabled,
+    disabledSkills: resolveDisabledSkills(pluginConfig),
+    browserProvider: pluginConfig.browser_automation_engine?.provider ?? "playwright",
+    softwareDevEnforcement: enforcement,
   }
 }

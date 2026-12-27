@@ -125,10 +125,9 @@ describe("tool.execute.before — precomputed wave tables", () => {
     expect(ran).not.toContain("rtkBashRewriter")
   })
 
-  test("wave-3 runs serially in documented order with subagentPolicy before softwareDevEnforcement", async () => {
+  test("wave-3 runs serially in documented order with subagentPolicy last", async () => {
     //#given
     const order: string[] = []
-    let backgroundSeenByEnforcement: boolean | undefined
     const hooks = {
       oracleMdOnly: {
         "tool.execute.before": async () => {
@@ -160,20 +159,15 @@ describe("tool.execute.before — precomputed wave tables", () => {
           order.push("niobeHook")
         },
       },
-      softwareDevEnforcement: {
-        "tool.execute.before": async (
-          _input: unknown,
-          output: { args: Record<string, unknown> },
-        ) => {
-          order.push("softwareDevEnforcement")
-          backgroundSeenByEnforcement = Object.hasOwn(output.args, "background")
-        },
-      },
     } as unknown as CreatedHooks
     const handler = createToolExecuteBeforeHandler({
       ctx: createCtx(),
       hooks,
-      subagentPolicy: { log: () => {} },
+      subagentPolicy: {
+        log: (message: string) => {
+          if (message.includes("stripped background affordance")) order.push("subagentPolicy")
+        },
+      },
     })
     const input = { tool: "subagent", sessionID: "ses_wave3", callID: "call_wave3" }
     const output = { args: { prompt: "do it", background: true } as Record<string, unknown> }
@@ -190,9 +184,8 @@ describe("tool.execute.before — precomputed wave tables", () => {
       "oracleMdOnly",
       "mouseNotepad",
       "niobeHook",
-      "softwareDevEnforcement",
+      "subagentPolicy",
     ])
-    expect(backgroundSeenByEnforcement).toBe(false)
     expect("background" in output.args).toBe(false)
   })
 
@@ -231,11 +224,6 @@ describe("tool.execute.before — precomputed wave tables", () => {
           order.push("niobeHook")
         },
       },
-      softwareDevEnforcement: {
-        "tool.execute.before": async () => {
-          order.push("softwareDevEnforcement")
-        },
-      },
     } as unknown as CreatedHooks
     const handler = createToolExecuteBeforeHandler({ ctx: createCtx(), hooks })
     const input = { tool: "bash", sessionID: "ses_wave3_stop", callID: "call_wave3_stop" }
@@ -250,7 +238,6 @@ describe("tool.execute.before — precomputed wave tables", () => {
     expect(order).not.toContain("bashFileReadGuard")
     expect(order).not.toContain("mouseNotepad")
     expect(order).not.toContain("niobeHook")
-    expect(order).not.toContain("softwareDevEnforcement")
   })
 
   test("preexistingMessage captured after wave 2 is merged after wave 3", async () => {

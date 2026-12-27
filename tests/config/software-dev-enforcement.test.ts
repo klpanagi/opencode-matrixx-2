@@ -24,6 +24,7 @@ describe("softwareDevEnforcement schema defaults", () => {
     expect(result.enabled).toBe(true)
     expect(result.enforceOnContinuations).toBe(true)
     expect(result.mode).toBe("failClosed")
+    expect(result.orchestrators).toEqual(["morpheus", "niobe"])
     expect(result.orchestrators).toEqual([...SOFTWARE_DEV_ENFORCEMENT_DEFAULT_ORCHESTRATORS])
     expect(result.executorsSubset).toEqual([...SOFTWARE_DEV_ENFORCEMENT_DEFAULT_EXECUTORS_SUBSET])
   })
@@ -103,14 +104,15 @@ describe("softwareDevEnforcement precedence", () => {
 })
 
 describe("software-dev resolved-target helpers", () => {
-  test("morpheus/keymaker/niobe/oracle match the default orchestrator set case-insensitively", () => {
-    //#when
-    const matched = ["morpheus", "KEYMAKER", "Niobe", "oracle"].map((name) =>
+  test("default orchestrators are morpheus + niobe only (keymaker/oracle excluded)", () => {
+    //#given the default orchestrator set
+    //#when each candidate is classified
+    const matched = ["morpheus", "NIOBE", "keymaker", "oracle"].map((name) =>
       isSoftwareDevOrchestratorTarget(name),
     )
 
-    //#then
-    expect(matched).toEqual([true, true, true, true])
+    //#then only morpheus and niobe match, case-insensitively
+    expect(matched).toEqual([true, true, false, false])
   })
 
   test("custom orchestrators list redefines the full-template set", () => {
@@ -126,13 +128,19 @@ describe("software-dev resolved-target helpers", () => {
     expect(oracle).toBe(true)
   })
 
-  test("executor helper matches mouse only", () => {
+  test("executor helper matches code-writing mouse-* workers and sati only", () => {
     //#when
-    const mouse = isSoftwareDevExecutorTarget("mouse")
+    const mouseSource = isSoftwareDevExecutorTarget("mouse-source")
+    const sati = isSoftwareDevExecutorTarget("sati")
+    const plainMouse = isSoftwareDevExecutorTarget("mouse")
+    const transmission = isSoftwareDevExecutorTarget("mouse-transmission")
     const oracle = isSoftwareDevExecutorTarget("oracle")
 
     //#then
-    expect(mouse).toBe(true)
+    expect(mouseSource).toBe(true)
+    expect(sati).toBe(true)
+    expect(plainMouse).toBe(false)
+    expect(transmission).toBe(false)
     expect(oracle).toBe(false)
   })
 })

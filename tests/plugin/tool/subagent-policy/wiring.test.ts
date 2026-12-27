@@ -23,6 +23,10 @@ function subagentInput() {
   return { tool: "subagent", sessionID: "ses_parent", callID: "call_1" }
 }
 
+function noEnforcement() {
+  return { content: undefined, error: null }
+}
+
 describe("wired subagent policy (production deps)", () => {
   test("explicit model downgraded on trivial prompt", () => {
     //#given
@@ -36,8 +40,9 @@ describe("wired subagent policy (production deps)", () => {
       } as Record<string, unknown>,
     }
 
-    //#when
-    applySubagentPolicy(subagentInput(), output, deps)
+    //#when (enforcement stubbed: the fixture disables tdd_enforcer, which
+    // blocks code-shaped delegations in the merged software-dev enforcement)
+    applySubagentPolicy(subagentInput(), output, { ...deps, enforcementResolver: noEnforcement })
 
     //#then
     expect(output.args.model).toBe("cheap/model")
@@ -149,5 +154,64 @@ describe("wired subagent policy (production deps)", () => {
 
     //#then
     expect(output.args.model).toBe("global-cheap/model")
+  })
+})
+
+describe("buildSubagentPolicyDeps config plumbing", () => {
+  test("disabledSkills mirrors agent-config-handler (disabled_skills + opt-in self-config + tdd opt-out)", () => {
+    //#given the fixture disables tdd_enforcer and leaves matrixx-self-config opt-out
+    const defaults = buildSubagentPolicyDeps(configWith({}))
+
+    //#then both derived disabled entries are present
+    expect(defaults.disabledSkills?.has("matrixx-self-config")).toBe(true)
+    expect(defaults.disabledSkills?.has("tdd-enforcer")).toBe(true)
+
+    //#given explicit disabled_skills plus opt-ins enabled
+    const enabled = buildSubagentPolicyDeps(
+      configWith({
+        disabled_skills: ["software-dev"],
+        tdd_enforcer: { enabled: true },
+        matrixx_self_config: { enabled: true },
+      }),
+    )
+
+    //#then config disabled_skills are kept and derived entries drop out
+    expect(enabled.disabledSkills?.has("software-dev")).toBe(true)
+    expect(enabled.disabledSkills?.has("matrixx-self-config")).toBe(false)
+    expect(enabled.disabledSkills?.has("tdd-enforcer")).toBe(false)
+  })
+
+  test("passes resolved softwareDevEnforcement config, enabled switch and browserProvider", () => {
+    //#given a plugin config with enforcement overrides and a browser provider
+    const deps = buildSubagentPolicyDeps(
+      configWith({
+        browser_automation_engine: { provider: "agent-browser" },
+        softwareDevEnforcement: {
+          enabled: false,
+          mode: "autoAppend",
+          orchestrators: ["oracle"],
+        },
+      }),
+    )
+
+    //#then resolved fields flow into the policy deps
+    expect(deps.softwareDevEnforcement?.orchestrators).toEqual(["oracle"])
+    expect(deps.softwareDevEnforcement?.mode).toBe("autoAppend")
+    expect(deps.softwareDevEnforcement?.enabled).toBe(false)
+    expect(deps.enabled).toBe(false)
+    expect(deps.enforcementMode).toBe("autoAppend")
+    expect(deps.browserProvider).toBe("agent-browser")
+  })
+
+  test("defaults softwareDevEnforcement and browserProvider when absent", () => {
+    //#given an empty softwareDevEnforcement block (configWith otherwise disables tdd)
+    const deps = buildSubagentPolicyDeps(configWith({ softwareDevEnforcement: {} }))
+
+    //#then defaults resolve to morpheus+niobe, enabled, failClosed and playwright
+    expect(deps.softwareDevEnforcement?.orchestrators).toEqual(["morpheus", "niobe"])
+    expect(deps.softwareDevEnforcement?.enabled).toBe(true)
+    expect(deps.enabled).toBe(true)
+    expect(deps.enforcementMode).toBe("failClosed")
+    expect(deps.browserProvider).toBe("playwright")
   })
 })

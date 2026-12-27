@@ -3,9 +3,7 @@ import { z } from "zod"
 /** Default orchestrator set receiving the FULL software-dev template (spec §3.1). */
 export const SOFTWARE_DEV_ENFORCEMENT_DEFAULT_ORCHESTRATORS = [
   "morpheus",
-  "keymaker",
   "niobe",
-  "oracle",
 ] as const
 
 /** Default Mouse subset for code-writing delegations (spec §5.2). MUST never contain software-dev. */
@@ -21,7 +19,7 @@ export type SoftwareDevEnforcementMode = z.infer<typeof SoftwareDevEnforcementMo
 export const SoftwareDevEnforcementConfigSchema = z.object({
   /** Master kill-switch. enabled=false exempts everything including source. Default true (fail-closed). */
   enabled: z.boolean().default(true),
-  /** Redefines the full-template orchestrator set. Default [morpheus,keymaker,niobe,oracle]. */
+  /** Redefines the full-template orchestrator set. Default [morpheus,niobe]. */
   orchestrators: z
     .array(z.string())
     .default([...SOFTWARE_DEV_ENFORCEMENT_DEFAULT_ORCHESTRATORS]),

@@ -1,4 +1,8 @@
-import type { SoftwareDevEnforcementMode } from "../../../config/schema"
+import type {
+  BrowserAutomationProvider,
+  SoftwareDevEnforcementConfigInput,
+  SoftwareDevEnforcementMode,
+} from "../../../config/schema"
 import { stripBackgroundArgs } from "./background-strip"
 import type { ComplexityRewriteDeps } from "./complexity-rewrite"
 import { applyComplexityRewrite } from "./complexity-rewrite"
@@ -14,6 +18,8 @@ export {
   applySubagentEnforcement,
   applyTddGate,
   codeWritingCategoryForAgent,
+  resolveEnforcementTarget,
+  SUBAGENT_POLICY_BLOCKED_ERROR_CODE,
   SubagentPolicyError,
   TDD_ENFORCER_SKILL,
   TDD_REQUIRED_ERROR_CODE,
@@ -27,6 +33,13 @@ export interface SubagentPolicyDeps {
   enforcementResolver?: EnforcementResolverFn
   tddEnabled?: boolean
   enforcementMode?: SoftwareDevEnforcementMode
+  /** Master switch (softwareDevEnforcement.enabled). */
+  enabled?: boolean
+  /** Skills excluded from skill resolution and blocked by software-dev enforcement. */
+  disabledSkills?: Set<string>
+  browserProvider?: BrowserAutomationProvider
+  /** Resolved softwareDevEnforcement config (orchestrators, executorsSubset, mode, enabled). */
+  softwareDevEnforcement?: SoftwareDevEnforcementConfigInput | null
   log?: (message: string, data?: unknown) => void
 }
 
@@ -40,7 +53,16 @@ export function applySubagentPolicy(
   if (!args || typeof args !== "object") return
   applyTddGate(args, { tddEnabled: deps.tddEnabled, mode: deps.enforcementMode })
   stripBackgroundArgs(args, deps.log)
-  const loadSkills = applySkillPrepend(args, deps.skillResolver)
+  const loadSkills = applySkillPrepend(args, deps.skillResolver, {
+    disabledSkills: deps.disabledSkills,
+  })
   applyComplexityRewrite(args, deps.complexity, loadSkills)
-  applySubagentEnforcement(args, loadSkills, deps.enforcementResolver)
+  applySubagentEnforcement(args, loadSkills, {
+    resolver: deps.enforcementResolver,
+    enforcement: deps.softwareDevEnforcement,
+    enabled: deps.enabled,
+    mode: deps.enforcementMode,
+    disabledSkills: deps.disabledSkills,
+    browserProvider: deps.browserProvider,
+  })
 }

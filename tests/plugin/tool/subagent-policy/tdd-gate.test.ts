@@ -161,7 +161,9 @@ describe("applyTddGate failClosed (default)", () => {
     //#when / #then
     for (const agent of agents) {
       const args: Record<string, unknown> = { agent, prompt: "summarize" }
-      expect(() => applySubagentPolicy(subagentInput(), { args })).not.toThrow()
+      expect(() =>
+        applySubagentPolicy(subagentInput(), { args }, { enforcementResolver: noEnforcement }),
+      ).not.toThrow()
       expect(args).toEqual({ agent, prompt: "summarize" })
     }
   })

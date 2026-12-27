@@ -1,9 +1,17 @@
-import type { SoftwareDevEnforcementMode } from "../../../config/schema"
+import type {
+  BrowserAutomationProvider,
+  SoftwareDevEnforcementConfigInput,
+  SoftwareDevEnforcementMode,
+} from "../../../config/schema"
 import {
   isCodeWritingPrompt,
   SOFTWARE_DEV_ENFORCEMENT_MARKER,
-} from "../../../hooks/software-dev-enforcement/constants"
+} from "../../../shared/software-dev-enforcement/constants"
 import { resolveSoftwareDevEnforcementContent } from "../../../shared/software-dev-enforcement/payload"
+import {
+  isSoftwareDevOrchestratorTarget,
+  SATI_EXECUTOR_CATEGORY,
+} from "../../../shared/software-dev-enforcement/targets"
 import { isCodeWritingCategory } from "../../../shared/subagent/delegation-constants"
 import { mouseCategoryFor } from "./complexity-rewrite"
 import { LOAD_SKILLS_KEY, readLoadSkills } from "./skill-prepend"
@@ -12,6 +20,9 @@ export type EnforcementResolverFn = typeof resolveSoftwareDevEnforcementContent
 
 export const TDD_ENFORCER_SKILL = "tdd-enforcer"
 export const TDD_REQUIRED_ERROR_CODE = "tdd_required"
+export const SUBAGENT_POLICY_BLOCKED_ERROR_CODE = "subagent_policy_blocked"
+
+const SATI_AGENT = "sati"
 
 export interface SubagentPolicyDenial {
   error: string
@@ -102,22 +113,124 @@ export function applyTddGate(
   )
 }
 
+export type EnforcementTargetKind = "orchestrator" | "executor"
+
+export interface EnforcementTarget {
+  /** Normalized agent name passed to the payload resolver. */
+  target: string
+  kind: EnforcementTargetKind
+  category?: string
+}
+
+export interface EnforcementDeps {
+  resolver?: EnforcementResolverFn
+  /** Resolved or raw softwareDevEnforcement config. */
+  enforcement?: SoftwareDevEnforcementConfigInput | null
+  /** Master switch (softwareDevEnforcement.enabled) override. */
+  enabled?: boolean
+  /** Enforcement mode override (already resolved into deps.enforcementMode). */
+  mode?: SoftwareDevEnforcementMode
+  disabledSkills?: Set<string>
+  browserProvider?: BrowserAutomationProvider
+}
+
+/**
+ * Resolve the software-dev enforcement target for a raw subagent `agent` arg.
+ *
+ * - orchestrators (morpheus + niobe by default, config-overridable) -> full template.
+ * - real code-writing executors (`mouse-<category>` via `mouseCategoryFor`,
+ *   `sati` -> `construct`) -> executor subset.
+ * - everything else (read-only, oracle/keymaker, plan, plain mouse,
+ *   transmission) -> undefined.
+ */
+export function resolveEnforcementTarget(
+  agent: string | undefined,
+  enforcement?: SoftwareDevEnforcementConfigInput | null,
+): EnforcementTarget | undefined {
+  if (typeof agent !== "string") return undefined
+  const normalized = agent.trim().toLowerCase()
+  if (normalized === "") return undefined
+  if (isSoftwareDevOrchestratorTarget(normalized, enforcement)) {
+    return { target: normalized, kind: "orchestrator" }
+  }
+  const category = mouseCategoryFor(normalized)
+  if (category && isCodeWritingCategory(category)) {
+    return { target: normalized, category, kind: "executor" }
+  }
+  if (normalized === SATI_AGENT) {
+    return { target: SATI_AGENT, category: SATI_EXECUTOR_CATEGORY, kind: "executor" }
+  }
+  return undefined
+}
+
+function effectiveEnforcement(deps: EnforcementDeps): SoftwareDevEnforcementConfigInput {
+  const base = deps.enforcement ?? {}
+  return {
+    ...base,
+    ...(deps.enabled === undefined ? {} : { enabled: deps.enabled }),
+    ...(deps.mode === undefined ? {} : { mode: deps.mode }),
+  }
+}
+
+function blockedRemediation(error: string): Record<string, unknown> | undefined {
+  const disabledSkill = error.match(/skill "([^"]+)" is disabled via disabled_skills/)
+  if (disabledSkill) {
+    return { disabled_skills: [disabledSkill[1]] }
+  }
+  if (error.includes('requires load_skills to include "tdd-enforcer"')) {
+    return { load_skills: [TDD_ENFORCER_SKILL] }
+  }
+  const notFound = error.match(/^Skills not found: ([^.]+)\. Available:/)
+  if (notFound) {
+    return { load_skills: notFound[1].split(",").map((name) => name.trim()).filter(Boolean) }
+  }
+  return undefined
+}
+
+/**
+ * Single subagent-policy enforcement pass (replaces the deleted legacy
+ * subagent tool hook).
+ *
+ * - Executor targets require a code-writing prompt shape; orchestrators do not
+ *   (preserved from the legacy hook distinction).
+ * - Resolver errors (explicit disabled_skills block, failClosed missing
+ *   tdd-enforcer, unavailable skill) fail closed BEFORE spawn via a structured
+ *   SubagentPolicyError (`subagent_policy_blocked`) — never as prompt text.
+ * - Resolver content is prepended once inside a system-reminder wrapper;
+ *   the marker dedupes repeated passes.
+ * - `enabled=false` yields null content/error from the payload (no mutation)
+ *   unless an explicit disabled_skills entry fails closed.
+ */
 export function applySubagentEnforcement(
   args: Record<string, unknown>,
   loadSkills: string[] = [],
-  resolver: EnforcementResolverFn = resolveSoftwareDevEnforcementContent,
+  deps: EnforcementDeps = {},
 ): boolean {
   const agent = args.agent
   if (typeof agent !== "string") return false
-  const category = mouseCategoryFor(agent)
-  if (!category || !isCodeWritingCategory(category)) return false
   const prompt = args.prompt
   if (typeof prompt !== "string" || prompt === "") return false
   if (prompt.includes(SOFTWARE_DEV_ENFORCEMENT_MARKER)) return false
-  if (!isCodeWritingPrompt(prompt)) return false
-  const result = resolver("mouse", category, loadSkills, {})
-  const payload = result.content ?? result.error ?? undefined
-  if (!payload) return false
-  args.prompt = `<system-reminder>${SOFTWARE_DEV_ENFORCEMENT_MARKER}\n${payload}</system-reminder>\n${prompt}`
+
+  const enforcement = effectiveEnforcement(deps)
+  const target = resolveEnforcementTarget(agent, enforcement)
+  if (!target) return false
+  if (target.kind === "executor" && !isCodeWritingPrompt(prompt)) return false
+
+  const resolver = deps.resolver ?? resolveSoftwareDevEnforcementContent
+  const result = resolver(target.target, target.category, loadSkills, {
+    enforcement,
+    disabledSkills: deps.disabledSkills,
+    browserProvider: deps.browserProvider,
+  })
+  if (result.error) {
+    throw new SubagentPolicyError(
+      SUBAGENT_POLICY_BLOCKED_ERROR_CODE,
+      result.error,
+      blockedRemediation(result.error),
+    )
+  }
+  if (!result.content) return false
+  args.prompt = `<system-reminder>${SOFTWARE_DEV_ENFORCEMENT_MARKER}\n${result.content}</system-reminder>\n${prompt}`
   return true
 }
