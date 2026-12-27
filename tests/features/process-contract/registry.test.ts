@@ -72,9 +72,9 @@ describe("process-contract constants", () => {
     expect([...modeIds]).toEqual(expected)
   })
 
-  test("does not expose quality-assurance as a process mode", () => {
-    //#given the retired quality-assurance command id
-    const retired = "quality-assurance"
+  test("does not expose the retired quality command as a process mode", () => {
+    //#given the retired quality command id
+    const retired = ["quality", "assurance"].join("-")
 
     //#when checking the mode id list and registry
     const modeIds: readonly string[] = PROCESS_MODE_IDS
@@ -282,14 +282,15 @@ describe("COMMAND_MODE_MAP", () => {
     expect(actual).toEqual(expected)
   })
 
-  test("omits loop controls and quality-assurance from the map", () => {
+  test("omits loop controls and the retired quality command from the map", () => {
     //#given non-mode-initiating commands
+    const retired = ["quality", "assurance"].join("-")
     const omitted = [
       "stop-continuation",
       "cancel-loop",
       "end-redpill",
       "completion-review",
-      "quality-assurance",
+      retired,
     ]
 
     //#when checking the command map

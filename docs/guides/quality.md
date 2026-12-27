@@ -358,16 +358,15 @@ The `review-work` skill orchestrates six parallel reviewers. All six must pass f
 
 The `quality-gate` skill is the mandatory verification policy after any code change: identify changed files (`git diff --name-only`), run the full CI suite (`bun run test`: lint, typecheck, isolated tests, build), and read the output before reporting done. The `quality-gate` hook, by contrast, is a pure non-blocking check that performs no verification itself; formatting belongs to OpenCode's native formatter pipeline. Verification is your job, backed by the skill.
 
-### /quality-audit and /quality-assurance
+### /quality-audit
 
-Two commands sit on top of the gate:
+One command sits on top of the gate:
 
 | Command | What it does |
 |---|---|
-| `/quality-audit [--scope=file\|module\|project] [--target=<path>]` | Read-only, graded report. Runs typecheck, lint, `bun test` with mock-heavy isolation, the silent-failure scanner, and conditional domain validators; computes a deterministic grade (A to F) from tool exit codes only. Advisory: it never gates CI or fails a build. Writes `.matrixx/quality/<scope>-<timestamp>.md` plus a `.json` sidecar |
-| `/quality-assurance [--target-grade=B] [--max-iterations=3]` | A bounded oracle-smith-tdd loop: audit baseline → Oracle delta-plan → smith gate → TDD implement → re-audit. Stops when the target grade is met, the grade stops moving, or the iteration cap (default 3) hits. Only the TDD-implement step may edit source, strictly inside `--scope`/`--target` |
+| `/quality-audit [--scope=file\|module\|project] [--target=<path>]` | Read-only, graded report. Runs the shared definition-of-done gate (default `bun run test`), typecheck, lint, the silent-failure scanner, conditional domain validators, and requires `lsp_diagnostics` clean (0 errors); computes a deterministic grade (A to F) from tool exit codes only. Advisory: it never gates CI or fails a build. Writes `.matrixx/quality/<scope>-<timestamp>.md` plus a `.json` sidecar |
 
-Both commands forbid plan mutation, staging, and network access, and both treat low grades as advisory rather than blocking.
+The command forbids plan mutation, staging, and network access, and treats low grades as advisory rather than blocking.
 
 ### Worked TDD example
 
@@ -460,6 +459,6 @@ Plus RED-first proof: the failing-test excerpt from before implementation and th
 ## Related
 
 - [Debugging](debugging.md): when tests fail and you need to find out why
-- [Commands reference](../reference/commands.md): `/bdd-pipeline`, `/quality-audit`, `/quality-assurance` argument details
+- [Commands reference](../reference/commands.md): `/bdd-pipeline`, `/quality-audit` argument details
 - [Agents reference](../reference/agents.md): Oracle, Morpheus, Sati, and the `sentinel` security agent
 - [Configuration reference](../reference/configuration.md): `tdd_enforcer`, `softwareDevEnforcement`, and `tool_gating.bdd_tools` keys

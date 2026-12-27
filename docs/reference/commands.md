@@ -45,7 +45,6 @@ Built-ins are registered in `src/features/builtin-commands/commands.ts` and vali
 |---|---|
 | `/bdd-pipeline` | Full BDD pipeline from a single `.feature` file |
 | `/quality-audit` | Read-only deterministic quality audit with a graded report |
-| `/quality-assurance` | Bounded loop that drives quality to a target grade |
 | `/security-audit` | Read-only scoped security audit (advisory only) |
 | `/bug-hunt` | Read-only evidence-graded defect hunt (E0-E3 tiers) |
 | `/bug-fix` | Candidate-patch pipeline over a bug-hunt run |
@@ -245,7 +244,7 @@ The feature path is required; `--force` overwrites existing outputs.
 
 ### `/quality-audit`
 
-Read-only deterministic quality audit with a graded report. It measures and reports; it changes nothing.
+Read-only deterministic quality audit with a graded report. It measures and reports; it changes nothing. It runs the shared definition-of-done gate (default `bun run test`) and requires clean `lsp_diagnostics` (0 errors).
 
 ```
 /quality-audit --scope=project --target=src/
@@ -255,21 +254,6 @@ Read-only deterministic quality audit with a graded report. It measures and repo
 |---|---|
 | `--scope` | `file`, `module`, or `project` |
 | `--target` | Path to audit |
-
-### `/quality-assurance`
-
-Drive quality to a target grade through a bounded oracle-smith-TDD loop.
-
-```
-/quality-assurance --scope=project --target-grade=B --max-iterations=3 --target=src/
-```
-
-| Argument | Description |
-|---|---|
-| `--scope` | `file`, `module`, or `project` |
-| `--target-grade` | Grade to reach (for example `B`) |
-| `--max-iterations=N` | Bound on improvement cycles |
-| `--target` | Path to improve |
 
 ### `/security-audit`
 

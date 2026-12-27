@@ -1,3 +1,15 @@
+import {
+  DEFAULT_DOD_COMMANDS,
+  DOD_DESCRIPTION,
+  resolveDefinitionOfDone,
+} from "../../process-contract"
+
+const DOD = resolveDefinitionOfDone()
+const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
+const DOD_LSP_GATE = DOD.requireLspClean
+  ? "- lsp_diagnostics clean (0 errors) required on files in scope (shared definition-of-done LSP gate); record the raw output as corroborating evidence for the diagnostics dimension."
+  : "- lsp_diagnostics (read-only) for files in scope as corroborating evidence."
+
 export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic quality audit (v1 advisory-only).
 
 ## Usage
@@ -17,8 +29,8 @@ export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic
   provides and record which refspec was used as evidence).
 - Invalid --scope value is a hard error: \`error: invalid --scope '<v>'
   (expected file|module|project)\`, exit 2, no report written.
-- Typo rule: /qualiti-assurance is a typo, no alias. Any unknown /quality-*
-  variant is an error, never an alias or auto-correction.
+- Typo rule: unknown \`/quality-*\` variants are errors, never an alias or
+  auto-correction; there is no alias for any removed quality command.
 - v1 advisory-only: this command never fails the build, never gates CI, only
   reports. Exit-code mapping 0/1/2 reserved: 0 = pass, 1 = warnings, 2 = errors.
 
@@ -33,11 +45,12 @@ export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic
 
 2. **Gather the deterministic read-only inputs.** All gathering is read-only;
    run nothing that mutates source. Collect, in this order:
-   - \`tsc --noEmit\` (typecheck) on the scope.
-   - \`biome check src/\` (lint, src-only).
-   - \`bun test\` with mock-heavy isolation per script/run-ci.sh
-     (isolated runs for mock-heavy entries listed in script/mock-heavy-list.txt,
-     then the catch-all exclusion).
+   - Shared definition-of-done verification gate: \`${DOD_COMMAND}\`.
+     ${DOD_DESCRIPTION}
+   - Per-dimension evidence for the threshold table: typecheck, lint (src-only),
+     and tests (the shared definition-of-done command above with mock-heavy
+     isolation per script/run-ci.sh: isolated runs for mock-heavy entries listed
+     in script/mock-heavy-list.txt, then the catch-all exclusion).
    - silent-failure-scanner on the scope (tool: silent_failure_scan).
      If the scope provides a committed waiver file, pass it as \`waivers\` (never invent a waiver path; never accept one under gitignored \`.matrixx/\`).
    - Conditional validators, ONLY when the scope touches those domains:
@@ -45,7 +58,7 @@ export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic
      market-symbol-validator for market-symbol code,
      staleness-gap-checker for market-data feed samples.
      Skip inapplicable validators as N/A (see threshold table).
-   - lsp_diagnostics (read-only) for files in scope as corroborating evidence.
+   ${DOD_LSP_GATE}
    Record each tool's raw exit code and output as evidence.
 
 3. **Compute the DETERMINISTIC grade from exit codes only.** The grade is a pure
@@ -91,10 +104,10 @@ export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic
    same-basename \`.json\` sidecar together. \`generatedAt\`/timestamp is a
    caller-supplied input — never self-generate it. Report JSON keys: grade
    (A-F), perDimension (one entry per rubric dimension with status + exitCode +
-   evidence), exitCodes map, scope, timestamp/generatedAt (caller-supplied),
-   targetGrade (assurance only), iterations (assurance only). The silent-failures
-   entry MUST also record \`waiverFile\` (or null) plus \`waived\` and \`stale\` counts.
-   Never touch
+   evidence), exitCodes map, scope, timestamp/generatedAt (caller-supplied).
+   The silent-failures entry MUST also record \`waiverFile\` (or null) plus
+   \`waived\` and \`stale\` counts.
+   Never touch the plan file.
 
 6. **Report the paths back to the user.** Give the absolute report path and the
    sidecar path plus the grade and per-dimension exit codes. Do not modify any
