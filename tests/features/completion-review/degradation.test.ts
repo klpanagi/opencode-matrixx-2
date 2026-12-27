@@ -39,7 +39,7 @@ function inputs(overrides: Partial<DeterministicInputs> = {}): DeterministicInpu
 
 describe("plan-level not_scorable gate", () => {
   test("a zero-checkbox plan is not_scorable for all 8 dimensions, not a 1.0", () => {
-    //#given a plan with zero checkbox items, which isComplete reports as complete BY VACUITY
+    //#given a plan with zero checkbox items, which reports isComplete: false with needsTriage: true
     const progress = ZERO_CHECKBOX_PROGRESS
 
     //#when the review evaluates the plan

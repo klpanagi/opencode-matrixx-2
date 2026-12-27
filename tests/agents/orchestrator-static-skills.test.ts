@@ -1,12 +1,11 @@
 /// <reference types="bun-types" />
 
 /**
- * Task 5: orchestrator static injection of the software-dev skill.
+ * Orchestrator static injection of the software-dev skill.
  *
- * morpheus/keymaker/niobe are built via maybeCreate*Config wrappers and oracle
- * via buildOracleAgentConfig — none of them flow through buildAgent, so the
- * static injection lands at those four construction sites through
- * prependStaticSkillTemplates (same mechanic as the buildAgent skills branch).
+ * morpheus and niobe are built via maybeCreate*Config wrappers and receive the
+ * full template through prependStaticSkillTemplates (same mechanic as the
+ * buildAgent skills branch). keymaker and oracle are not static-injected.
  * Mouse (BLOCKED subagent) must never receive the full template.
  */
 
@@ -28,7 +27,7 @@ const FETCH_MODELS = new Set([
 ])
 
 describe("orchestrator static software-dev injection", () => {
-  test("morpheus/keymaker/niobe carry the software-dev template in system", async () => {
+  test("morpheus and niobe carry the software-dev template; keymaker does not", async () => {
     //#given resolved models for all orchestrators
     const fetchSpy = spyOn(shared, "fetchAvailableModels").mockResolvedValue(FETCH_MODELS)
 
@@ -36,16 +35,16 @@ describe("orchestrator static software-dev injection", () => {
       //#when builtin agents are composed with defaults
       const agents = await createBuiltinAgents([], {}, undefined, TEST_DEFAULT_MODEL, undefined, undefined, [], {})
 
-      //#then each orchestrator session-agent system opens with the full template
+      //#then only morpheus and niobe open with the full template
       expect(agents.morpheus.system as string).toContain(MARKER)
-      expect(agents.keymaker.system as string).toContain(MARKER)
       expect(agents.niobe.system as string).toContain(MARKER)
+      expect(agents.keymaker.system as string).not.toContain(MARKER)
     } finally {
       fetchSpy.mockRestore()
     }
   })
 
-  test("oracle carries the software-dev template in system", async () => {
+  test("oracle does not carry the software-dev template in system", async () => {
     //#given the oracle builder with defaults
     //#when the oracle config is built
     const oracle = await buildOracleAgentConfig({
@@ -55,8 +54,8 @@ describe("orchestrator static software-dev injection", () => {
       currentModel: CURRENT_MODEL,
     })
 
-    //#then the full template is prepended
-    expect(oracle.system as string).toContain(MARKER)
+    //#then the static template is not prepended
+    expect(oracle.system as string).not.toContain(MARKER)
   })
 
   test("disabled software-dev leaves orchestrator systems untouched", async () => {
@@ -94,9 +93,10 @@ describe("orchestrator static software-dev injection", () => {
       const mouse = createMouseAgentWithOverrides(undefined, CURRENT_MODEL)
       const agents = await createBuiltinAgents([], {}, undefined, TEST_DEFAULT_MODEL, undefined, undefined, [], {})
 
-      //#then mouse is clean while orchestrators are injected
+      //#then mouse is clean while the injected orchestrators carry the template
       expect(mouse.system as string).not.toContain(MARKER)
       expect(agents.morpheus.system as string).toContain(MARKER)
+      expect(agents.niobe.system as string).toContain(MARKER)
     } finally {
       fetchSpy.mockRestore()
     }

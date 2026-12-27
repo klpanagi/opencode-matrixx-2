@@ -10,7 +10,7 @@
  * proves the ONE distinction a Plan B author will otherwise get wrong:
  *
  *   - `tasks: []` on a NON-degraded manifest  = a real zero-checkbox plan
- *     (score it, but `isComplete` is vacuous).
+ *     (readable, but `needsTriage: true` and `isComplete: false`).
  *   - `tasks` ABSENT on a DEGRADED manifest   = the plan was not read
  *     (do not score; do not treat as complete).
  *
@@ -73,19 +73,19 @@ interface Manifest {
  * - `unreadable` — degraded AND no `tasks` key: the plan could not be read.
  *   Scoring it would invent a perfect score for an unread document.
  * - `score`     — a readable plan, including a genuine zero-checkbox plan.
- *   `vacuous` flags `progress.isComplete` being true only because total === 0.
+ *   `needsTriage` flags a zero-task plan (`isComplete: false`, needs triage).
  */
 function interpretManifest(manifest: Manifest): {
   verdict: "unreadable" | "score"
-  vacuous: boolean
+  needsTriage: boolean
 } {
   // FIRST: is this plan readable at all? Never inferred from task count.
   if (manifest.degraded && !("tasks" in manifest)) {
-    return { verdict: "unreadable", vacuous: false }
+    return { verdict: "unreadable", needsTriage: false }
   }
   const tasks = manifest.tasks ?? []
-  const vacuous = tasks.length === 0 && manifest.progress?.isComplete === true
-  return { verdict: "score", vacuous }
+  const needsTriage = tasks.length === 0 && manifest.progress?.needsTriage === true
+  return { verdict: "score", needsTriage }
 }
 
 /** A real plan with ZERO checkboxes — readable, and genuinely empty. */
@@ -227,7 +227,7 @@ describe("Plan B handoff precondition (Task 26)", () => {
   })
 
   describe("condition 6 — countPlanProgressFromContent is authoritative", () => {
-    test("a zero-checkbox plan reports needsTriage, and isComplete is vacuous", () => {
+    test("a zero-checkbox plan reports needsTriage, and isComplete is false", () => {
       //#given a plan body with zero checkboxes
       const content = ZERO_CHECKBOX_PLAN
 
@@ -237,8 +237,8 @@ describe("Plan B handoff precondition (Task 26)", () => {
       //#then total === 0 makes needsTriage true — "cannot be scored", not "perfect"
       expect(progress.total).toBe(0)
       expect(progress.needsTriage).toBe(true)
-      //#then isComplete is TRUE for the same reason — vacuously complete
-      expect(progress.isComplete).toBe(true)
+      //#then isComplete is FALSE — zero tasks is never complete (RUL-3)
+      expect(progress.isComplete).toBe(false)
     })
   })
 
@@ -259,11 +259,12 @@ describe("Plan B handoff precondition (Task 26)", () => {
       expect(manifest.degraded).toBeUndefined()
       expect("tasks" in manifest).toBe(true)
       expect(manifest.tasks).toEqual([])
-      //#then a consumer scores it — and is told the completeness is vacuous
+      //#then a consumer scores it — and is told it needs triage, never complete
       const reading = interpretManifest(manifest)
       expect(reading.verdict).toBe("score")
-      expect(reading.vacuous).toBe(true)
+      expect(reading.needsTriage).toBe(true)
       expect(manifest.progress?.needsTriage).toBe(true)
+      expect(manifest.progress?.isComplete).toBe(false)
     })
 
     test("ARM B: an ABSENT tasks key on a DEGRADED manifest means unreadable", async () => {
@@ -298,7 +299,7 @@ describe("Plan B handoff precondition (Task 26)", () => {
       const realZeroCheckbox: Manifest = {
         filePath: "real.md",
         tasks: [],
-        progress: { total: 0, completed: 0, remaining: 0, isComplete: true, needsTriage: true },
+        progress: { total: 0, completed: 0, remaining: 0, isComplete: false, needsTriage: true },
       }
       const unreadable: Manifest = {
         filePath: "broken.md",
@@ -319,9 +320,9 @@ describe("Plan B handoff precondition (Task 26)", () => {
       expect(a.verdict).toBe("score")
       expect(b.verdict).toBe("unreadable")
       expect(a.verdict).not.toBe(b.verdict)
-      //#then the only real zero-checkbox plan is the vacuous one
-      expect(a.vacuous).toBe(true)
-      expect(b.vacuous).toBe(false)
+      //#then the only real zero-checkbox plan needs triage
+      expect(a.needsTriage).toBe(true)
+      expect(b.needsTriage).toBe(false)
     })
   })
 })

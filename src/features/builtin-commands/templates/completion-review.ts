@@ -56,8 +56,8 @@ trust. Admitting on \`isComplete\` alone would decide admission on the exact
 artifact the report then labels untrustworthy. Admission therefore requires BOTH:
 
 - **a.** \`isComplete === true\` AND \`needsTriage === false\`
-  (\`needsTriage\` is checked FIRST, because a zero-checkbox plan arrives with
-  \`isComplete: true\` by vacuity), **and**
+  (\`needsTriage\` is checked FIRST, because a zero-checkbox plan is never
+  complete and must be routed to triage), **and**
 - **b.** at least one INDEPENDENT corroborating terminal signal — a linked task
   in terminal status or a notepad \`## Completion\` stamp — whose records account
   for the plan's declared work.

@@ -11,6 +11,7 @@ export interface MatrixLoopState {
   redpill?: boolean
   verification_in_progress?: boolean
   verification_failed_count?: number
+  pending_feedback?: string
 }
 
 export interface MatrixLoopOptions {

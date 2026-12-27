@@ -78,8 +78,9 @@ describe("resolvePlanCompletion", () => {
     //#given dwfinance-style prose-only design doc (zero tasks) with completed status
     const dw = resolvePlanCompletion(DWFINANCE_ZERO, { status: "completed" })
 
-    //#when + then triage never reports complete
+    //#when + then triage never reports complete (zero tasks is not complete)
     expect(dw.checkbox.needsTriage).toBe(true)
+    expect(dw.checkbox.isComplete).toBe(false)
     expect(dw.verdict).not.toBe("complete")
     expect(dw.verdict).toBe("mismatch-warn")
   })

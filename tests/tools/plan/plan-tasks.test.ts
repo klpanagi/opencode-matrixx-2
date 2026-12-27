@@ -133,9 +133,10 @@ describe("plan_tasks compact manifest", () => {
     const res = JSON.parse(
       await tool.execute({ filePath: ".matrixx/plans/empty-plan.md" }, testContext(testDir)),
     ) as ManifestResult
-    //#then the manifest flags the plan for triage
+    //#then the manifest flags the plan for triage and never reports complete
     expect(res.progress.total).toBe(0)
     expect(res.progress.needsTriage).toBe(true)
+    expect(res.progress.isComplete).toBe(false)
     expect(res.tasks.length).toBe(0)
   })
 

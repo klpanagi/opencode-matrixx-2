@@ -8,7 +8,7 @@ export type AgentSource = AgentFactory | AgentConfig
 
 /**
  * Static skill list for the orchestrator session agents
- * (morpheus/keymaker/niobe/oracle). Consumed by the orchestrator
+ * (morpheus and niobe). Consumed by the orchestrator
  * construction sites via prependStaticSkillTemplates() — the same
  * agent-builder skills mechanic, factored for call sites that bypass
  * buildAgent (dynamic-prompt factories + oracle builder).

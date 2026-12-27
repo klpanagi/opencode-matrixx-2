@@ -43,9 +43,9 @@ describe("shared software-dev enforcement: orchestrator targets", () => {
     //#when enforcement content is resolved
     const result = resolveSoftwareDevEnforcementContent("morpheus", undefined, [])
 
-    //#then the full template (TEAM ROLES) is returned with no error
+    //#then the full template (Software Development Pipeline) is returned with no error
     expect(result.error).toBeNull()
-    expect(String(result.content)).toContain("TEAM ROLES")
+    expect(String(result.content)).toContain("Software Development Pipeline")
   })
 
   test("orchestrator dedupe: caller-passed software-dev is not appended twice", () => {
@@ -102,7 +102,7 @@ describe("shared software-dev enforcement: executor targets", () => {
     expect(result.error).toBeNull()
     expect(String(result.content)).toContain("# Git Master Agent")
     expect(String(result.content)).not.toContain("# TDD Enforcer")
-    expect(String(result.content)).not.toContain("TEAM ROLES")
+    expect(String(result.content)).not.toContain("Software Development Pipeline")
   })
 
   test("mouse with non-code-writing category returns no payload", () => {

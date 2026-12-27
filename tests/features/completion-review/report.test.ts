@@ -268,9 +268,9 @@ describe("the admission gate", () => {
   })
 
   test('renders gateEvidence: "unavailable" when corroboration is structurally absent', () => {
-    //#given a vacuously-complete zero-task plan: no corroboration at all
+    //#given a zero-task plan flagged for triage: no corroboration at all
     const review = input({
-      progress: progress({ total: 0, completed: 0, remaining: 0, isComplete: true, needsTriage: true }),
+      progress: progress({ total: 0, completed: 0, remaining: 0, isComplete: false, needsTriage: true }),
       admission: admission(0),
     })
 

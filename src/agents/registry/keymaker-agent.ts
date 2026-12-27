@@ -1,7 +1,6 @@
 import type { BrowserAutomationProvider, CategoryConfig } from "../../config/schema"
 import { getAgentModelRequirements, isAnyProviderConnected } from "../../shared"
 import { createKeymakerAgent } from "../definitions/keymaker"
-import { ORCHESTRATOR_STATIC_SKILLS, prependStaticSkillTemplates } from "../shared/agent-builder"
 import type { AgentConfig } from "../shared/agent-config"
 import type { AvailableAgent, AvailableCategory, AvailableSkill } from "../shared/dynamic-agent-prompt-builder"
 import type { AgentOverrides } from "../shared/types"
@@ -36,8 +35,6 @@ export function maybeCreateKeymakerConfig(input: {
     availableCategories,
     mergedCategories,
     availableToolNames,
-    browserProvider,
-    disabledSkills,
   } = input
 
   if (disabledAgents.includes("keymaker")) return undefined
@@ -97,9 +94,5 @@ export function maybeCreateKeymakerConfig(input: {
     keymakerConfig = mergeAgentConfig(keymakerConfig, keymakerOverride)
   }
 
-  keymakerConfig = prependStaticSkillTemplates(keymakerConfig, ORCHESTRATOR_STATIC_SKILLS, {
-    browserProvider,
-    disabledSkills,
-  })
   return keymakerConfig
 }

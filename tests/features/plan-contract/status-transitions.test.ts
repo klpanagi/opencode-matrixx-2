@@ -39,14 +39,15 @@ describe("plan status forward-only transitions", () => {
   })
 
   test("AND-gate: plan is complete only when checkboxes done AND status completed", () => {
-    //#given checkbox state plus front-matter status
+    //#given checkbox counts plus front-matter status
     //#when evaluating completion
-    //#then both must agree unless forceCompletion overrides
-    expect(isPlanComplete({ allChecked: true, status: "completed" })).toBe(true)
-    expect(isPlanComplete({ allChecked: true, status: "in_progress" })).toBe(false)
-    expect(isPlanComplete({ allChecked: false, status: "completed" })).toBe(false)
+    //#then both must agree, zero tasks is never complete, and forceCompletion overrides
+    expect(isPlanComplete({ total: 2, completed: 2, status: "completed" })).toBe(true)
+    expect(isPlanComplete({ total: 2, completed: 2, status: "in_progress" })).toBe(false)
+    expect(isPlanComplete({ total: 2, completed: 1, status: "completed" })).toBe(false)
+    expect(isPlanComplete({ total: 0, completed: 0, status: "completed" })).toBe(false)
     expect(
-      isPlanComplete({ allChecked: false, status: "in_progress", forceCompletion: true }),
+      isPlanComplete({ total: 2, completed: 1, status: "in_progress", forceCompletion: true }),
     ).toBe(true)
   })
 

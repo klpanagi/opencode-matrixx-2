@@ -191,7 +191,7 @@ describe("plan_list progress enrichment", () => {
     expect(names).not.toContain("archived-plan.md")
   })
 
-  test("plan without checkboxes reports needsTriage", async () => {
+  test("plan without checkboxes reports needsTriage and is not complete", async () => {
     //#given a plan with no task checkboxes
     await Bun.write(join(testDir, ".matrixx/plans/empty-plan.md"), "# Empty\n\nNo tasks here yet.\n")
     const listTool = createPlanListTool()
@@ -200,9 +200,9 @@ describe("plan_list progress enrichment", () => {
     const listed = JSON.parse(await listTool.execute({}, testContext(testDir))) as { plans: ListedPlan[] }
     const entry = listed.plans.find((p) => p.fileName === "empty-plan.md")
 
-    //#then total is zero and needsTriage is set
+    //#then total is zero, needsTriage is set, and isComplete is false
     expect((entry?.progress as { total: number }).total).toBe(0)
     expect((entry?.progress as { needsTriage?: boolean }).needsTriage).toBe(true)
-    expect((entry?.progress as { isComplete: boolean }).isComplete).toBe(true)
+    expect((entry?.progress as { isComplete: boolean }).isComplete).toBe(false)
   })
 })

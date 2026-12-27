@@ -110,7 +110,13 @@ export function createStartWorkHook(ctx: MatrixxContext) {
         if (matchedPlan) {
           const progress = getPlanProgress(matchedPlan)
           
-          if (progress.isComplete) {
+          if (progress.needsTriage) {
+            contextInfo = `
+## Plan Needs Triage
+
+The requested plan "${getPlanName(matchedPlan)}" has no task checkboxes (${progress.completed}/${progress.total}).
+Triage-empty plans need checkboxes or manual review before work can start.`
+          } else if (progress.isComplete) {
             contextInfo = `
 ## Plan Already Complete
 
@@ -166,7 +172,16 @@ No incomplete plans available. Create a new plan with: /plan "your task"`
       } else if (existingState) {
         const progress = getPlanProgress(existingState.active_plan)
         
-        if (!progress.isComplete) {
+        if (progress.needsTriage) {
+          contextInfo = `
+## Active Plan Needs Triage
+
+**Plan**: ${existingState.plan_name}
+**Path**: ${existingState.active_plan}
+**Progress**: ${progress.completed}/${progress.total} tasks
+
+Triage-empty plans need checkboxes or manual review before work can continue.`
+        } else if (!progress.isComplete) {
           appendSessionId(stateRoot, sessionId)
           contextInfo = `
 ## Active Work Session Found

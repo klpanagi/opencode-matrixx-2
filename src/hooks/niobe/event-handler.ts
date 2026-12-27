@@ -1,4 +1,9 @@
-import { clearMissionState, getPlanProgress, readMissionState } from "../../features/mission-state"
+import {
+  clearMissionState,
+  getPlanProgress,
+  readMissionState,
+  shouldContinueMission,
+} from "../../features/mission-state"
 import { subagentSessions } from "../../features/session-state/state"
 import type { V2Event } from "../../plugin/tool/context"
 import { getAgentConfigKey } from "../../shared/agent/agent-display-names"
@@ -6,6 +11,9 @@ import { isAbortError } from "../../shared/runtime/is-abort-error"
 import { log } from "../../shared/runtime/logger"
 import type { NativePluginContext } from "../../shared/session/session-context-source"
 import { stateRootFromPluginContext } from "../../shared/session/state-root"
+import { buildContinuationPrompt } from "../matrix-loop/continuation-prompt-builder"
+import { injectContinuationPrompt } from "../matrix-loop/continuation-prompt-injector"
+import { clearLoopFeedback, readState as readMatrixLoopState } from "../matrix-loop/storage"
 import { HOOK_NAME } from "./hook-name"
 import { injectMissionContinuation } from "./mission-continuation-injector"
 import { getLastAgentFromSession } from "./session-last-agent"
@@ -142,6 +150,74 @@ export function createNiobeEventHandler(input: {
         return
       }
 
+      if (missionState.mode === "matrix-loop") {
+        if (!shouldContinueMission(missionState, false)) {
+          log(`[${HOOK_NAME}] Skipped: matrix-loop mission stopped`, { sessionID })
+          return
+        }
+        const loopState = readMatrixLoopState(stateRoot)
+        if (!loopState?.active) {
+          log(`[${HOOK_NAME}] Skipped: no active matrix loop`, { sessionID })
+          return
+        }
+        if (loopState.session_id !== undefined && loopState.session_id !== sessionID) {
+          log(`[${HOOK_NAME}] Skipped: matrix loop owned by another session`, { sessionID })
+          return
+        }
+        const nowFn = options?.nowMonotonic ?? getMonotonicNow
+        const decision = await runWithSessionLock(sessionID, async () => {
+          const now = nowFn()
+          const claimed = tryClaimContinuationSlot(state, now)
+          if (!claimed) {
+            return { claimed: false as const, valid: false as const, loopState: null }
+          }
+          const freshMission = readMissionState(stateRoot)
+          const freshLoop = readMatrixLoopState(stateRoot)
+          const continueMission =
+            freshMission !== null &&
+            freshMission !== undefined &&
+            shouldContinueMission(freshMission, false)
+          const valid =
+            continueMission &&
+            freshLoop !== null &&
+            (freshLoop.session_id === undefined || freshLoop.session_id === sessionID) &&
+            isContinuationValid({
+              hasMission: freshMission !== null && freshMission !== undefined,
+              missionComplete: false,
+              isContinuationStopped: freshMission?.stop_requested ?? false,
+              abortBeforeIdle: state.lastEventWasAbortError ?? false,
+              bgRunning: false,
+              promptFailuresExceeded: state.promptFailureCount >= 2,
+            })
+          return { claimed: true as const, valid, loopState: freshLoop }
+        })
+        if (!decision.claimed) {
+          log(`[${HOOK_NAME}] Skipped: continuation cooldown active`, { sessionID })
+          return
+        }
+        if (!decision.valid || !decision.loopState) {
+          log(`[${HOOK_NAME}] Skipped: matrix-loop gates changed during await gap`, { sessionID })
+          return
+        }
+        const prompt = decision.loopState.pending_feedback
+          ? `${decision.loopState.pending_feedback}\n\n${buildContinuationPrompt(decision.loopState)}`
+          : buildContinuationPrompt(decision.loopState)
+        try {
+          await injectContinuationPrompt(ctx, {
+            sessionID,
+            prompt,
+            directory: stateRoot,
+            apiTimeoutMs: 5000,
+          })
+          clearLoopFeedback(stateRoot)
+          state.promptFailureCount = 0
+        } catch (err) {
+          log(`[${HOOK_NAME}] Failed to inject matrix loop continuation`, { sessionID, error: err })
+          state.promptFailureCount++
+        }
+        return
+      }
+
       const lastAgent = await getLastAgentFromSession(sessionID, ctx)
       const lastAgentKey = getAgentConfigKey(lastAgent ?? "")
       const requiredAgent = getAgentConfigKey(missionState.agent ?? "niobe")
@@ -167,6 +243,10 @@ export function createNiobeEventHandler(input: {
         clearMissionState(stateRoot)
         return
       }
+      if (!shouldContinueMission(missionState, progress.isComplete)) {
+        log(`[${HOOK_NAME}] Skipped: mission stop requested`, { sessionID })
+        return
+      }
 
       const nowFn = options?.nowMonotonic ?? getMonotonicNow
       const decision = await runWithSessionLock(sessionID, async () => {
@@ -178,14 +258,19 @@ export function createNiobeEventHandler(input: {
         const freshMission = readMissionState(stateRoot)
         const freshProgress = freshMission ? getPlanProgress(freshMission.active_plan) : null
         const freshBgRunning = false
-        const valid = isContinuationValid({
-          hasMission: freshMission !== null && freshMission !== undefined,
-          missionComplete: freshProgress?.isComplete ?? true,
-          isContinuationStopped: options?.isContinuationStopped?.(sessionID) ?? false,
-          abortBeforeIdle: state.lastEventWasAbortError ?? false,
-          bgRunning: freshBgRunning,
-          promptFailuresExceeded: state.promptFailureCount >= 2,
-        })
+        const planComplete = freshProgress?.isComplete ?? true
+        const continueMission =
+          freshMission !== null && shouldContinueMission(freshMission, planComplete)
+        const valid =
+          continueMission &&
+          isContinuationValid({
+            hasMission: freshMission !== null && freshMission !== undefined,
+            missionComplete: planComplete,
+            isContinuationStopped: options?.isContinuationStopped?.(sessionID) ?? false,
+            abortBeforeIdle: state.lastEventWasAbortError ?? false,
+            bgRunning: freshBgRunning,
+            promptFailuresExceeded: state.promptFailureCount >= 2,
+          })
         return { claimed: true as const, valid, now }
       })
       if (!decision.claimed) {

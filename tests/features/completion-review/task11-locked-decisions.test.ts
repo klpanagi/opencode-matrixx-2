@@ -142,7 +142,12 @@ describe("locked decision #2 — the niobe event handler is byte-frozen", () => 
     // (running-task skip gates + forwarding to injectMissionContinuation)
     // is gone; with no background tasks the gates were constant-false.
     // Execution path unchanged; Niobe remains the plan EXECUTOR.
-    const FROZEN_MD5 = "9788d92aa80080c2963a2bea4c785b48"
+    // NOTE (process-consolidation P1 Task 4): hash advanced from
+    // 9788d92aa80080c2963a2bea4c785b48. Niobe event-handler now owns the single
+    // idle continuation injector (shouldContinueMission + matrix-loop mode); the
+    // duplicate matrix-loop idle injector was removed. Niobe remains the plan
+    // EXECUTOR — no reviewer role was added.
+    const FROZEN_MD5 = "5ed35840de7c128d7e035f8c8ba71d6b"
 
     //#when its bytes are hashed
     const actual = md5Of("src/hooks/niobe/event-handler.ts")

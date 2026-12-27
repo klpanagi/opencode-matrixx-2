@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync, mkdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DEFAULT_STATE_FILE, MATRIX_LOOP_STATE_DIR } from "../../../src/hooks/matrix-loop/constants"
+import { readMissionState, requestMissionStop, writeMissionState } from "../../../src/features/mission-state"
 import { createMatrixLoopHook } from "../../../src/hooks/matrix-loop/matrix-loop-hook"
 import {
 	clearState,
 	incrementIteration,
+	incrementIterationSync,
 	readState,
-	sessionStatePath,
+	stopState,
 	writeState,
 } from "../../../src/hooks/matrix-loop/storage"
 import type { MatrixLoopState } from "../../../src/hooks/matrix-loop/types"
@@ -36,113 +37,132 @@ function createMockContext(directory: string) {
 	} as unknown as Parameters<typeof createMatrixLoopHook>[0]
 }
 
-describe("matrix-loop per-session storage", () => {
+describe("matrix-loop storage on mission state", () => {
 	let testDir: string
 
 	beforeEach(() => {
-		testDir = join(tmpdir(), `matrix-loop-per-session-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+		testDir = join(tmpdir(), `matrix-loop-mission-${Date.now()}-${Math.random().toString(36).slice(2)}`)
 		mkdirSync(testDir, { recursive: true })
 	})
 
 	afterEach(() => {
+		clearState(testDir)
 		rmSync(testDir, { recursive: true, force: true })
 	})
 
-	test("a second session starting a loop does not overwrite the first", () => {
+	test("startLoop stores loop_counter and stop_requested in mission.json with no private loop files", () => {
+		//#given one hook starting a loop
+		const hook = createMatrixLoopHook(createMockContext(testDir))
+		const started = hook.startLoop("ses_alpha", "Build alpha")
+
+		//#then mission state is the authority and no private loop store is created
+		expect(started).toBe(true)
+		const mission = readMissionState(testDir)
+		expect(mission?.mode).toBe("matrix-loop")
+		expect(mission?.loop_counter).toBe(1)
+		expect(mission?.stop_requested).toBe(false)
+		expect(existsSync(join(testDir, ".matrixx", "matrix-loop"))).toBe(false)
+		expect(existsSync(join(testDir, ".matrixx", "matrix-loop.local.md"))).toBe(false)
+	})
+
+	test("a second session replaces the single mission loop slot", () => {
 		//#given one hook on a project directory and two sessions starting a loop
 		const hook = createMatrixLoopHook(createMockContext(testDir))
 		const startedAlpha = hook.startLoop("ses_alpha", "Build alpha")
 		const startedBeta = hook.startLoop("ses_beta", "Build beta")
 
-		//#when inspecting the state files for each session
-		const sharedLegacyFile = join(testDir, DEFAULT_STATE_FILE)
-
-		//#then each session keeps its own prompt and the shared single file is gone
+		//#then the single mission loop slot reflects the latest session
 		expect(startedAlpha).toBe(true)
 		expect(startedBeta).toBe(true)
-		expect(existsSync(sharedLegacyFile)).toBe(false)
-		expect(readState(testDir, "ses_alpha")?.prompt).toBe("Build alpha")
-		expect(readState(testDir, "ses_beta")?.prompt).toBe("Build beta")
+		expect(readState(testDir)?.prompt).toBe("Build beta")
+		expect(readState(testDir)?.session_id).toBe("ses_beta")
+		expect(readMissionState(testDir)?.loop_counter).toBe(1)
 	})
 
-	test("keeps independent state for two sessions in the same directory", () => {
-		//#given two sessions writing loop state in the same project directory
-		const sessionA = "ses_session_a"
-		const sessionB = "ses_session_b"
-		const stateA = makeState({ iteration: 3, prompt: "prompt for A", session_id: sessionA })
-		const stateB = makeState({ iteration: 7, prompt: "prompt for B", session_id: sessionB })
+	test("keeps runtime loop metadata while mission owns iteration and stop flags", () => {
+		//#given a loop state written through storage
+		const state = makeState({
+			iteration: 3,
+			prompt: "prompt for A",
+			session_id: "ses_session_a",
+			redpill: true,
+			verification_failed_count: 2,
+		})
 
-		//#when each session writes and then reads its own state
-		expect(writeState(testDir, stateA, sessionA)).toBe(true)
-		expect(writeState(testDir, stateB, sessionB)).toBe(true)
-		const readA = readState(testDir, sessionA)
-		const readB = readState(testDir, sessionB)
+		//#when written and read back
+		expect(writeState(testDir, state)).toBe(true)
+		const read = readState(testDir)
 
-		//#then neither session overwrites the other
-		expect(readA?.iteration).toBe(3)
-		expect(readA?.prompt).toBe("prompt for A")
-		expect(readA?.session_id).toBe(sessionA)
-		expect(readB?.iteration).toBe(7)
-		expect(readB?.prompt).toBe("prompt for B")
-		expect(readB?.session_id).toBe(sessionB)
+		//#then runtime metadata survives and iteration comes from mission.loop_counter
+		expect(read?.iteration).toBe(3)
+		expect(read?.prompt).toBe("prompt for A")
+		expect(read?.session_id).toBe("ses_session_a")
+		expect(read?.redpill).toBe(true)
+		expect(read?.verification_failed_count).toBe(2)
+		expect(readMissionState(testDir)?.loop_counter).toBe(3)
 	})
 
 	test("serializes 50 concurrent increments without losing an update", async () => {
-		//#given one session with an initial iteration of 0
+		//#given one active loop in mission state
 		const sessionID = "ses_concurrent"
-		expect(writeState(testDir, makeState({ iteration: 0, session_id: sessionID }), sessionID)).toBe(true)
+		expect(writeState(testDir, makeState({ iteration: 1, session_id: sessionID }))).toBe(true)
 
-		//#when 50 increments run concurrently against the same session
+		//#when 50 increments run concurrently against the same mission
 		const results = await Promise.all(
-			Array.from({ length: 50 }, () => incrementIteration(testDir, sessionID)),
+			Array.from({ length: 50 }, () => incrementIteration(testDir)),
 		)
 
 		//#then every increment is accounted for exactly once
-		const finalState = readState(testDir, sessionID)
+		const finalState = readState(testDir)
 		expect(results.filter((state) => state !== null).length).toBe(50)
-		expect(finalState?.iteration).toBe(50)
+		expect(finalState?.iteration).toBe(51)
+		expect(readMissionState(testDir)?.loop_counter).toBe(51)
 	})
 
-	test("writes each session to a sanitized file under the state dir", () => {
-		//#given a session id containing characters outside [A-Za-z0-9_-]
-		const sessionID = "ses/../weird id!"
+	test("sync increment advances mission loop_counter and returns null when stopped", () => {
+		//#given an active loop
+		expect(writeState(testDir, makeState({ iteration: 1, session_id: "ses_sync" }))).toBe(true)
 
-		//#when resolving the state path
-		const resolved = sessionStatePath(testDir, sessionID)
+		//#when incremented synchronously
+		const next = incrementIterationSync(testDir)
 
-		//#then the file name is sanitized and scoped under the matrix-loop state dir
-		expect(resolved).toBe(join(testDir, MATRIX_LOOP_STATE_DIR, "ses____weird_id_.md"))
+		//#then mission loop_counter advances
+		expect(next?.iteration).toBe(2)
+		expect(readMissionState(testDir)?.loop_counter).toBe(2)
+
+		//#when stop is requested
+		expect(stopState(testDir)).toBe(true)
+		expect(readMissionState(testDir)?.stop_requested).toBe(true)
+
+		//#then further increments and reads are refused
+		expect(incrementIterationSync(testDir)).toBeNull()
+		expect(readState(testDir)).toBeNull()
 	})
 
-	test("customPath keeps legacy behaviour and no session id falls back to the single file", () => {
-		//#given a custom path and a call with no session id
-		const customPath = "custom/state.md"
+	test("clearState removes the loop authority and returns to no active loop", () => {
+		//#given an active loop
+		expect(writeState(testDir, makeState({ session_id: "ses_clear" }))).toBe(true)
 
-		//#when resolving both paths
-		const customResolved = sessionStatePath(testDir, "ses_ignored", customPath)
-		const legacyResolved = sessionStatePath(testDir, undefined)
+		//#when clearing loop state
+		expect(clearState(testDir)).toBe(true)
 
-		//#then the custom path wins and the legacy single file is preserved
-		expect(customResolved).toBe(join(testDir, customPath))
-		expect(legacyResolved).toBe(join(testDir, DEFAULT_STATE_FILE))
+		//#then no loop state remains
+		expect(readState(testDir)).toBeNull()
+		expect(readMissionState(testDir)).toBeNull()
 	})
 
-	test("clears only the targeted session state file", () => {
-		//#given two sessions with state and one session id to clear
-		const sessionA = "ses_clear_a"
-		const sessionB = "ses_clear_b"
-		const pathA = sessionStatePath(testDir, sessionA)
-		const pathB = sessionStatePath(testDir, sessionB)
-		writeState(testDir, makeState({ session_id: sessionA }), sessionA)
-		writeState(testDir, makeState({ session_id: sessionB }), sessionB)
+	test("stop_requested written directly to mission state blocks read and increment", () => {
+		//#given an active loop mission
+		expect(writeState(testDir, makeState({ iteration: 2, session_id: "ses_stop" }))).toBe(true)
+		const mission = readMissionState(testDir)
+		expect(mission).not.toBeNull()
 
-		//#when clearing session A
-		expect(clearState(testDir, sessionA)).toBe(true)
+		//#when stop_requested is persisted via the mission-state helper
+		writeMissionState(testDir, requestMissionStop(mission!))
 
-		//#then only A's file is gone while B's remains readable
-		expect(existsSync(pathA)).toBe(false)
-		expect(existsSync(pathB)).toBe(true)
-		expect(readState(testDir, sessionA)).toBeNull()
-		expect(readState(testDir, sessionB)?.session_id).toBe(sessionB)
+		//#then the loop is stopped without a private stop store
+		expect(readState(testDir)).toBeNull()
+		expect(incrementIterationSync(testDir)).toBeNull()
+		expect(readMissionState(testDir)?.stop_requested).toBe(true)
 	})
 })

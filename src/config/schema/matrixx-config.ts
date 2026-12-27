@@ -28,6 +28,7 @@ import { MorpheusAgentConfigSchema } from "./morpheus-agent"
 import { NotificationConfigSchema } from "./notification"
 import { PlansConfigSchema } from "./plans"
 import { PostReadInjectorConfigSchema } from "./post-read-injector"
+import { ProcessConfigSchema } from "./process"
 import { RtkConfigSchema } from "./rtk"
 import { RuntimeFallbackConfigSchema } from "./runtime-fallback"
 import { SecurityConfigSchema } from "./security"
@@ -93,6 +94,8 @@ export const MatrixxConfigSchema = z.object({
   /** Per-session effort accounting: weights, prices, trace limits, report channels */
   effort: EffortConfigSchema.optional(),
   plans: PlansConfigSchema.optional(),
+  /** Consolidated engineering-process configuration (definition of done, strict gates, opt-in verification flags) */
+  process: ProcessConfigSchema.optional(),
   /** Post-read context injection (rule content cache) configuration */
   post_read_injector: PostReadInjectorConfigSchema.optional(),
   babysitting: BabysittingConfigSchema.optional(),

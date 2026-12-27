@@ -15,7 +15,7 @@ function progress(over: Partial<ProgressFacts> = {}): ProgressFacts {
     total,
     completed,
     remaining: total - completed,
-    isComplete: over.isComplete ?? completed === total,
+    isComplete: over.isComplete ?? (total > 0 && completed === total),
     needsTriage: over.needsTriage ?? total === 0,
     ...over,
   }
@@ -110,17 +110,17 @@ describe("evaluateAdmission — admission gate", () => {
     expect(decision.reason).toContain("1 of 19")
   })
 
-  test("hard-refuses vacuous completeness (needsTriage) before consulting isComplete", () => {
-    //#given a zero-checkbox plan, which arrives with isComplete: true by vacuity
+  test("hard-refuses vacuous completeness (needsTriage) before consulting completeness", () => {
+    //#given a zero-checkbox plan, which is never complete and carries needsTriage: true
     const input = {
-      progress: progress({ total: 0, completed: 0, isComplete: true, needsTriage: true }),
+      progress: progress({ total: 0, completed: 0, isComplete: false, needsTriage: true }),
       admission: admission({ linkedTerminalTasks: [], notepadCompletionStamps: [] }),
     }
 
     //#when the gate is evaluated
     const decision = evaluateAdmission(input)
 
-    //#then vacuity wins over the vacuous isComplete
+    //#then the zero-task refusal wins over any other verdict
     expect(decision.outcome).toBe("refused")
     expect(decision.refuseCause).toBe("vacuous_completeness")
     expect(decision.gateDisagreement).toBeNull()

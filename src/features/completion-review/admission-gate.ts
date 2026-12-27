@@ -4,16 +4,16 @@
  *
  * WHY THE GATE IS A CONJUNCTION AND NOT `isComplete`: `isComplete` derives
  * SOLELY from the plan's own checkboxes (`countPlanProgressFromContent`,
- * `mission-state/storage.ts:163-189` → `isComplete: total === 0 || completed
- * === total`), and those checkboxes are flipped by the fuzzy text-similarity
- * heuristic T2 explicitly refuses to trust (`checkboxOverlap`,
+ * `mission-state/storage.ts`), and those checkboxes are flipped by the fuzzy
+ * text-similarity heuristic T2 explicitly refuses to trust (`checkboxOverlap`,
  * `mission-state/plan-storage.ts:98`). Admitting on `isComplete` alone would
  * decide admission on the exact artifact the report then labels untrustworthy.
  * So admission requires BOTH:
  *
- *   a. `isComplete === true` AND `needsTriage === false` — the second clause is
- *      what rejects vacuous completeness, because a zero-checkbox plan arrives
- *      with `isComplete: true`; and
+ *   a. the canonical `isPlanComplete` predicate passes (at least one numbered
+ *      task, all checked, status completed) AND `needsTriage !== true` — the
+ *      second clause rejects zero-task plans, which are never complete and
+ *      always need triage; and
  *   b. at least one INDEPENDENT corroborating terminal signal — a linked task in
  *      terminal status (6-rule resolver, `plan-persister/task-link.ts:5-15`) or
  *      a notepad `## Completion` stamp — whose records together ACCOUNT FOR the
@@ -22,9 +22,8 @@
  * Both are read from T2's `AdmissionFacts`. This module re-reads nothing: a
  * second, divergent gatherer is how two gates drift apart.
  *
- * ORDER IS THE SEMANTICS. `needsTriage` is consulted BEFORE `isComplete`,
- * because a vacuous plan reads as complete and the vacuous truth must not pass
- * as a genuine completion.
+ * ORDER IS THE SEMANTICS. `needsTriage` is consulted BEFORE completeness, so a
+ * zero-task plan is refused with the specific `vacuous_completeness` cause.
  *
  * THREE STATES, NOT TWO. `disagree` and `unavailable` are different statements:
  * the first is "the two signals conflict", the second is "the signals were
@@ -37,11 +36,13 @@
  *
  * DISAGREEMENT NEVER PICKS A WINNER. When the signals conflict the gate
  * PROCEEDS and records the conflict by name. Hard refusal is reserved for
- * exactly two cases: vacuous completeness, or both signals saying incomplete.
+ * exactly two cases: vacuous completeness (zero-task needsTriage), or both
+ * signals saying incomplete.
  *
  * LOCKED decision #2: this module throws nothing, blocks nothing and returns no
  * exit code. A low score, and a gate that guesses wrong, are both advisory.
  */
+import { isPlanComplete } from "../mission-state/completion"
 import type { NotScorableCause } from "./degradation-types"
 import type { AdmissionFacts, ProgressFacts } from "./gather-types"
 import type { GateEvidence, GateState } from "./report-types"
@@ -125,11 +126,16 @@ export function evaluateAdmission(input: AdmissionInput): AdmissionDecision {
       gateDisagreement: null,
       refuseCause: "vacuous_completeness",
       reason:
-        "vacuous completeness: the plan declares zero checkbox items, so isComplete is true by vacuity and no signal could ever corroborate it",
+        "vacuous completeness: the plan declares zero checkbox items, so it has no measurable work and no signal could ever corroborate it",
     }
   }
 
-  if (progress.isComplete !== true) {
+  const planComplete = isPlanComplete({
+    total: progress.total,
+    completed: progress.completed,
+    status: "completed",
+  })
+  if (!planComplete) {
     return {
       ...base,
       outcome: "refused",

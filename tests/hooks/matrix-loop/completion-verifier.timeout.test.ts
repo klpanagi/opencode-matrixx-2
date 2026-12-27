@@ -79,32 +79,30 @@ describe("matrix-loop verification timeouts", () => {
 
 describe("matrix-loop in-flight guard", () => {
 	const TEST_DIR = join(tmpdir(), `matrix-loop-guard-timeout-${Date.now()}`)
-	const PROMPT_BUDGET_MS = 25
+	const API_TIMEOUT_MS = 25
 
 	function createOptions() {
 		return {
 			directory: TEST_DIR,
-			apiTimeoutMs: 50,
+			apiTimeoutMs: API_TIMEOUT_MS,
 			getTranscriptPath: () => undefined,
 			sessionRecovery: createLoopSessionRecovery(),
 			loopState: createLoopStateController({
 				directory: TEST_DIR,
-				stateDir: undefined,
 				config: undefined,
 			}),
-			promptTimeoutMs: PROMPT_BUDGET_MS,
 		}
 	}
 
-	function createCtx(promptImpl: (args: unknown) => Promise<unknown>) {
+	function createCtx(contextImpl: () => Promise<unknown>) {
 		const calls = { prompt: 0 }
 		const ctx = {
 			session: {
-				prompt: async (args: unknown) => {
+				prompt: async () => {
 					calls.prompt += 1
-					return promptImpl(args)
+					return {}
 				},
-				context: async () => [],
+				context: contextImpl,
 				create: async () => ({ id: "verify-session-guard" }),
 				remove: async () => ({}),
 			},
@@ -125,11 +123,11 @@ describe("matrix-loop in-flight guard", () => {
 		}
 	})
 
-	//#given an active loop whose continuation prompt never resolves
-	//#when session.idle fires and the prompt exceeds its dedicated budget
-	//#then the in-flight guard is released and the loop stays active
+	//#given an active loop whose session message fetch hangs
+	//#when session.idle fires and the fetch exceeds the API timeout budget
+	//#then the in-flight guard is released, the loop stays active, and matrix-loop does not inject
 	test(
-		"releases the in-flight guard after a prompt timeout and keeps the loop active",
+		"releases the in-flight guard after a context timeout and keeps the loop active",
 		async () => {
 			const { ctx, calls } = createCtx(() => new Promise<never>(() => {}))
 			const options = createOptions()
@@ -145,9 +143,9 @@ describe("matrix-loop in-flight guard", () => {
 			await handler(idle)
 			const elapsedMs = Date.now() - startedAt
 
-			//#then the handler returned within the dedicated budget, not the 120s prompt default
+			//#then the handler returned within the API timeout budget and did not inject
 			expect(elapsedMs).toBeLessThan(2000)
-			expect(calls.prompt).toBe(1)
+			expect(calls.prompt).toBe(0)
 			const afterTimeout = options.loopState.getState()
 			expect(afterTimeout?.active).toBe(true)
 			expect(afterTimeout?.iteration).toBe(2)
@@ -156,7 +154,7 @@ describe("matrix-loop in-flight guard", () => {
 			await handler(idle)
 
 			//#then the handler runs again instead of skipping as in flight
-			expect(calls.prompt).toBe(2)
+			expect(calls.prompt).toBe(0)
 			const afterSecondIdle = options.loopState.getState()
 			expect(afterSecondIdle?.active).toBe(true)
 			expect(afterSecondIdle?.iteration).toBe(3)

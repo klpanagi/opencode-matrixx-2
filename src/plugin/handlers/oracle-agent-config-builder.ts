@@ -1,6 +1,5 @@
 import { createOracleSystemPrompt, ORACLE_PERMISSION } from "../../agents/definitions/oracle"
 import { mergeAgentConfig } from "../../agents/registry/agent-overrides"
-import { ORCHESTRATOR_STATIC_SKILLS, prependStaticSkillTemplates } from "../../agents/shared/agent-builder"
 import { type AgentConfig, parseModelRef } from "../../agents/shared/agent-config"
 import type { AgentOverrideConfig } from "../../agents/shared/types"
 import type { BrowserAutomationProvider, CategoryConfig, ModelRequirements } from "../../config/schema"
@@ -67,12 +66,7 @@ export async function buildOracleAgentConfig(params: {
     color: (params.configAgentPlan?.color as string) ?? "#FF5722",
   }
 
-  const withStaticSkills = prependStaticSkillTemplates(base, ORCHESTRATOR_STATIC_SKILLS, {
-    browserProvider: params.browserProvider,
-    disabledSkills: params.disabledSkills,
-  })
+  if (!params.pluginOracleOverride) return base
 
-  if (!params.pluginOracleOverride) return withStaticSkills
-
-  return mergeAgentConfig(withStaticSkills, params.pluginOracleOverride, params.directory)
+  return mergeAgentConfig(base, params.pluginOracleOverride, params.directory)
 }

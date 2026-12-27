@@ -5,8 +5,19 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createMatrixLoopHook } from "../../../src/hooks/matrix-loop/matrix-loop-hook"
+import { createNiobeHook } from "../../../src/hooks/niobe/niobe-hook"
 import { clearState, readState, writeState } from "../../../src/hooks/matrix-loop/storage"
 import type { MatrixLoopState } from "../../../src/hooks/matrix-loop/types"
+
+function createInjector(ctx: Parameters<typeof createNiobeHook>[0]) {
+  let now = 0
+  return createNiobeHook(ctx, {
+    nowMonotonic: () => {
+      now += 6000
+      return now
+    },
+  })
+}
 
 describe("matrix-loop", () => {
   const TEST_DIR = join(tmpdir(), `matrix-loop-test-${Date.now()}`)
@@ -212,7 +223,9 @@ describe("matrix-loop", () => {
 
     test("should inject continuation when loop active and no completion detected", async () => {
       // given - active loop state
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build a feature", { maxIterations: 10 })
 
       // when - session goes idle
@@ -220,6 +233,7 @@ describe("matrix-loop", () => {
         type: "session.idle",
         data: { sessionID: "session-123" },
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - continuation should be injected
       expect(promptCalls.length).toBe(1)
@@ -522,9 +536,11 @@ describe("matrix-loop", () => {
           ],
         },
       ]
-      const hook = createMatrixLoopHook(createMockMatrixxContext(), {
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx, {
         getTranscriptPath: () => join(TEST_DIR, "nonexistent.jsonl"),
       })
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build something", {
         completionPromise: "REASONING_DONE",
         maxIterations: 10,
@@ -535,6 +551,7 @@ describe("matrix-loop", () => {
         type: "session.idle",
         data: { sessionID: "session-123" },
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       //#then - completion promise in reasoning is ignored, continuation injected
       expect(promptCalls.length).toBe(1)
@@ -547,16 +564,20 @@ describe("matrix-loop", () => {
 
     test("should handle multiple iterations correctly", async () => {
       // given - active loop
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build feature", { maxIterations: 5 })
 
       // when - multiple idle events
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - iteration incremented correctly
       expect(hook.getState()?.iteration).toBe(3)
@@ -565,7 +586,9 @@ describe("matrix-loop", () => {
 
     test("should include prompt and promise in continuation message", async () => {
       // given - loop with specific prompt and promise
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Create a calculator app", {
         completionPromise: "CALCULATOR_DONE",
         maxIterations: 10,
@@ -575,6 +598,7 @@ describe("matrix-loop", () => {
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - continuation includes original task and promise
       expect(promptCalls[0].text).toContain("Create a calculator app")
@@ -602,7 +626,9 @@ describe("matrix-loop", () => {
 
     test("should NOT set recovery mode on user abort", async () => {
       // given - active loop
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build something")
 
       // when - user aborts (Ctrl+C)
@@ -621,6 +647,7 @@ describe("matrix-loop", () => {
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - continuation should be injected (not blocked by recovery)
       expect(promptCalls.length).toBe(1)
@@ -677,7 +704,9 @@ describe("matrix-loop", () => {
 
     test("should allow starting new loop while previous loop is active (different session)", async () => {
       // given - active loop in session A
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-A", "First task", { maxIterations: 10 })
       expect(hook.getState()?.session_id).toBe("session-A")
       expect(hook.getState()?.prompt).toBe("First task")
@@ -695,6 +724,7 @@ describe("matrix-loop", () => {
       await hook.event({
          type: "session.idle", data: { sessionID: "session-B" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-B" } })
 
       // then - continuation should be injected for session B
       expect(promptCalls.length).toBe(1)
@@ -708,16 +738,20 @@ describe("matrix-loop", () => {
 
     test("should allow starting new loop in same session (restart)", async () => {
       // given - active loop in session A at iteration 5
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-A", "First task", { maxIterations: 10 })
       
       // Simulate some iterations
       await hook.event({
          type: "session.idle", data: { sessionID: "session-A" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-A" } })
       await hook.event({
          type: "session.idle", data: { sessionID: "session-A" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-A" } })
       expect(hook.getState()?.iteration).toBe(3)
       expect(promptCalls.length).toBe(2)
 
@@ -735,6 +769,7 @@ describe("matrix-loop", () => {
       await hook.event({
          type: "session.idle", data: { sessionID: "session-A" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-A" } })
 
       // then - continuation should use new task
       expect(promptCalls.length).toBe(1)
@@ -757,9 +792,11 @@ Output <promise>DONE</promise> when fully complete`
       })
       writeFileSync(transcriptPath, `${userEntry}\n`)
 
-      const hook = createMatrixLoopHook(createMockMatrixxContext(), {
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx, {
         getTranscriptPath: () => transcriptPath,
       })
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build something", { completionPromise: "DONE" })
 
       // when - session goes idle
@@ -767,6 +804,7 @@ Output <promise>DONE</promise> when fully complete`
         type: "session.idle",
         data: { sessionID: "session-123" },
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - loop should CONTINUE (user message completion promise is instructional, not actual)
       expect(promptCalls.length).toBe(1)
@@ -786,9 +824,11 @@ Original task: Build something`
       })
       writeFileSync(transcriptPath, `${userEntry}\n`)
 
-      const hook = createMatrixLoopHook(createMockMatrixxContext(), {
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx, {
         getTranscriptPath: () => transcriptPath,
       })
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build something", { completionPromise: "DONE" })
 
       // when - session goes idle
@@ -796,6 +836,7 @@ Original task: Build something`
         type: "session.idle",
         data: { sessionID: "session-123" },
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - loop should CONTINUE (continuation prompt text is not actual completion)
       expect(promptCalls.length).toBe(1)
@@ -892,13 +933,16 @@ Original task: Build something`
 
     test("should prepend redpill to continuation prompt when redpill=true", async () => {
       // given - hook with redpill mode enabled
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build API", { redpill: true })
 
       // when - session goes idle (continuation triggered)
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - prompt should start with "redpill "
       expect(promptCalls.length).toBe(1)
@@ -907,13 +951,16 @@ Original task: Build something`
 
     test("should NOT prepend redpill to continuation prompt when redpill=false", async () => {
       // given - hook without redpill mode
-      const hook = createMatrixLoopHook(createMockMatrixxContext())
+      const ctx = createMockMatrixxContext()
+      const hook = createMatrixLoopHook(ctx)
+      const niobeHook = createInjector(ctx)
       hook.startLoop("session-123", "Build API")
 
       // when - session goes idle (continuation triggered)
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       // then - prompt should NOT start with "redpill "
       expect(promptCalls.length).toBe(1)
@@ -1031,11 +1078,13 @@ Original task: Build something`
         getTranscriptPath: () => join(TEST_DIR, "nonexistent.jsonl"),
         verification: { enabled: true, timeoutMs: 1000 },
       })
+      const niobeHook = createInjector(mockInput)
       hook.startLoop("session-123", "Build API")
 
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
 
       expect(hook.getState()).not.toBeNull()
       expect(hook.getState()?.iteration).toBe(2)
@@ -1117,6 +1166,7 @@ Original task: Build something`
         getTranscriptPath: () => join(TEST_DIR, "nonexistent.jsonl"),
         apiTimeout: 100,
       })
+      const niobeHook = createInjector(errorMock as Parameters<typeof createNiobeHook>[0])
       hook.startLoop("session-123", "Build something")
 
       // when - session goes idle (API will throw)
@@ -1124,6 +1174,7 @@ Original task: Build something`
       await hook.event({
          type: "session.idle", data: { sessionID: "session-123" } ,
       })
+      await niobeHook.handler({ type: "session.idle", data: { sessionID: "session-123" } })
       const elapsed = Date.now() - startTime
 
       // then - should complete quickly (not hang for 10s)

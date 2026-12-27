@@ -1,7 +1,11 @@
 /// <reference types="bun-types" />
 import { describe, expect, mock, test } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { isAwaitingUserState, markAwaitingUser } from "../../../src/shared/session/awaiting-user"
+import { createMissionState, writeMissionState } from "../../../src/features/mission-state"
 import { createStopContinuationGuardHook } from "../../../src/hooks/stop-continuation-guard/hook"
 
 interface SessionStateStore {
@@ -26,9 +30,9 @@ function createSessionStateStore(): SessionStateStore {
   }
 }
 
-function makeMockMatrixxContext(): unknown {
+function makeMockMatrixxContext(directory: string): unknown {
   return {
-    directory: "/tmp/test-project",
+    directory,
     session: {
       context: async () => ({ messages: [] }),
       prompt: async () => ({}),
@@ -54,17 +58,22 @@ function markAwaitingUserOnStore(store: SessionStateStore, sessionID: string): v
   markAwaitingUser(record)
 }
 
-// Guard wired to the same session state store the enforcer uses, so the
-// awaiting-user flag set by markAwaitingUser is visible to stop().
 function makeGuardWithStore(
+  directory: string,
   bgManager: MockBackgroundManager,
   store: SessionStateStore,
 ): ReturnType<typeof createStopContinuationGuardHook> {
-  return createStopContinuationGuardHook(makeMockMatrixxContext() as never, {
+  return createStopContinuationGuardHook(makeMockMatrixxContext(directory) as never, {
     backgroundManager: bgManager,
     isAwaitingUser: (sessionID: string) =>
       isAwaitingUserState(store.getExistingState(sessionID)),
   })
+}
+
+function createMissionDir(sessionID: string): string {
+  const directory = mkdtempSync(join(tmpdir(), "stop-guard-repro-"))
+  writeMissionState(directory, createMissionState("", sessionID))
+  return directory
 }
 
 describe("stop-continuation-guard awaiting-user guard", () => {
@@ -73,70 +82,71 @@ describe("stop-continuation-guard awaiting-user guard", () => {
       //#given a session awaiting user answer (subagent asked a question)
       const bgManager = makeMockBackgroundManager()
       const store = createSessionStateStore()
-      const guard = makeGuardWithStore(bgManager, store)
       const sessionID = "session-awaiting-2"
-      markAwaitingUserOnStore(store, sessionID)
+      const directory = createMissionDir(sessionID)
+      try {
+        const guard = makeGuardWithStore(directory, bgManager, store)
+        markAwaitingUserOnStore(store, sessionID)
 
-      //#when stop is called
-      await guard.stop(sessionID)
+        //#when stop is called
+        await guard.stop(sessionID)
 
-      //#then cancelAllForSession should NOT be called (awaiting-user suppresses)
-      expect(bgManager.cancelAllForSession).not.toHaveBeenCalled()
-
-      store.shutdown()
+        //#then cancelAllForSession should NOT be called (awaiting-user suppresses)
+        expect(bgManager.cancelAllForSession).not.toHaveBeenCalled()
+      } finally {
+        store.shutdown()
+        rmSync(directory, { recursive: true, force: true })
+      }
     })
 
     test("control: stop() calls cancelAllForSession when NOT awaitingUser", async () => {
       //#given a session that is NOT awaiting user
       const bgManager = makeMockBackgroundManager()
       const store = createSessionStateStore()
-      const guard = makeGuardWithStore(bgManager, store)
       const sessionID = "session-active-1"
+      const directory = createMissionDir(sessionID)
+      try {
+        const guard = makeGuardWithStore(directory, bgManager, store)
 
-      //#when stop is called
-      await guard.stop(sessionID)
+        //#when stop is called
+        await guard.stop(sessionID)
 
-      //#then cancelAllForSession SHOULD be called (no awaitingUser = safe to stop)
-      expect(bgManager.cancelAllForSession).toHaveBeenCalledTimes(1)
-      expect(bgManager.cancelAllForSession).toHaveBeenCalledWith(sessionID)
-
-      store.shutdown()
+        //#then cancelAllForSession SHOULD be called (no awaitingUser = safe to stop)
+        expect(bgManager.cancelAllForSession).toHaveBeenCalledTimes(1)
+        expect(bgManager.cancelAllForSession).toHaveBeenCalledWith(sessionID)
+      } finally {
+        store.shutdown()
+        rmSync(directory, { recursive: true, force: true })
+      }
     })
 
     test("isStopped() still returns true regardless of awaitingUser (stop flag still set)", async () => {
       //#given session with awaitingUser
       const bgManager = makeMockBackgroundManager()
       const store = createSessionStateStore()
-      const guard = makeGuardWithStore(bgManager, store)
       const sessionID = "session-awaiting-3"
-      markAwaitingUserOnStore(store, sessionID)
+      const directory = createMissionDir(sessionID)
+      try {
+        const guard = makeGuardWithStore(directory, bgManager, store)
+        markAwaitingUserOnStore(store, sessionID)
 
-      //#when stop is called
-      await guard.stop(sessionID)
+        //#when stop is called
+        await guard.stop(sessionID)
 
-      //#then isStopped should still return true (continuation is still blocked)
-      // The awaiting-user guard should only suppress background task cancellation,
-      // not prevent the stoppedSessions flag from being set
-      expect(guard.isStopped(sessionID)).toBe(true)
-
-      store.shutdown()
+        //#then isStopped should still return true (mission stop_requested is set)
+        expect(guard.isStopped(sessionID)).toBe(true)
+      } finally {
+        store.shutdown()
+        rmSync(directory, { recursive: true, force: true })
+      }
     })
   })
 
   describe("Mode A: bg_* handle retention through stale timeout window", () => {
     test("Mode A placeholder: documenting the stale timeout behavior expectation", () => {
       //#given BackgroundManager behavior
-      // DEFAULT_STALE_TIMEOUT_MS = 180_000 (3 minutes)
-      // TASK_TTL_MS = 30 * 60 * 1000 (30 minutes)
-
       //#when a bg_* task is running for >3 minutes but <30 minutes
-
-      //#then
-      // - getTasksByParentSession() should still contain the task
-      // - task.status should still be "running"
-      // - TASK_TTL_MS (30min) is the real pruning threshold, not DEFAULT_STALE_TIMEOUT_MS
-
-      // This test documents behavior rather than asserting bugs.
+      //#then the observation is stable
       expect(true).toBe(true)
     })
   })

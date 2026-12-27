@@ -3,7 +3,6 @@ import {
   enableAssembly,
   isAssemblyDisabled,
 } from "../../features/assembly-state"
-import { clearMissionState } from "../../features/mission-state"
 import {
   disableRedpill,
   enableRedpill,
@@ -38,7 +37,7 @@ export function createToolExecuteBeforeHandler(args: {
   input: { tool: string; sessionID: string; callID: string },
   output: { args: Record<string, unknown>; message?: string },
 ) => Promise<void> {
-  const { ctx, hooks, subagentPolicy } = args
+  const { hooks, subagentPolicy } = args
 
   // Cache the 15 fast-fail hook function references once at handler
   // creation. Without this, every invocation of the returned handler
@@ -188,11 +187,15 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
 
     if (input.tool === "slashcommand") {
       const rawCommand = typeof output.args.command === "string" ? output.args.command : undefined
-      const command = rawCommand?.replace(LEADING_SLASH_RE, "").toLowerCase()
+      const command = rawCommand
+        ?.replace(LEADING_SLASH_RE, "")
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)[0]
       const sessionID = input.sessionID || getMainSessionID()
 
       if (hooks.matrixLoop) {
-        if (command === "matrix-loop" && sessionID) {
+        if ((command === "matrix-loop" || command === "rp-loop") && sessionID) {
           const rawArgs = rawCommand?.replace(LOOP_COMMAND_RE, "") || ""
           const taskMatch = rawArgs.match(QUOTED_STRING_RE)
           const prompt =
@@ -209,29 +212,12 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
           })
         } else if (command === "cancel-loop" && sessionID) {
           hooks.matrixLoop.cancelLoop(sessionID)
-        } else if (command === "rp-loop" && sessionID) {
-          const rawArgs = rawCommand?.replace(LOOP_COMMAND_RE, "") || ""
-          const taskMatch = rawArgs.match(QUOTED_STRING_RE)
-          const prompt =
-            taskMatch?.[1] ||
-            rawArgs.split(FLAG_SPLIT_RE)[0]?.trim() ||
-            "Complete the task as instructed"
-
-          const maxIterMatch = rawArgs.match(MAX_ITERATIONS_RE)
-          const promiseMatch = rawArgs.match(COMPLETION_PROMISE_RE)
-
-          hooks.matrixLoop.startLoop(sessionID, prompt, {
-            redpill: true,
-            maxIterations: maxIterMatch ? parseInt(maxIterMatch[1], 10) : undefined,
-            completionPromise: promiseMatch?.[1],
-          })
         }
       }
 
       if (command === "stop-continuation" && sessionID) {
         await hooks.stopContinuationGuard?.stop(sessionID)
         hooks.matrixLoop?.cancelLoop(sessionID)
-        clearMissionState(ctx.directory)
         log("[stop-continuation] All continuation mechanisms stopped", {
           sessionID,
         })

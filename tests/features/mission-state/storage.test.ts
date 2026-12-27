@@ -8,6 +8,7 @@ import {
   createMissionState,
   getPlanName,
   getPlanProgress,
+  normalizeMissionState,
   readMissionState,
   writeMissionState,
 } from "../../../src/features/mission-state/storage"
@@ -138,6 +139,129 @@ describe("mission-state", () => {
       expect(result?.active_plan).toBe("/path/to/plan.md")
       expect(result?.session_ids).toEqual(["session-1", "session-2"])
       expect(result?.plan_name).toBe("my-plan")
+    })
+
+    test("should fill new mission state defaults for legacy mission.json", () => {
+      //#given - legacy mission.json with only the original fields
+      const missionFile = join(MATRIX_DIR, "mission.json")
+      writeFileSync(
+        missionFile,
+        JSON.stringify({
+          active_plan: "/path/to/legacy-plan.md",
+          started_at: "2026-01-01T00:00:00Z",
+          session_ids: ["session-1"],
+          plan_name: "legacy-plan",
+        })
+      )
+
+      //#when
+      const result = readMissionState(TEST_DIR)
+
+      //#then - defaults are filled deterministically
+      expect(result).not.toBeNull()
+      expect(result?.mission_id).toBe("mission-legacy-plan")
+      expect(result?.mode).toBe("full")
+      expect(result?.stage).toBe("intake")
+      expect(result?.loop_counter).toBe(0)
+      expect(result?.stop_requested).toBe(false)
+      expect(result?.updated_at).toBe("2026-01-01T00:00:00Z")
+      expect(result?.verification).toBeUndefined()
+    })
+
+    test("should derive the same mission_id on every read (no random ids)", () => {
+      //#given - legacy mission.json with no mission_id
+      const missionFile = join(MATRIX_DIR, "mission.json")
+      writeFileSync(
+        missionFile,
+        JSON.stringify({
+          active_plan: "/path/to/legacy-plan.md",
+          started_at: "2026-01-01T00:00:00Z",
+          session_ids: ["session-1"],
+          plan_name: "legacy-plan",
+        })
+      )
+
+      //#when - the file is read twice
+      const first = readMissionState(TEST_DIR)
+      const second = readMissionState(TEST_DIR)
+
+      //#then - mission_id is stable and never random
+      expect(first?.mission_id).toBe("mission-legacy-plan")
+      expect(second?.mission_id).toBe(first?.mission_id)
+    })
+
+    test("should normalize legacy mission.json with session_id and missing new fields", () => {
+      //#given - legacy mission.json using singular session_id and old fields only
+      const missionFile = join(MATRIX_DIR, "mission.json")
+      writeFileSync(
+        missionFile,
+        JSON.stringify({
+          active_plan: "/path/to/legacy-plan.md",
+          started_at: "2026-01-01T00:00:00Z",
+          session_id: "ses-legacy",
+          plan_name: "legacy-plan",
+        })
+      )
+
+      //#when
+      const result = readMissionState(TEST_DIR)
+
+      //#then - legacy session migration and new defaults both apply
+      expect(result?.session_ids).toEqual(["ses-legacy"])
+      expect(result?.mission_id).toBe("mission-legacy-plan")
+      expect(result?.mode).toBe("full")
+      expect(result?.stage).toBe("intake")
+      expect(result?.loop_counter).toBe(0)
+      expect(result?.stop_requested).toBe(false)
+      expect(result?.updated_at).toBe("2026-01-01T00:00:00Z")
+    })
+
+    test("should preserve explicit values for new mission state fields", () => {
+      //#given - mission.json carrying explicit process state
+      const missionFile = join(MATRIX_DIR, "mission.json")
+      writeFileSync(
+        missionFile,
+        JSON.stringify({
+          active_plan: "/path/to/plan.md",
+          started_at: "2026-01-01T00:00:00Z",
+          session_ids: ["s1"],
+          plan_name: "plan",
+          mission_id: "mission-explicit",
+          mode: "bug-fix",
+          stage: "execute",
+          loop_counter: 3,
+          stop_requested: true,
+          updated_at: "2026-01-03T00:00:00Z",
+          verification: { verified: true, checkedAt: "2026-01-03T00:00:00Z" },
+        })
+      )
+
+      //#when
+      const result = readMissionState(TEST_DIR)
+
+      //#then - stored values win over defaults
+      expect(result?.mission_id).toBe("mission-explicit")
+      expect(result?.mode).toBe("bug-fix")
+      expect(result?.stage).toBe("execute")
+      expect(result?.loop_counter).toBe(3)
+      expect(result?.stop_requested).toBe(true)
+      expect(result?.updated_at).toBe("2026-01-03T00:00:00Z")
+      expect(result?.verification).toEqual({ verified: true, checkedAt: "2026-01-03T00:00:00Z" })
+    })
+
+    test("normalizeMissionState should not throw or generate random ids for empty object", () => {
+      //#given - an empty legacy object
+      //#when normalizeMissionState is called directly
+      const result = normalizeMissionState({})
+
+      //#then - deterministic defaults are filled without throwing
+      expect(result).not.toBeNull()
+      expect(result?.mission_id).toBe("mission-unknown")
+      expect(result?.mode).toBe("full")
+      expect(result?.stage).toBe("intake")
+      expect(result?.loop_counter).toBe(0)
+      expect(result?.stop_requested).toBe(false)
+      expect(result?.updated_at).toBe("")
     })
   })
 
@@ -291,7 +415,7 @@ describe("mission-state", () => {
       expect(progress.isComplete).toBe(true)
     })
 
-    test("should return isComplete true for empty plan", () => {
+    test("should return isComplete false for empty plan", () => {
       // given - plan with no checkboxes
       const planPath = join(TEST_DIR, "empty-plan.md")
       writeFileSync(planPath, "# Plan\nNo tasks here")
@@ -299,18 +423,18 @@ describe("mission-state", () => {
       // when
       const progress = getPlanProgress(planPath)
 
-      // then
+      // then - zero tasks is never complete (RUL-3)
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
     })
 
     test("should handle non-existent file", () => {
       // given - non-existent file
       // when
       const progress = getPlanProgress("/non/existent/file.md")
-      // then
+      // then - zero tasks is never complete (RUL-3)
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
     })
 
     test("should ignore non-numbered meta checkboxes when numbered tasks present", () => {
@@ -461,10 +585,10 @@ describe("mission-state", () => {
       //#when
       const progress = getPlanProgress(planPath)
 
-      //#then - complete by vacuity, but flagged for triage
+      //#then - not complete, and flagged for triage
       expect(progress.total).toBe(0)
       expect(progress.completed).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
       expect(progress.needsTriage).toBe(true)
     })
 
@@ -483,7 +607,7 @@ whether it is done or was never broken into tasks.
 
       //#then
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
       expect(progress.needsTriage).toBe(true)
     })
 
@@ -495,7 +619,7 @@ whether it is done or was never broken into tasks.
 
       //#then
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
       expect(progress.needsTriage).toBe(true)
     })
 
@@ -604,6 +728,24 @@ whether it is done or was never broken into tasks.
 
       //#then - state should not have agent field (backward compatible)
       expect(state.agent).toBeUndefined()
+    })
+
+    test("should fill process defaults and deterministic mission_id", () => {
+      //#given - plan path and session id
+      const planPath = "/path/to/auth-refactor.md"
+      const sessionId = "ses-abc123"
+
+      //#when - createMissionState is called
+      const state = createMissionState(planPath, sessionId)
+
+      //#then - new process fields carry deterministic defaults
+      expect(state.mission_id).toBe("mission-auth-refactor")
+      expect(state.mode).toBe("full")
+      expect(state.stage).toBe("intake")
+      expect(state.loop_counter).toBe(0)
+      expect(state.stop_requested).toBe(false)
+      expect(state.updated_at).toBe(state.started_at)
+      expect(state.verification).toBeUndefined()
     })
   })
 

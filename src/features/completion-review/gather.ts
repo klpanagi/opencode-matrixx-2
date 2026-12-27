@@ -34,6 +34,13 @@ import { readdirSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { measurePlanBytes, PLANS_ARCHIVE_DIR_NAME } from "../mission-state/constants"
 import { readPlanFile } from "../mission-state/plan-storage"
+import {
+  DEFAULT_LOOP_COUNTER,
+  DEFAULT_MISSION_MODE,
+  DEFAULT_MISSION_STAGE,
+  DEFAULT_STOP_REQUESTED,
+  deriveMissionId,
+} from "../mission-state/state-machine"
 import { countPlanProgressFromContent, findOraclePlans } from "../mission-state/storage"
 import type { MissionState } from "../mission-state/types"
 import { parsePlanContract } from "../plan-contract"
@@ -122,6 +129,12 @@ export function gatherCompletionReviewInputs(sources: GatherSources): GatheredRe
     started_at: "",
     session_ids: sources.sessionIds ?? [],
     plan_name: planName,
+    mission_id: deriveMissionId(planName),
+    mode: DEFAULT_MISSION_MODE,
+    stage: DEFAULT_MISSION_STAGE,
+    loop_counter: DEFAULT_LOOP_COUNTER,
+    stop_requested: DEFAULT_STOP_REQUESTED,
+    updated_at: "",
   }
   const linked = scanLinkedTasks(sources.directory, mission)
   const notepadDir = sources.notepadDir ?? join(sources.directory, NOTEPADS_DIR, planName)
