@@ -348,16 +348,16 @@ BUILD runs worktree-first (`worktree_create` + `session_move`) with a CLI fallba
 
 ### The 6-agent review
 
-The `review-work` skill orchestrates six parallel reviewers. All six must pass for the review to pass:
+The `review-work` skill orchestrates six parallel reviewers once, final-only, after the verify phase (all tasks complete). There is no per-task review gate. All six must pass for the review to pass:
 
-| # | Reviewer | Role |
-|---|---|---|
-| 1 | Goal Verifier | Did we build what was asked? |
-| 2 | QA Executor | Does it actually work? |
-| 3 | Code Reviewer | Is the code well-written? |
-| 4 | Security Auditor | Is it secure? |
-| 5 | Context Miner | Did we miss any context? |
-| 6 | AI Slop Detector | Remove AI-generated code smells |
+| # | Reviewer | Agent | Role |
+|---|---|---|---|
+| 1 | Goal Verifier | merovingian | Did we build what was asked? |
+| 2 | QA Executor | mouse-the-one | Does it actually work? |
+| 3 | Code Reviewer | merovingian | Is the code well-written? |
+| 4 | Security Auditor | sentinel | Is it secure? |
+| 5 | Context Miner | mouse-the-one | Did we miss any context? |
+| 6 | AI Slop Detector | mouse-the-one | Remove AI-generated code smells |
 
 ### quality-gate
 

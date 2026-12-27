@@ -6,7 +6,12 @@ import { dirname, join, relative, resolve, sep } from "node:path"
 const REPO_ROOT = resolve(import.meta.dir, "../../..")
 const SRC = join(REPO_ROOT, "src")
 const FEATURE = join(SRC, "features/completion-review")
-const SOLE_IMPORTER = "features/builtin-commands/templates/completion-review.ts"
+const ALLOWED_IMPORTERS = [
+  "features/builtin-commands/templates/completion-review.ts",
+  "tools/completion-review/tools.ts",
+  "tools/completion-review/types.ts",
+]
+const REGISTRATION_FILE = "plugin/tool/tool-catalog.ts"
 
 /** Directories an automatic trigger could plausibly hide in. Zero hits required. */
 const AUTOMATION_DIRS = ["hooks", "plugin/handlers", "plugin"]
@@ -59,13 +64,13 @@ function importersOutsideFeature(): string[] {
 }
 
 describe("locked decision #3 — the review is unreachable from automation", () => {
-  test("the ONLY importer of completion-review/** outside it is the command template", () => {
+  test("the ONLY importers of completion-review/** outside it are the command template and explicit tool", () => {
     //#given the whole src/ module graph
     //#when every external importer of the feature is collected
     const importers = importersOutsideFeature()
 
-    //#then the set is exactly the command template — one file, no more
-    expect(importers).toEqual([SOLE_IMPORTER])
+    //#then the set is exactly the explicit command template and its exposed tool
+    expect(importers).toEqual([...ALLOWED_IMPORTERS].sort())
   })
 
   test("NO file under src/hooks/ imports the feature", () => {
@@ -108,7 +113,8 @@ describe("locked decision #3 — the review is unreachable from automation", () 
       }
     }
 
-    //#then nothing there mentions the review in any spelling
-    expect(hits).toEqual([])
+    //#then the only plugin reference is the explicit tool registration, never a trigger
+    const unexpected = hits.filter((hit) => hit !== REGISTRATION_FILE)
+    expect(unexpected).toEqual([])
   })
 })

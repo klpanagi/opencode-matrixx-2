@@ -16,9 +16,9 @@ The 6 agents cover complementary concerns - together they form a comprehensive r
 
 | # | Agent | Type | Role |
 |---|-------|------|------|
-| 1 | Goal Verifier | Oracle | Did we build what was asked? |
+| 1 | Goal Verifier | merovingian | Did we build what was asked? |
 | 2 | QA Executor | mouse-the-one | Does it actually work? |
-| 3 | Code Reviewer | Oracle | Is the code well-written? |
+| 3 | Code Reviewer | merovingian | Is the code well-written? |
 | 4 | Security Auditor | Sentinel | Is it secure? |
 | 5 | Context Miner | mouse-the-one | Did we miss any context? |
 | 6 | AI Slop Detector | mouse-the-one | Remove AI-generated code smells |
@@ -62,19 +62,9 @@ For GOAL, CONSTRAINTS, BACKGROUND - review the full conversation history. The us
 
 ---
 
-## Per-Task Lightweight Reviewer Gate
+## Review Scope: Final-Only
 
-For multi-task plans, run a lightweight per-task gate BEFORE dependents start — never fan out the full 6-agent panel per task.
-
-- Gate reviewer: 1 Oracle agent (spec + quality) per task. It checks the task interface contract against the exact post-Task-6 subfield labels: Consumes (upstream inputs + source task), Produces (downstream outputs + consumer task), Acceptance Criteria, and Agent-Executed QA Scenarios.
-- Wave semantics: dependents blocked until the gate passes. A task whose gate FAILS is fixed and re-gated first — no downstream task that Consumes its Produces outputs may start until the gate passes.
-- Final-only full panel: the full 6-agent parallel review (Phases 1-3 below) runs once, final-only, after ALL tasks complete. Never run the full panel per task.
-- Prompt-level gate only: the plan-contract validator stays advisory on this gate — it warns, never blocks.
-
-**Exit criteria:**
-- [ ] Every task gated by 1 Oracle (spec+quality) on Consumes / Produces / Acceptance Criteria / Agent-Executed QA Scenarios before dependents start
-- [ ] Dependents blocked until gate passes
-- [ ] Full 6-agent review runs final-only, never per task
+There is NO per-task review gate. The full 6-agent panel (Phases 1-3 below) runs **once, final-only, after the verify phase / all tasks complete** — never per task. The plan-contract validator stays advisory: it warns, never blocks.
 
 ---
 
@@ -84,15 +74,15 @@ Launch ALL 6 in a single turn. No sequential launches. No waiting between them. 
 
 **Give every reviewer full context in the prompt.** Reviewers can read files and run read-only commands, but including DIFF + FILE_CONTENTS + all context directly in the prompt saves tool round-trips and keeps the review independent.
 
-**mouse-the-one agents are autonomous** - they can read files, run commands, and use tools. Give them goals and pointers, not raw content dumps.
+**mouse-the-one agents are autonomous** - they can read files, run commands, and use tools. Give them goals and pointers, not raw content dumps. **Merovingian reviewers are read-only** - they can read files and run read-only commands, so include DIFF + FILE_CONTENTS + context directly in their prompts.
 
 ---
 
-### Agent 1: Goal & Constraint Verification (Oracle)
+### Agent 1: Goal & Constraint Verification (Merovingian)
 
 \`\`\`
 subagent(
-  agent="oracle",
+  agent="merovingian",
   load_skills=[],
   description="Verify implementation against original goal and constraints",
   prompt="""
@@ -199,11 +189,11 @@ OUTPUT FORMAT:
 
 ---
 
-### Agent 3: Code Quality Review (Oracle)
+### Agent 3: Code Quality Review (Merovingian)
 
 \`\`\`
 subagent(
-  agent="oracle",
+  agent="merovingian",
   load_skills=[],
   description="Review overall code quality, patterns, and architecture",
   prompt="""
@@ -443,9 +433,9 @@ Final report format:
 
 | # | Review Area | Agent Type | Verdict | Confidence |
 |---|------------|------------|---------|------------|
-| 1 | Goal & Constraint Verification | Oracle | PASS/FAIL | HIGH/MED/LOW |
+| 1 | Goal & Constraint Verification | merovingian | PASS/FAIL | HIGH/MED/LOW |
 | 2 | QA Execution | mouse-the-one | PASS/FAIL | HIGH/MED/LOW |
-| 3 | Code Quality | Oracle | PASS/FAIL | HIGH/MED/LOW |
+| 3 | Code Quality | merovingian | PASS/FAIL | HIGH/MED/LOW |
 | 4 | Security (supplementary) | Sentinel | PASS/FAIL | Severity |
 | 5 | Context Mining | mouse-the-one | PASS/FAIL | HIGH/MED/LOW |
 | 6 | AI Slop Detection (supplementary) | mouse-the-one | PASS/FAIL | NONE/LOW/MED/HIGH |

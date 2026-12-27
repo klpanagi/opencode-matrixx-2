@@ -1,4 +1,5 @@
 import { GATE_HEURISTIC_WARNING, UNAVAILABLE_EVIDENCE_GAP } from "../../completion-review/admission-gate"
+import { COMPLETION_REVIEW_VERDICT_SCHEMA_DESCRIPTION } from "../../completion-review/verdict-schema"
 
 export const COMPLETION_REVIEW_TEMPLATE = `You are running a post-execution completion review of a finished plan.
 
@@ -12,41 +13,56 @@ That is the design, not a gap. Never install one, and never offer to.
 
 ## WHAT TO DO, IN THIS ORDER
 
+This runner calls exposed TOOLS only. Every rubric evaluation happens inside the
+\`completion_review\` tool; do not reimplement it in prose.
+
 1. **Resolve the plan, or stop.** Take the plan name from \`<user-request>\`. Call
-   \`plan_list\`, then \`plan_tasks\` for the named plan. \`plan_list\` SILENTLY SKIPS
-   non-kebab filenames, so a non-kebab plan name yields an EMPTY resolution
-   rather than an error. If the requested plan is absent from the result, ERROR
-   CLEARLY AND STOP: name the plan, state that \`plan_list\` returned no match, and
-   create no report file. Never proceed on an empty or partial resolution, and
-   never substitute a different plan.
+   \`plan_list\`, then \`plan_tasks\` for the named plan, then \`plan_read\` to read
+   its body. \`plan_list\` SILENTLY SKIPS non-kebab filenames, so a non-kebab plan
+   name yields an EMPTY resolution rather than an error. If the requested plan is
+   absent from the result, ERROR CLEARLY AND STOP: name the plan, state that
+   \`plan_list\` returned no match, and create no report file. Never proceed on an empty or partial resolution, and never substitute a different plan.
 
-2. **Gather the deterministic inputs.** Read the plan with \`plan_read\` and call
-   \`gatherCompletionReviewInputs({ directory, planPath })\`. This is pure: no
-   model, no network, no mutation. DoD is NEVER merged into \`isComplete\`, and
-   task→plan linkage is a convention, not a foreign key — both are labelled
-   \`heuristic\` for that reason.
+2. **Gather the deterministic inputs through the tool.** Call \`completion_review\`
+   with \`action: "gather"\` and the resolved \`planName\`. The action is READ-ONLY:
+   it validates the plan, gathers the facts, evaluates the admission gate,
+   detects any missing model sections, and returns \`progress\`, \`admission\`,
+   \`gathered\`, \`missingModelSections\`, and \`reportPaths\`. It writes nothing and
+   invokes no agent. If it returns an error (for example \`plan_not_complete\` or
+   \`plan_not_scorable\`), report the error and stop: create no report file and
+   invoke no agent.
 
-3. **Evaluate the admission gate BEFORE anything else.** Read
-   \`evaluateAdmission({ progress, admission })\` from the gathered facts. It reads
-   T2's output and re-reads nothing.
+3. **Evaluate the admission gate BEFORE anything else, from the gather result.**
+   Use the \`admission\` decision returned by \`completion_review\` action \`gather\`;
+   never re-derive it. Admission requires \`isComplete === true\` AND
+   \`needsTriage === false\` plus at least one independent corroborating signal.
+   Decide never on \`isComplete\` alone. The three states below are already
+   recorded in that \`admission\` decision; carry them into the report verbatim.
 
-4. **Delegate the MODEL dimensions to the \`merovingian\` agent.** Pass it the
-   gathered context and the report skeleton. It supplies dimensions 2, 3, 4, 6
-   and 8. It must never write the report into the plan file.
+4. **Delegate the MODEL dimensions to the \`review-work\` panel.** Invoke the
+   \`review-work\` panel once, final-only, after admission. Seats #1 Goal Verifier
+   and #3 Code Reviewer are \`merovingian\`. Pass the panel the gather result and
+   the plan context; it supplies MODEL dimensions 2, 3, 4, 6 and 8. It must never
+   write the report into the plan file.
 
-5. **Compute the DETERMINISTIC dimensions.** Call \`evaluateReview\` with
-   \`missingModelSections\` supplied as INPUT:
-   \`detectMissingModelSections(buildSectionIndex(planContent))\`. Do not let the
-   evaluator re-parse. Dimensions 1, 5 and 7 are code-computed. Pass each
-   dimension's \`reason\` through as \`rationale\`; do not invent your own wording.
+   The panel must return a verdict matching the verdict schema in
+   \`completion-review/verdict-schema.ts\`: \`planName\`, the MODEL dimension
+   scores 2, 3, 4, 6 and 8 with rationales, optional \`generatedAt\`, and the
+   admission echo from the gather result.
 
-6. **Render and write the report.** Run \`buildReviewDirCommand()\` in bash first
-   (\`mkdir -p ".matrixx/reviews"\`), then call \`writeReviewReport(input)\`. It
-   writes \`.matrixx/reviews/<plan>.md\` and the \`.json\` sidecar together, and
-   never opens the plan file. \`generatedAt\` is a caller-supplied input.
+${COMPLETION_REVIEW_VERDICT_SCHEMA_DESCRIPTION}
 
-7. **Report the path back to the user.** Give the absolute report path and the
-   sidecar path. Do not modify the plan.
+5. **Write the report through the tool.** Call \`completion_review\` with
+   \`action: "write"\`, \`planName\`, the panel's \`modelDimensions\` from its verdict
+   (dimension id -> \`{ score, rationale? }\`), and \`generatedAt\` (caller-supplied
+   ISO-8601). The tool recomputes deterministic dimensions 1, 5 and 7 itself and
+   rejects any deterministic id as model input. It writes
+   \`.matrixx/reviews/<plan>.md\` and the \`.json\` sidecar together and never opens
+   the plan file for writing.
+
+6. **Report the path back to the user.** Return the \`reportPath\` and
+   \`sidecarPath\` from the \`completion_review\` action \`write\` result. Do not
+   modify the plan.
 
 ## THE ADMISSION GATE — never on \`isComplete\` alone
 
@@ -103,4 +119,6 @@ when its data is absent:
   not-scored plan emits no number at all.
 - On an unfinished plan, create NO report file and invoke NO agent. Say the plan
   is not scorable yet.
+- The report path is the one returned by \`completion_review\` action \`write\`;
+  always report it back to the user together with the sidecar path.
 `

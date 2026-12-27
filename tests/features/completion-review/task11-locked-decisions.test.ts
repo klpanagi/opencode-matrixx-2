@@ -213,26 +213,33 @@ describe("locked decision #2 — the niobe event handler is byte-frozen", () => 
 })
 
 describe("locked decision #3 — the reviewer is reachable only by explicit command", () => {
-  test("no module under an automation surface imports completion-review/**", () => {
+  test("no module under an automation surface imports completion-review/** outside the explicit surfaces", () => {
     //#given the src/ module graph
     //#when every import specifier is walked and filtered to the feature
     const AUTOMATION_DIRS = ["hooks", "plugin/handlers", "plugin", "tools", "cli"]
+    const EXPLICIT_SURFACES = new Set([
+      "plugin/tool/tool-catalog.ts",
+      "tools/index.ts",
+      "tools/completion-review/types.ts",
+      "tools/completion-review/tools.ts",
+    ])
     const offenders: string[] = []
     for (const dir of AUTOMATION_DIRS) {
       for (const file of walk(join(SRC, dir))) {
         const source = readFileSync(file, "utf-8")
         const specifiers = [...source.matchAll(/from\s+"(\.[^"]*)"/g)].map((m) => m[1] ?? "")
-        if (specifiers.some((s) => s.includes("completion-review"))) {
-          offenders.push(relative(SRC, file))
+        const rel = relative(SRC, file)
+        if (specifiers.some((s) => s.includes("completion-review")) && !EXPLICIT_SURFACES.has(rel)) {
+          offenders.push(rel)
         }
       }
     }
 
-    //#then no hook, tool, handler or CLI path can fire a review on its own
+    //#then no hook, handler or CLI path can fire a review on its own
     expect(offenders).toEqual([])
   })
 
-  test("the sole importer is the /completion-review command template", () => {
+  test("the only importers are the /completion-review command template and the explicit completion_review tool", () => {
     //#given the src/ module graph
     //#when every external importer of the feature is collected
     const FEATURE = join(SRC, "features/completion-review")
@@ -246,8 +253,12 @@ describe("locked decision #3 — the reviewer is reachable only by explicit comm
       }
     }
 
-    //#then exactly one file imports it, and it is the command template
-    expect([...importers].sort()).toEqual(["features/builtin-commands/templates/completion-review.ts"])
+    //#then only the explicit command and tool import it — no automatic trigger
+    expect([...importers].sort()).toEqual([
+      "features/builtin-commands/templates/completion-review.ts",
+      "tools/completion-review/tools.ts",
+      "tools/completion-review/types.ts",
+    ])
   })
 })
 
