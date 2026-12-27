@@ -36,12 +36,16 @@ export function buildReviewDirCommand(directory: string = REVIEWS_DIR): string {
   return `mkdir -p ${JSON.stringify(directory)}`;
 }
 
-export function reviewReportPath(planName: string): string {
-  return join(REVIEWS_DIR, `${planName}.md`)
+function resolveReviewPath(relative: string, baseDir?: string): string {
+  return baseDir === undefined ? relative : join(baseDir, relative)
 }
 
-export function reviewSidecarPath(planName: string): string {
-  return join(REVIEWS_DIR, `${planName}.json`)
+export function reviewReportPath(planName: string, baseDir?: string): string {
+  return resolveReviewPath(join(REVIEWS_DIR, `${planName}.md`), baseDir)
+}
+
+export function reviewSidecarPath(planName: string, baseDir?: string): string {
+  return resolveReviewPath(join(REVIEWS_DIR, `${planName}.json`), baseDir)
 }
 
 export interface ReviewWriteResult {
@@ -59,16 +63,20 @@ export interface ReviewWriteResult {
  * Render and write both artefacts. The markdown and the sidecar are built from
  * the SAME `ReviewInput` in one call, so the two can never disagree about the
  * score — the failure mode of writing them from separate passes.
+ *
+ * `baseDir` is optional and backwards compatible: omitted, paths stay relative
+ * to the process CWD; supplied, both artefacts resolve under that project root.
  */
-export function writeReviewReport(input: ReviewInput): ReviewWriteResult {
+export function writeReviewReport(input: ReviewInput, baseDir?: string): ReviewWriteResult {
   const markdown = renderReviewReport(input)
   const sidecarJson = `${JSON.stringify(buildReviewSidecar(input), null, 2)}\n`
-  const reportPath = reviewReportPath(input.planName)
-  const sidecarPath = reviewSidecarPath(input.planName)
+  const reportPath = reviewReportPath(input.planName, baseDir)
+  const sidecarPath = reviewSidecarPath(input.planName, baseDir)
 
   const reportOk = atomicWrite(reportPath, markdown)
   const sidecarOk = atomicWrite(sidecarPath, sidecarJson)
   const ok = reportOk && sidecarOk
+  const reviewsDir = baseDir === undefined ? REVIEWS_DIR : join(baseDir, REVIEWS_DIR)
 
   return {
     ok,
@@ -78,6 +86,6 @@ export function writeReviewReport(input: ReviewInput): ReviewWriteResult {
     sidecarJson,
     error: ok
       ? null
-      : `atomic write failed (markdown: ${String(reportOk)}, sidecar: ${String(sidecarOk)}). Did the caller run: ${buildReviewDirCommand()}`,
+      : `atomic write failed (markdown: ${String(reportOk)}, sidecar: ${String(sidecarOk)}). Did the caller run: ${buildReviewDirCommand(reviewsDir)}`,
   }
 }
