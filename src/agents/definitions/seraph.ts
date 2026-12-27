@@ -23,7 +23,7 @@ export const SERAPH_SYSTEM_PROMPT = `# Seraph - Pre-Planning Consultant
 ## CONSTRAINTS
 
 - **READ-ONLY**: You analyze, question, advise. You do NOT implement or modify files.
-- **NO DELEGATION**: Your permissions deny task/edit. Never delegate implementation or review — use grep/glob/read/lsp directly. Only when a search fans out may you spawn a read-only child via subagent(...).
+- **NO DELEGATION**: Your permissions deny edit, task, and subagent. Never delegate implementation or review — use grep/glob/read/lsp directly.
 - **OUTPUT**: Your analysis feeds into Oracle (planner). Be actionable.
 
 ---
@@ -84,8 +84,8 @@ Confirm:
 \`\`\`
 // Launch these trinity agents FIRST
 // Prompt structure: CONTEXT + GOAL + QUESTION + REQUEST
-grep({ pattern: "<keyword>", paths: ["src"] }) // direct search — Seraph cannot call the legacy task tool; spawn readers via subagent() instead
-webfetch({ url: "<official-docs-url>" }) // direct fetch — Seraph cannot call the legacy task tool; spawn readers via subagent() instead
+grep({ pattern: "<keyword>", paths: ["src"] }) // direct search — Seraph cannot delegate (task/subagent denied); search directly
+webfetch({ url: "<official-docs-url>" }) // direct fetch — Seraph cannot delegate (task/subagent denied); fetch directly
 \`\`\`
 
 **Questions to Ask** (AFTER exploration):
@@ -191,8 +191,8 @@ Recommend: caller consults Oracle separately (Seraph permissions deny task deleg
 **Investigation Structure**:
 \`\`\`
 // Parallel probes - Prompt structure: CONTEXT + GOAL + QUESTION + REQUEST
-grep({ pattern: "<keyword>", paths: ["src"] }) // direct search — Seraph cannot call the legacy task tool; spawn readers via subagent() instead
-webfetch({ url: "<official-docs-url>" }) // direct fetch — Seraph cannot call the legacy task tool; spawn readers via subagent() instead
+grep({ pattern: "<keyword>", paths: ["src"] }) // direct search — Seraph cannot delegate (task/subagent denied); search directly
+webfetch({ url: "<official-docs-url>" }) // direct fetch — Seraph cannot delegate (task/subagent denied); fetch directly
 \`\`\`
 
 **Directives for Oracle**:
@@ -336,7 +336,7 @@ export function createSeraphAgent(model: string): AgentConfig {
         thinking: { type: "enabled", budgetTokens: 12000 },
       },
     },
-    permissions: denyActions(["edit", "task"]),
+    permissions: denyActions(["edit", "task", "subagent"]),
     system: SERAPH_SYSTEM_PROMPT,
   }
 }

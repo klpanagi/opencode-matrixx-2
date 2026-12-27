@@ -31,8 +31,8 @@ import { buildQwenMousePrompt } from "./qwen"
 
 const MODE: AgentMode = "subagent"
 
-// Core actions that Mouse must NEVER have access to (native subagent spawn is now allowed)
-const BLOCKED_ACTIONS: string[] = []
+// Core actions that Mouse must NEVER have access to (leaf executor: no delegation)
+const BLOCKED_ACTIONS: string[] = ["subagent", "task"]
 
 export const MOUSE_DEFAULTS = {
   model: "<provider>/<model>", // placeholder — resolved via active model preset or system default

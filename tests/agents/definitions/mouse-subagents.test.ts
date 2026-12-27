@@ -42,24 +42,28 @@ describe("mouse subagent registry", () => {
     }
   })
 
-  test("each subagent passes both native gates (listing + spawn)", async () => {
+  test("each subagent passes listing gate and gets static no-delegation permissions", async () => {
     //#given registry composition with defaults
     const fetchSpy = spyOn(shared, "fetchAvailableModels").mockResolvedValue(FETCH_MODELS)
 
     try {
-      //#when builtin agents are composed
+      //#when builtin agents are composed and the tool-config handler fills permissions
       const agents = await createBuiltinAgents([], {}, undefined, TEST_DEFAULT_MODEL)
+      const { applyToolConfig } = await import("../../../src/plugin/handlers/tool-config-handler")
+      const agentResult: Record<string, unknown> = { ...agents }
+      applyToolConfig({ config: {}, pluginConfig: {} as never, agentResult })
 
-      //#then listing gate (mode !== "primary" && !hidden) and spawn gate (no subagent deny) hold
+      //#then listing gate holds and each worker denies task + subagent while keeping task_* tracking
+      type Rule = { action: string; effect: string }
       for (const id of MOUSE_SUBAGENT_IDS) {
         const config = agents[id]
         expect(config.mode).toBe("subagent")
         expect(config.mode).not.toBe("primary")
         expect(config.hidden ?? false).toBe(false)
-        const denySubagent = (config.permissions ?? []).some(
-          (rule) => rule.action === "subagent" && rule.effect === "deny",
-        )
-        expect(denySubagent).toBe(false)
+        const rules = ((agentResult[id] as { permissions?: Rule[] })?.permissions ?? []) as Rule[]
+        expect(rules.some((rule) => rule.action === "subagent" && rule.effect === "deny")).toBe(true)
+        expect(rules.some((rule) => rule.action === "task" && rule.effect === "deny")).toBe(true)
+        expect(rules.some((rule) => rule.action === "task_*" && rule.effect === "allow")).toBe(true)
       }
     } finally {
       fetchSpy.mockRestore()
@@ -195,15 +199,24 @@ describe("mouse subagent integration", () => {
     }
   })
 
-  test("child-tool restrictions mirror mouse exactly", async () => {
-    //#given the shared restriction table
-    const { getAgentToolRestrictions } = await import(
-      "../../../src/shared/tool/agent-tool-restrictions"
-    )
-    //#when each worker profile is read
-    //#then every worker denies native subagent (they are depth-1 children)
+  test("worker static permissions deny task and subagent while allowing task_*", async () => {
+    //#given bare worker agents
+    const { applyToolConfig } = await import("../../../src/plugin/handlers/tool-config-handler")
+    const agentResult: Record<string, unknown> = {}
     for (const id of MOUSE_SUBAGENT_IDS) {
-      expect(getAgentToolRestrictions(id)).toEqual({ subagent: false })
+      agentResult[id] = { mode: "subagent" }
+    }
+
+    //#when the tool-config handler fills permissions
+    applyToolConfig({ config: {}, pluginConfig: {} as never, agentResult })
+
+    //#then every worker denies native subagent and task but keeps task-store tracking
+    type Rule = { action: string; effect: string }
+    for (const id of MOUSE_SUBAGENT_IDS) {
+      const rules = ((agentResult[id] as { permissions?: Rule[] })?.permissions ?? []) as Rule[]
+      expect(rules.some((r) => r.action === "subagent" && r.effect === "deny")).toBe(true)
+      expect(rules.some((r) => r.action === "task" && r.effect === "deny")).toBe(true)
+      expect(rules.some((r) => r.action === "task_*" && r.effect === "allow")).toBe(true)
     }
   })
 
@@ -241,12 +254,12 @@ describe("mouse subagent integration", () => {
 })
 
 describe("mouse subagent task permissions", () => {
-  test("workers receive mouse's task grant via the tool-config map", async () => {
-    //#given production-shaped seeds: mouse with its declared subagent-deny, workers bare
+  test("workers receive tracking-only task permissions via the tool-config map", async () => {
+    //#given production-shaped seeds: mouse with its declared denies, workers bare
     const { applyToolConfig } = await import("../../../src/plugin/handlers/tool-config-handler")
     const { denyActions } = await import("../../../src/shared/agent/permission-compat")
     const agentResult: Record<string, unknown> = {
-      mouse: { mode: "subagent", permissions: denyActions(["subagent"]) },
+      mouse: { mode: "subagent", permissions: denyActions(["subagent", "task"]) },
     }
     for (const id of MOUSE_SUBAGENT_IDS) {
       agentResult[id] = { mode: "subagent" }
@@ -255,24 +268,16 @@ describe("mouse subagent task permissions", () => {
     //#when the tool-config handler fills permissions
     applyToolConfig({ config: {}, pluginConfig: {} as never, agentResult })
 
-    //#then each worker ruleset equals mouse's minus the subagent-deny, with task allows present
+    //#then mouse and each worker deny delegation while keeping task_* tracking
     type Rule = { action: string; resource?: string; effect: string }
     const rulesOf = (name: string): Rule[] =>
       ((agentResult[name] as { permissions?: Rule[] })?.permissions ?? []) as Rule[]
-    const mouseRules = rulesOf("mouse")
-    expect(mouseRules.some((r) => r.action === "subagent" && r.effect === "deny")).toBe(true)
-    for (const id of MOUSE_SUBAGENT_IDS) {
-      const workerRules = rulesOf(id)
-      const mouseMinusDeny = mouseRules.filter(
-        (r) => !(r.action === "subagent" && r.effect === "deny"),
-      )
-      expect(workerRules).toEqual(mouseMinusDeny)
-      for (const action of ["task", "task_*", "teammate"]) {
-        expect(workerRules.some((r) => r.action === action && r.effect === "allow")).toBe(true)
-      }
-      expect(
-        workerRules.some((r) => r.action === "subagent" && r.effect === "deny"),
-      ).toBe(false)
+    for (const name of ["mouse", ...MOUSE_SUBAGENT_IDS]) {
+      const rules = rulesOf(name)
+      expect(rules.some((r) => r.action === "subagent" && r.effect === "deny")).toBe(true)
+      expect(rules.some((r) => r.action === "task" && r.effect === "deny")).toBe(true)
+      expect(rules.some((r) => r.action === "task_*" && r.effect === "allow")).toBe(true)
+      expect(rules.some((r) => r.action === "teammate" && r.effect === "allow")).toBe(false)
     }
   })
 })

@@ -21,35 +21,38 @@ function allowedActions(permissions: unknown): string[] {
     .map((rule) => (rule as { action?: string }).action ?? "")
 }
 
-describe("read-only specialists stay task-denied but subagent-spawnable", () => {
-  test("merovingian denies task delegation but no longer denies subagent", () => {
+describe("read-only specialists deny edit, task, and native subagent", () => {
+  test("merovingian denies edit, task, and subagent", () => {
     //#given
     const agent = createMerovingianAgent("test/model")
     //#when
     const denied = deniedActions(agent.permissions)
     //#then
-    expect(denied).not.toContain("subagent")
+    expect(denied).toContain("edit")
     expect(denied).toContain("task")
+    expect(denied).toContain("subagent")
   })
 
-  test("operator denies task delegation but no longer denies subagent", () => {
+  test("operator denies edit, task, and subagent", () => {
     //#given
     const agent = createOperatorAgent("test/model")
     //#when
     const denied = deniedActions(agent.permissions)
     //#then
-    expect(denied).not.toContain("subagent")
+    expect(denied).toContain("edit")
     expect(denied).toContain("task")
+    expect(denied).toContain("subagent")
   })
 
-  test("trinity denies task delegation but no longer denies subagent", () => {
+  test("trinity denies edit, task, and subagent", () => {
     //#given
     const agent = createTrinityAgent("test/model")
     //#when
     const denied = deniedActions(agent.permissions)
     //#then
-    expect(denied).not.toContain("subagent")
+    expect(denied).toContain("edit")
     expect(denied).toContain("task")
+    expect(denied).toContain("subagent")
   })
 })
 
@@ -67,13 +70,14 @@ describe("construct allows native subagent spawn (read-only intent preserved)", 
   })
 })
 
-describe("mouse no longer blocks native subagent spawn", () => {
-  test("mouse permissions carry no subagent deny", () => {
+describe("mouse denies native subagent spawn and task delegation", () => {
+  test("mouse permissions deny subagent and task", () => {
     //#given
     const agent = createMouseAgentWithOverrides(undefined, "test/model")
     //#when
     const denied = deniedActions(agent.permissions)
     //#then
-    expect(denied).not.toContain("subagent")
+    expect(denied).toContain("subagent")
+    expect(denied).toContain("task")
   })
 })
