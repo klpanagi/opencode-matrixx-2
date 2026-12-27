@@ -53,7 +53,6 @@ export function createToolExecuteBeforeHandler(args: {
   const writeExistingFileGuardHook = hooks.writeExistingFileGuard?.["tool.execute.before"]
   const taskEditGuardHook = hooks.taskEditGuard?.["tool.execute.before"]
   const documentReaderGuardHook = hooks.documentReaderGuard?.["tool.execute.before"]
-  const softwareDevEnforcementHook = hooks.softwareDevEnforcement?.["tool.execute.before"]
   const knowledgeHubGuardHook = hooks.knowledgeHubGuard?.["tool.execute.before"]
   const knowledgeHubSearchNudgeHook = (hooks as Record<string, { "tool.execute.before"?: (input: unknown, output: unknown) => Promise<void> }>).knowledgeHubSearchNudge?.["tool.execute.before"]
   const docsLookupGuardHook = (hooks as Record<string, { "tool.execute.before"?: (input: unknown, output: unknown) => Promise<void> }>).docsLookupGuard?.["tool.execute.before"]
@@ -147,17 +146,17 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
     }
     await Promise.all(wave2PromiseSlots)
 
-    // Wave 3 (8 hooks): MUTATOR — must run sequentially to preserve
+    // Wave 3 (7 hooks): MUTATOR — must run sequentially to preserve
     //   mutation order. Specifically:
-  //   - 5 hooks CONCAT to output.args.prompt (oracleMdOnly,
-    //     mouseNotepad, niobeHook, subagentPolicy, softwareDevEnforcement). Parallel writes would stomp
+  //   - 4 hooks CONCAT to output.args.prompt (oracleMdOnly,
+    //     mouseNotepad, niobeHook, subagentPolicy). Parallel writes would stomp
     //     each other (both read prompt from the same starting state).
     //   - nonInteractiveEnv REWRITES output.args.command (line 58) and
     //     REPLACES output.message; running it before other mutators is
     //     required so that downstream hooks see the rewritten command.
-    //   - The order oracleMdOnly -> mouseNotepad -> niobeHook -> subagentPolicy -> softwareDevEnforcement
-    //     is critical: softwareDevEnforcement's prepended <system-reminder> must be
-    //     the outermost (closest to the model), oracleMdOnly's
+    //   - The order oracleMdOnly -> mouseNotepad -> niobeHook -> subagentPolicy
+    //     is critical: subagentPolicy's prepended <system-reminder> (and skill
+    //     content) must be the outermost (closest to the model), oracleMdOnly's
     //     prepended PLANNING_CONSULT_WARNING the innermost (closest to the
     //     user prompt). Reversing the order would change semantics.
     // ---------------------------------------------------------------------
@@ -174,11 +173,9 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
     await niobeHookHook?.(input, output)
     if (input.tool === "subagent") {
       // Subagent policy (Wave-3 mutator): skill prepend -> complexity rewrite -> enforcement.
-      // Runs BEFORE softwareDevEnforcementHook so enforcement's prepended
-      // <system-reminder> stays outermost (last prepend wins outermost).
+      // Single enforcement pass; the prepended <system-reminder> stays outermost.
       applySubagentPolicy(input, output, subagentPolicy)
     }
-    await softwareDevEnforcementHook?.(input, output) // software-dev-enforcement: native subagent guard (append-only, Wave-3 outermost)
 
     const wave3Message = typeof output.message === "string" ? output.message : undefined
     if (preexistingMessage && preexistingMessage !== wave3Message && !wave3Message?.startsWith(preexistingMessage)) {

@@ -115,7 +115,7 @@ describe("task-store permission grant (mode-derived)", () => {
     expect(hasRule(permission, "task_*", "allow")).toBe(true)
   })
 
-  test("mouse carve-out: a subagent executor still gets full task permissions", async () => {
+  test("mouse carve-out: a subagent executor tracks tasks but may not delegate", async () => {
     //#given
     const agentResult = await realAgentResult()
     expect(modeOf(agentResult, "mouse")).toBe("subagent")
@@ -125,8 +125,10 @@ describe("task-store permission grant (mode-derived)", () => {
 
     //#then
     const permission = permissionOf(agentResult, "mouse")
-    expect(hasRule(permission, "task", "allow")).toBe(true)
     expect(hasRule(permission, "task_*", "allow")).toBe(true)
+    expect(hasRule(permission, "task", "deny")).toBe(true)
+    expect(hasRule(permission, "subagent", "deny")).toBe(true)
+    expect(hasRule(permission, "task", "allow")).toBe(false)
   })
 
   test("a user override is never clobbered by the derived or explicit grant", async () => {

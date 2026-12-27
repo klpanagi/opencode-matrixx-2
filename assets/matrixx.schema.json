@@ -5022,9 +5022,7 @@
         "orchestrators": {
           "default": [
             "morpheus",
-            "keymaker",
-            "niobe",
-            "oracle"
+            "niobe"
           ],
           "type": "array",
           "items": {

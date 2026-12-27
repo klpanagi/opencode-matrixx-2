@@ -4,6 +4,7 @@ import {
   denyTodoPermissions,
   deriveTaskPermissions,
   fullTaskPermissions,
+  taskStorePermissions,
 } from "./task-permissions";
 
 type AgentWithPermissions = { permissions?: PermissionRule[]; mode?: string };
@@ -22,6 +23,16 @@ const globalDenies: PermissionRule[] = [
   ...denyTodoPermissions,
 ];
 
+/**
+ * Leaf workers track their own task-store records but never delegate through
+ * either the legacy `task` tool or the native `subagent` tool.
+ */
+const mouseWorkerPermissions: PermissionRule[] = [
+  ...taskStorePermissions,
+  rule("task", "deny"),
+  rule("subagent", "deny"),
+];
+
 function agentOverrides(questionEffect: "allow" | "deny"): Record<string, PermissionRule[]> {
   return {
     operator: [rule("github_search", "allow")],
@@ -31,15 +42,15 @@ function agentOverrides(questionEffect: "allow" | "deny"): Record<string, Permis
     morpheus: [rule("question", questionEffect), ...fullTaskPermissions],
     keymaker: [rule("question", questionEffect), ...fullTaskPermissions],
     oracle: [rule("question", questionEffect), ...fullTaskPermissions],
-    mouse: [...fullTaskPermissions],
-    "mouse-construct": [...fullTaskPermissions],
-    "mouse-source": [...fullTaskPermissions],
-    "mouse-rabbit-hole": [...fullTaskPermissions],
-    "mouse-glitch": [...fullTaskPermissions],
-    "mouse-bullet-time": [...fullTaskPermissions],
-    "mouse-blue-pill": [...fullTaskPermissions],
-    "mouse-the-one": [...fullTaskPermissions],
-    "mouse-transmission": [...fullTaskPermissions],
+    mouse: [...mouseWorkerPermissions],
+    "mouse-construct": [...mouseWorkerPermissions],
+    "mouse-source": [...mouseWorkerPermissions],
+    "mouse-rabbit-hole": [...mouseWorkerPermissions],
+    "mouse-glitch": [...mouseWorkerPermissions],
+    "mouse-bullet-time": [...mouseWorkerPermissions],
+    "mouse-blue-pill": [...mouseWorkerPermissions],
+    "mouse-the-one": [...mouseWorkerPermissions],
+    "mouse-transmission": [...mouseWorkerPermissions],
   };
 }
 

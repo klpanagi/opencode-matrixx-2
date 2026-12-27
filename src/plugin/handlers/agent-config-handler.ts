@@ -6,6 +6,7 @@ import {
   buildHeadroomSection,
 } from "../../agents/shared/dynamic-agent-prompt-builder";
 import type { MatrixxConfig } from "../../config";
+import { isTddEnforcerEnabled } from "../../config/schema";
 import { log } from "../../shared";
 import { type ContextModeConfigInput, getContextModeForPrompts, resolveGrepGlobUsable, setContextModeForPrompts } from "../../shared/policy/context-mode-enforcement";
 import type { BuiltinSkill } from "../../skills";
@@ -106,7 +107,7 @@ export async function applyAgentConfig(params: {
   if (params.pluginConfig.matrixx_self_config?.enabled !== true) {
     disabledSkills.add("matrixx-self-config");
   }
-  if (!params.pluginConfig.tdd_enforcer?.enabled) {
+  if (!isTddEnforcerEnabled(params.pluginConfig.tdd_enforcer)) {
     disabledSkills.add("tdd-enforcer");
   }
   setContextModeForPrompts(params.pluginConfig.context_mode);

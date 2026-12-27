@@ -65,13 +65,15 @@ No model calibration may weaken a universal value or a binding gate.
 
 ### TDD workflow
 
-`RED → GREEN → SURFACE → REFACTOR → REGRESSION`
+Canonical cycle (owner: the `tdd-enforcer` skill): `RED → GREEN → SURFACE → REFACTOR → REGRESSION`
 
-- **RED:** a failing assertion exists before production code.
-- **GREEN:** the smallest change makes it pass.
-- **SURFACE:** the real surface is exercised (CLI, HTTP, browser, installed package).
-- **REFACTOR:** structure improves without changing behaviour.
-- **REGRESSION:** the full suite stays green.
+- **RED:** write the failing test first — a failing assertion exists before production code.
+- **GREEN:** the minimum change makes it pass.
+- **SURFACE:** strengthen the test — assert the real behavior and edge cases, and check the spec is what you meant (including the real surface: CLI, HTTP, browser, installed package).
+- **REFACTOR:** clean up with tests green — structure improves without changing behaviour.
+- **REGRESSION:** re-run the full suite — everything stays green and nothing else broke.
+
+Legacy alias: the older `RED-GREEN-REFACTOR` wording is an alias for this 5-stage cycle (RED, GREEN, and REFACTOR map to the same stages).
 
 Formatting, comment-only, version-bump, and rename-only edits are the only exemptions. Each must
 be justified in writing.
@@ -89,13 +91,14 @@ Scenarios: 3+ binary pass/fail.
 
 ### Verification gates
 
-| Gate | Required evidence |
+| Stage / gate | Required evidence |
 |---|---|
 | RED | Failing assertion message before any production code |
 | GREEN | Same test passing after the smallest change |
-| Surface | Real-surface artifact (CLI / curl / browser path) |
+| SURFACE | Strengthened test (real behavior + edge cases) and real-surface artifact (CLI / curl / browser path) |
+| REFACTOR | Full suite green after cleanup |
+| REGRESSION | Full run green; no skip / `.only` / xfail added |
 | Build | Exit code 0 |
-| Suite | Full run green; no skip / `.only` / xfail added |
 | Lint | `lsp_diagnostics` clean on changed files |
 
 A task is complete only when every scenario passes with both artifacts, the full suite is green,
@@ -155,7 +158,7 @@ should move these to the universal layer:
 These stay in the software pack:
 
 - TDD workflow and its exemption list;
-- RED / GREEN / Surface / Build / Suite / Lint table;
+- RED / GREEN / SURFACE / REFACTOR / REGRESSION / Build / Lint table;
 - test file + test id notation;
 - `lsp_diagnostics`, `task_create`, `/start-work`;
 - agent roster and the `<10 lines, one file` threshold;

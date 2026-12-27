@@ -64,15 +64,18 @@ describe("systematic-debugging skill", () => {
     expect(template).toContain("script/run-ci.sh")
   })
 
-  test("template aligns with software-dev BUILD RED-GREEN-REFACTOR", () => {
+  test("template aligns with software-dev BUILD and canonical tdd-enforcer vocabulary", () => {
     //#given template
     const template = systematicDebuggingSkill.template
 
     //#when scanned for TDD alignment
-    //#then RED-GREEN-REFACTOR cycle stated, repro equals RED
-    expect(template).toContain("RED")
-    expect(template).toContain("GREEN")
-    expect(template).toMatch(/RED-GREEN-REFACTOR/)
+    //#then REPRODUCE maps to RED, fix to GREEN, cleanup to REFACTOR, and tdd-enforcer is cited
+    expect(template).toContain("REPRODUCE → RED")
+    expect(template).toContain("Fix → GREEN")
+    expect(template).toContain("Cleanup → REFACTOR")
+    expect(template).toContain("Full suite → REGRESSION")
+    expect(template).toContain("tdd-enforcer")
     expect(template).toMatch(/software-dev/)
+    expect(template).not.toMatch(/RED-GREEN-REFACTOR/)
   })
 })

@@ -137,6 +137,17 @@ describe("bug-fixing skill", () => {
     expect(template).toContain("Getafix")
   })
 
+  test("template references the canonical tdd-enforcer vocabulary", () => {
+    //#given the skill template
+    const template = bugFixingSkill.template
+
+    //#when scanned for the TDD vocabulary owner
+    //#then tdd-enforcer is referenced and no divergent cycle is stated
+    expect(template).toContain("tdd-enforcer")
+    expect(template).not.toContain("RED-GREEN-REFACTOR")
+    expect(template).not.toContain("RED → GREEN → REFACTOR")
+  })
+
   test("BuiltinSkillNameSchema accepts bug-fixing", () => {
     //#given the built-in skill name schema
     //#when parsing the new skill name

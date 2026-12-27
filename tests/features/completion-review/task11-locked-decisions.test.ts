@@ -82,7 +82,11 @@ describe("locked decision #1 — Smith is byte-frozen", () => {
     // deny(subagent) removed so Smith is spawnable via the native subagent
     // tool; task/edit denies intact. Smith remains the PRE-execution reviewer
     // and the pre/post split is untouched.
-    const FROZEN_MD5 = "be4a152c7ec3820a66ce358e4e0e9cea"
+    // NOTE (engineering-process-consolidation task 11): hash advanced from
+    // be4a152c7ec3820a66ce358e4e0e9cea. The only delta is the static permission
+    // denyActions(["edit", "task", "subagent"]) so read-only Smith cannot spawn
+    // subagents; prompt body and the pre/post split are untouched.
+    const FROZEN_MD5 = "f5b872a2cdbcf3be126ac151e1543ed1"
 
     //#when its bytes are hashed
     const actual = md5Of("src/agents/definitions/smith.ts")

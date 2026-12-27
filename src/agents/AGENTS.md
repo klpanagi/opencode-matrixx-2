@@ -75,17 +75,17 @@ agents/
 
 ## TOOL RESTRICTIONS
 
-An agent receives `task_*` iff `MODE ∈ {primary, all}` and its work is multi-step. The grant is derived from `mode` in `src/plugin/handlers/task-permissions.ts`, never from a name list, and the criterion is one-directional: `mode ∈ {primary, all}` ⇒ granted, never the converse. `Mouse` is the documented carve-out (`mode: "subagent"`, full task permissions — it owns the task-store records for the delegated work it runs). Full policy in `docs/internals/task-storage.md` §3.5.
+An agent receives `task_*` iff `MODE ∈ {primary, all}` and its work is multi-step. The grant is derived from `mode` in `src/plugin/handlers/task-permissions.ts`, never from a name list, and the criterion is one-directional: `mode ∈ {primary, all}` ⇒ granted, never the converse. `Mouse` and the `mouse-*` workers are the documented carve-out (`mode: "subagent"`, tracking-only task permissions — they own the task-store records for delegated work but deny `task` and `subagent` delegation via `tool-config-handler.ts`). Full policy in `docs/internals/task-storage.md` §3.5.
 
 | Agent | Mode | Denied | Allowed |
 |-------|------|--------|---------|
-| Merovingian | subagent | write, edit, subagent | Read-only consultation (denied at tool level in `agent-tool-restrictions.ts`) |
-| Operator | subagent | write, edit, task | Research tools only |
-| Trinity | subagent | write, edit, task | Search tools only |
+| Merovingian | subagent | edit, task, subagent | Read-only consultation (static permissions) |
+| Operator | subagent | edit, task, subagent | Research tools only |
+| Trinity | subagent | edit, task, subagent | Search tools only |
 | Construct | subagent | all except `read`, `document_to_markdown`, `subagent` | Vision-only |
-| Mouse | subagent | — (task permitted, see carve-out) | `task_*` — owns its delegated task records |
+| Mouse | subagent | task, subagent (`task_*` permitted) | `task_*` — owns its delegated task records |
 | Niobe | primary | — (task permitted) | `task_*`, teammate — orchestration only |
-| Sentinel | all | edit, task (delegation denied, `task_*` tracking allowed) | Read-only security auditing |
+| Sentinel | all | edit, task, subagent (`task_*` tracking allowed) | Read-only security auditing |
 | Cipher | all | — | `task_*`, teammate — delegates per target language |
 | Keymaker | primary | — | `task_*`, teammate |
 
@@ -110,7 +110,7 @@ An agent receives `task_*` iff `MODE ∈ {primary, all}` and its work is multi-s
 5. Add the entry to `AgentOverridesSchema` in `src/config/schema/agent-overrides.ts`
 6. If the agent needs the pilot tool allowlist, add it to `PILOT_TOOL_ALLOWLIST_AGENTS` in `src/plugin/handlers/agent-tool-allowlist.ts`
 7. Add the name to `src/hooks/runtime-fallback/agent-resolver.ts`
-8. Add tool restrictions in `src/shared/tool/agent-tool-restrictions.ts`
+8. Add static permission rules (e.g. `denyActions`) in the agent definition
 9. Add model requirements in `src/shared/model/model-requirements.ts`
 10. Add the display name in `src/shared/agent/agent-display-names.ts`
 

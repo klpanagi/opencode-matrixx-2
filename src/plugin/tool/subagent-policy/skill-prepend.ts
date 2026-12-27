@@ -7,6 +7,10 @@ export type SkillResolverFn = (
   options: { browserProvider?: "playwright" | "agent-browser" | "playwright-cli" | "dev-browser"; disabledSkills?: Set<string> },
 ) => { content: string | undefined; error: string | null }
 
+export interface SkillPrependOptions {
+  disabledSkills?: Set<string>
+}
+
 export function readLoadSkills(args: Record<string, unknown>): string[] | undefined {
   const raw = args[LOAD_SKILLS_KEY]
   if (raw === undefined) return undefined
@@ -19,11 +23,12 @@ export function readLoadSkills(args: Record<string, unknown>): string[] | undefi
 export function applySkillPrepend(
   args: Record<string, unknown>,
   resolver: SkillResolverFn = resolveSkillContent,
+  options: SkillPrependOptions = {},
 ): string[] {
   const skills = readLoadSkills(args)
   delete args[LOAD_SKILLS_KEY]
   if (!skills || skills.length === 0) return []
-  const { content, error } = resolver(skills, {})
+  const { content, error } = resolver(skills, { disabledSkills: options.disabledSkills })
   if (error) {
     throw new Error(`[subagent-policy] ${error}`)
   }

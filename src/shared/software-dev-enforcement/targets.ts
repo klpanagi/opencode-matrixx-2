@@ -2,7 +2,16 @@ import {
   resolveSoftwareDevEnforcement,
   type SoftwareDevEnforcementConfigInput,
 } from "../../config/schema"
-import { MOUSE_AGENT } from "../../shared/subagent/mouse-agent"
+import { isCodeWritingCategory } from "../subagent/delegation-constants"
+
+/** Sati is the frontend specialist and maps to the construct code-writing category. */
+export const SATI_EXECUTOR_CATEGORY = "construct"
+
+function executorCategoryFor(agentToUse: string): string | undefined {
+  if (agentToUse === "sati") return SATI_EXECUTOR_CATEGORY
+  if (!agentToUse.startsWith("mouse-")) return undefined
+  return agentToUse.slice("mouse-".length)
+}
 
 /**
  * Precedence-aware helpers for software-dev enforcement (spec §8).
@@ -18,8 +27,16 @@ export function isSoftwareDevOrchestratorTarget(
   return orchestrators.some((name) => name.toLowerCase() === lower)
 }
 
+/**
+ * Real executor targets are code-writing Mouse workers (`mouse-<category>`
+ * where the category is code-writing) plus `sati` (mapped to `construct`).
+ * Plain `mouse`, `mouse-transmission`, read-only, plan and orchestrator
+ * targets are not executors.
+ */
 export function isSoftwareDevExecutorTarget(agentToUse: string | undefined): boolean {
-  return agentToUse === MOUSE_AGENT
+  if (!agentToUse) return false
+  const normalized = agentToUse.trim().toLowerCase()
+  return isCodeWritingCategory(executorCategoryFor(normalized))
 }
 
 /**

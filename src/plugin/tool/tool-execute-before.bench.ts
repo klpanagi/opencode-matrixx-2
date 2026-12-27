@@ -303,7 +303,6 @@ describe("tool.execute.before T1.1 (3-wave parallelized)", () => {
         "bashFileReadGuard",
         "mouseNotepad",
         "niobeHook",
-        "softwareDevEnforcement",
       ]
       const hooks: Record<string, unknown> = {}
       for (const name of allHookNames) {

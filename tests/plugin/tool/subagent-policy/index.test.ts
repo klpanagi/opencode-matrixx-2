@@ -1,6 +1,11 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
-import { applySubagentPolicy } from "../../../../src/plugin/tool/subagent-policy/index"
+import {
+  applySubagentPolicy,
+  SUBAGENT_POLICY_BLOCKED_ERROR_CODE,
+  SubagentPolicyError,
+} from "../../../../src/plugin/tool/subagent-policy/index"
+import { SOFTWARE_DEV_ENFORCEMENT_MARKER } from "../../../../src/shared/software-dev-enforcement/constants"
 
 function inputFor(tool: string) {
   return { tool, sessionID: "ses_parent", callID: "call_1" }
@@ -83,7 +88,7 @@ describe("applySubagentPolicy orchestration", () => {
         agent: "mouse-source",
         description: "d",
         prompt: "do it",
-        load_skills: ["ghost-skill"],
+        load_skills: ["tdd-enforcer", "ghost-skill"],
       } as Record<string, unknown>,
     }
 
@@ -155,5 +160,149 @@ describe("applySubagentPolicy orchestration", () => {
     //#then
     expect(output.args).toEqual({ command: "ls", background: true, run_in_background: true })
     expect(logged).toEqual([])
+  })
+})
+
+describe("applySubagentPolicy merged enforcement pass", () => {
+  test("morpheus/niobe orchestrators get the FULL software-dev template prepended", () => {
+    //#given native subagent calls targeting the default orchestrators
+    for (const agent of ["morpheus", "niobe"]) {
+      const output = {
+        args: { agent, prompt: "plan the work" } as Record<string, unknown>,
+      }
+
+      //#when the single policy pass runs
+      applySubagentPolicy(inputFor("subagent"), output)
+
+      //#then the full template is prepended once inside a system-reminder wrapper
+      const prompt = String(output.args.prompt)
+      expect(prompt).toContain("<system-reminder>")
+      expect(prompt).toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
+      expect(prompt).toContain("Software Development Pipeline")
+      expect(prompt.endsWith("plan the work")).toBe(true)
+    }
+  })
+
+  test("keymaker and oracle receive NO enforcement by default", () => {
+    //#given native subagent calls targeting non-default orchestrators
+    for (const agent of ["keymaker", "oracle"]) {
+      const output = {
+        args: { agent, prompt: "plan the work" } as Record<string, unknown>,
+      }
+
+      //#when the policy runs
+      applySubagentPolicy(inputFor("subagent"), output)
+
+      //#then the prompt is untouched
+      expect(output.args.prompt).toBe("plan the work")
+    }
+  })
+
+  test("mouse-* code-writing executor gets the SUBSET template", () => {
+    //#given a mouse-source delegation that already carries tdd-enforcer
+    const output = {
+      args: {
+        agent: "mouse-source",
+        prompt: "implement the login feature",
+        load_skills: ["tdd-enforcer"],
+      } as Record<string, unknown>,
+    }
+
+    //#when the single policy pass runs
+    applySubagentPolicy(inputFor("subagent"), output, {
+      skillResolver: () => ({ content: "<TDD/>", error: null }),
+    })
+
+    //#then only the executor subset is prepended, outermost after skill content
+    const prompt = String(output.args.prompt)
+    expect(prompt).toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
+    expect(prompt).toContain("# Git Master Agent")
+    expect(prompt).not.toContain("# TDD Enforcer")
+    expect(prompt).not.toContain("Software Development Pipeline")
+    expect(prompt.endsWith("<TDD/>\n\nimplement the login feature")).toBe(true)
+  })
+
+  test("sati maps to construct and gets the SUBSET template", () => {
+    //#given a sati delegation that already carries tdd-enforcer
+    const output = {
+      args: {
+        agent: "sati",
+        prompt: "write a failing test then refactor the parser",
+        load_skills: ["tdd-enforcer"],
+      } as Record<string, unknown>,
+    }
+
+    //#when the single policy pass runs
+    applySubagentPolicy(inputFor("subagent"), output, {
+      skillResolver: () => ({ content: "<TDD/>", error: null }),
+    })
+
+    //#then the executor subset is prepended, never the full template
+    const prompt = String(output.args.prompt)
+    expect(prompt).toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
+    expect(prompt).toContain("# Git Master Agent")
+    expect(prompt).not.toContain("Software Development Pipeline")
+  })
+
+  test("resolver error fails closed with subagent_policy_blocked", () => {
+    //#given an orchestrator delegation with software-dev blocked via disabledSkills
+    const output = {
+      args: { agent: "morpheus", prompt: "plan the work" } as Record<string, unknown>,
+    }
+    let thrown: unknown
+
+    //#when
+    try {
+      applySubagentPolicy(inputFor("subagent"), output, {
+        disabledSkills: new Set(["software-dev"]),
+      })
+    } catch (error) {
+      thrown = error
+    }
+
+    //#then structured denial before spawn and no prompt mutation
+    expect(thrown).toBeInstanceOf(SubagentPolicyError)
+    const denied = thrown as SubagentPolicyError
+    expect(denied.code).toBe(SUBAGENT_POLICY_BLOCKED_ERROR_CODE)
+    expect(denied.error).toBe("subagent_policy_blocked")
+    expect(denied.message).toContain("disabled_skills")
+    expect(output.args.prompt).toBe("plan the work")
+  })
+
+  test("existing marker dedupes repeated enforcement passes", () => {
+    //#given a morpheus delegation already enforced once
+    const output = {
+      args: { agent: "morpheus", prompt: "plan the work" } as Record<string, unknown>,
+    }
+    applySubagentPolicy(inputFor("subagent"), output)
+    const injected = String(output.args.prompt)
+
+    //#when the policy runs again on the injected prompt
+    applySubagentPolicy(inputFor("subagent"), output)
+
+    //#then the prompt is byte-identical (no double-inject)
+    expect(output.args.prompt).toBe(injected)
+    expect(injected.split(SOFTWARE_DEV_ENFORCEMENT_MARKER).length).toBe(2)
+  })
+
+  test("duplicate software-dev in load_skills does not duplicate the template", () => {
+    //#given an orchestrator delegation already asking for software-dev
+    const output = {
+      args: {
+        agent: "morpheus",
+        prompt: "plan the work",
+        load_skills: ["software-dev"],
+      } as Record<string, unknown>,
+    }
+
+    //#when the single policy pass runs
+    applySubagentPolicy(inputFor("subagent"), output, {
+      skillResolver: () => ({ content: "<SD/>", error: null }),
+    })
+
+    //#then skill content is prepended once and enforcement adds nothing
+    expect(output.args.prompt).toBe("<SD/>\n\nplan the work")
+    expect(String(output.args.prompt)).not.toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
+    expect(output.args).not.toHaveProperty("load_skills")
   })
 })

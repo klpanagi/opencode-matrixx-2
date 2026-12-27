@@ -11,7 +11,6 @@ import {
 import type { DomainHooks, DomainManagers } from "../../../src/plugin/setup-domains"
 import type { V2Event } from "../../../src/plugin/tool/context"
 import { createEventHandler, resetAllSessionState } from "../../../src/plugin/tool/event"
-import { resolveSessionDepth } from "../../../src/shared/subagent/nested-depth"
 
 const SESSION_A = "ses_main_a"
 const SESSION_B = "ses_main_b"
@@ -85,7 +84,7 @@ describe("createEventHandler - main session identity", () => {
     expect(resolveMainSessionFor()).toBe(SESSION_B)
   })
 
-  test("registers a child session from session.created so the depth gate is live", async () => {
+  test("registers a child session from session.created so parent links are live", async () => {
     //#given
     const handler = buildHandler()
     await handler(sessionCreated(SESSION_A))
@@ -93,18 +92,16 @@ describe("createEventHandler - main session identity", () => {
     //#when - a child session arrives with parentID
     await handler(sessionCreated(CHILD, SESSION_A))
 
-    //#then - the registry knows the child and depth resolves for both
+    //#then - the registry knows the child and its parent link
     expect(hasSubagentSession(CHILD)).toBe(true)
     expect(getParentSessionID(CHILD)).toBe(SESSION_A)
-    expect(resolveSessionDepth(CHILD)).toBe(1)
-    expect(resolveSessionDepth(SESSION_A)).toBe(0)
+    expect(hasSubagentSession(SESSION_A)).toBe(false)
 
     //#when - the child session is deleted
     await handler(sessionDeleted(CHILD))
 
     //#then - the registry no longer holds it
     expect(hasSubagentSession(CHILD)).toBe(false)
-    expect(resolveSessionDepth(CHILD)).toBe(0)
   })
 
   test("dispose reset clears the primary and the subagent registry", async () => {

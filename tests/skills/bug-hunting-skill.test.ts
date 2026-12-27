@@ -68,6 +68,17 @@ describe("bug-hunting skill", () => {
     expect(template).toMatch(/hypothesis is not a finding/i)
   })
 
+  test("template references the canonical tdd-enforcer vocabulary", () => {
+    //#given the skill template
+    const template = bugHuntingSkill.template
+
+    //#when scanned for the TDD vocabulary owner
+    //#then tdd-enforcer is referenced and no divergent cycle is stated
+    expect(template).toContain("tdd-enforcer")
+    expect(template).not.toContain("RED-GREEN-REFACTOR")
+    expect(template).not.toContain("RED → GREEN → REFACTOR")
+  })
+
   test("template documents the tool matrix and security delegation", () => {
     //#given the skill template
     const template = bugHuntingSkill.template

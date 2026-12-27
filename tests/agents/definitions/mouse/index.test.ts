@@ -154,12 +154,8 @@ describe("createMouseAgentWithOverrides", () => {
     })
   })
 
-  describe("tool safety (native spawn allowed, tracked leaf)", () => {
-    // NOTE (native-subagent migration): delegation gating is a permissions ruleset.
-    // Mouse no longer denies subagent: workers may spawn child subagents for
-    // parallel exploration/sub-tasks. task-store access is granted
-    // later by the tool-config handler (fullTaskPermissions), not here.
-    test("subagent stays allowed even when the override asks for task tools", () => {
+  describe("tool safety (leaf executor: no delegation)", () => {
+    test("trailing task and subagent denies win over an override task allow", () => {
       // given
       const override = {
         permissions: [
@@ -171,19 +167,22 @@ describe("createMouseAgentWithOverrides", () => {
       // when
       const result = createMouseAgentWithOverrides(override)
 
-      // then
+      // then - last-match-wins: the trailing denies override the declared allow
       const rules = result.permissions ?? []
-      expect(rules.some((r) => r.action === "subagent" && r.effect === "deny")).toBe(false)
-      expect(rules.some((r) => r.action === "task" && r.effect === "allow")).toBe(true)
+      const taskRules = rules.filter((r) => r.action === "task")
+      const subagentRules = rules.filter((r) => r.action === "subagent")
+      expect(taskRules[taskRules.length - 1]?.effect).toBe("deny")
+      expect(subagentRules[subagentRules.length - 1]?.effect).toBe("deny")
     })
 
-    test("subagent is not denied with no override", () => {
+    test("task and subagent are denied with no override", () => {
       // when
       const result = createMouseAgentWithOverrides({})
 
-      // then - tracked leaf: no subagent deny of its own
+      // then - tracked leaf: both delegation channels denied
       const rules = result.permissions ?? []
-      expect(rules.some((r) => r.action === "subagent" && r.effect === "deny")).toBe(false)
+      expect(rules.some((r) => r.action === "subagent" && r.effect === "deny")).toBe(true)
+      expect(rules.some((r) => r.action === "task" && r.effect === "deny")).toBe(true)
     })
   })
 
