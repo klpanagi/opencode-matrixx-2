@@ -5,6 +5,5 @@ export { SECURITY_CRYPTO_SKILL_NAME, securityCryptoSkill } from "./security-cryp
 export { SECURITY_DAST_SKILL_NAME, securityDastSkill } from "./security-dast"
 export { SECURITY_DEPENDENCIES_SKILL_NAME, securityDependenciesSkill } from "./security-dependencies"
 export { SECURITY_INFRA_SKILL_NAME, securityInfraSkill } from "./security-infra"
-export { SECURITY_REVIEW_SKILL_NAME, securityReviewSkill } from "./security-review"
 export { SECURITY_SAST_SKILL_NAME, securitySastSkill } from "./security-sast"
 export { SECURITY_SECRETS_SKILL_NAME, securitySecretsSkill } from "./security-secrets"

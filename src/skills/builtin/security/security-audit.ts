@@ -3,14 +3,14 @@ import type { BuiltinSkill } from "../../loader/types"
 export const SECURITY_AUDIT_SKILL_NAME = "security-audit"
 
 const SECURITY_AUDIT_SKILL_DESCRIPTION =
-  "Use when running a full security audit, hunting vulnerabilities with structured recon, or producing verified findings — guided security-audit workflow with hunter/verifier split and read-only evidence rules. Related: security-core, security-review."
+  "Use when running a full security audit, hunting vulnerabilities with structured recon, or producing verified findings — guided security-audit workflow with hunter/verifier split and read-only evidence rules. Related: security-core."
 
 export const securityAuditSkill: BuiltinSkill = {
   name: SECURITY_AUDIT_SKILL_NAME,
   description: SECURITY_AUDIT_SKILL_DESCRIPTION,
   template: `# Security Audit — Guided & Full-Audit Workflow
 
-Orchestrates the 9 local security-* skills as executors. This skill provides
+Orchestrates the 8 local security-* skills as executors. This skill provides
 process only; it cites vendored Cloudflare facts only and marks anything else
 UNVERIFIED.
 
@@ -33,7 +33,7 @@ UNVERIFIED.
 
 ### Phase 1 — Recon
 Map attack surface before hunting: entry points, trust boundaries, data
-flows, auth boundaries. Executor xrefs: security-review (threat model),
+flows, auth boundaries. Executor xrefs: security-core (threat model),
 security-api (endpoints), security-infra (deployment surface).
 
 ### Phase 2 — Hunting waves
@@ -65,7 +65,7 @@ items are removed or marked UNVERIFIED.
 Produce the final report with no target-specific exploit instructions:
 executive summary, scope and methodology, findings table
 (severity, CWE, location, description, remediation), prioritized
-recommendations. Executor xref: security-review (report structure).
+recommendations. Executor xref: security-core (report structure).
 
 ## HUNTER / VERIFIER SPLIT
 
@@ -73,11 +73,11 @@ recommendations. Executor xref: security-review (report structure).
 - **Verifier:** fresh context, reproduces or drops each candidate.
 - A finding ships only after verifier reproduction.
 
-## EXECUTOR XREFS (9 local skills)
+## EXECUTOR XREFS (8 local skills)
 
 security-core, security-secrets, security-sast, security-dast,
-security-dependencies, security-api, security-crypto, security-infra,
-security-review. Delegate domain detail to them; this skill owns sequencing.
+security-dependencies, security-api, security-crypto, security-infra.
+Delegate domain detail to them; this skill owns sequencing.
 
 ## OUTPUT
 

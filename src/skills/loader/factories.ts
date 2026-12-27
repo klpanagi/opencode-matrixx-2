@@ -49,7 +49,6 @@ const skillFactories: Record<string, () => BuiltinSkill> = {
   "security-audit": () => require("../builtin/security/security-audit").securityAuditSkill,
   "security-crypto": () => require("../builtin/security/security-crypto").securityCryptoSkill,
   "security-infra": () => require("../builtin/security/security-infra").securityInfraSkill,
-  "security-review": () => require("../builtin/security/security-review").securityReviewSkill,
   "tdd-enforcer": () => require("../builtin/core/tdd-enforcer").tddEnforcerSkill,
   "review-work": () => require("../builtin/core/review-work").reviewWorkSkill,
   "quality-gate": () => require("../builtin/core/quality-gate").qualityGateSkill,

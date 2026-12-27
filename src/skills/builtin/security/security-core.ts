@@ -3,7 +3,7 @@ import type { BuiltinSkill } from "../../loader/types"
 export const SECURITY_CORE_SKILL_NAME = "security-core"
 
 const SECURITY_CORE_SKILL_DESCRIPTION =
-  "Use when auditing application security, classifying vulnerabilities, or applying OWASP Top 10 — core security auditing: OWASP Top 10 2021, CWE classification, severity scoring (Critical/High/Medium/Low), structured report format, and false positive reduction strategies. Related: security-review, security-sast."
+  "Use when auditing application security, classifying vulnerabilities, or applying OWASP Top 10 — core security auditing: OWASP Top 10 2021, CWE classification, severity scoring (Critical/High/Medium/Low), structured report format, and false positive reduction strategies. Related: security-sast, security-audit."
 
 export const securityCoreSkill: BuiltinSkill = {
   name: SECURITY_CORE_SKILL_NAME,

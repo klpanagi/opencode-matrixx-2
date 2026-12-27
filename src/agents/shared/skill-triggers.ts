@@ -45,7 +45,6 @@ export const SKILL_TRIGGERS: Record<string, string> = {
   "security-audit": "full security audit, recon findings",
   "security-crypto": "crypto algorithms, encryption, key management",
   "security-infra": "Docker/Kubernetes hardening, IaC scanning",
-  "security-review": "deprecated; route to security-audit",
   "tdd-enforcer": "TDD RED-GREEN-REFACTOR, test suites",
   "review-work": "post-implementation review, QA verification",
   "quality-gate": "lint, typecheck, tests, build",

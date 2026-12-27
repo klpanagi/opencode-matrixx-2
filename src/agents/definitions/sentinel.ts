@@ -6,7 +6,6 @@ import { SECURITY_CRYPTO_SKILL_NAME } from "../../skills/builtin/security/securi
 import { SECURITY_DAST_SKILL_NAME } from "../../skills/builtin/security/security-dast"
 import { SECURITY_DEPENDENCIES_SKILL_NAME } from "../../skills/builtin/security/security-dependencies"
 import { SECURITY_INFRA_SKILL_NAME } from "../../skills/builtin/security/security-infra"
-import { SECURITY_REVIEW_SKILL_NAME } from "../../skills/builtin/security/security-review"
 import { SECURITY_SAST_SKILL_NAME } from "../../skills/builtin/security/security-sast"
 import { SECURITY_SECRETS_SKILL_NAME } from "../../skills/builtin/security/security-secrets"
 import { type AgentConfig, parseModelRef } from "../shared/agent-config"
@@ -24,7 +23,6 @@ const SENTINEL_SECURITY_SKILLS = [
   SECURITY_API_SKILL_NAME,
   SECURITY_CRYPTO_SKILL_NAME,
   SECURITY_INFRA_SKILL_NAME,
-  SECURITY_REVIEW_SKILL_NAME,
   SECURITY_AUDIT_SKILL_NAME,
 ]
 

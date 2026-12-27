@@ -3,7 +3,7 @@ import type { BuiltinSkill } from "../../loader/types"
 export const SECURITY_SAST_SKILL_NAME = "security-sast"
 
 const SECURITY_SAST_SKILL_DESCRIPTION =
-  "Use when running SAST scans, using Semgrep for pattern detection, or reviewing code for CWE-classified vulnerabilities — static analysis: Semgrep CLI, CWE-specific code patterns (XSS, SQLi, path traversal, command injection), ESLint security plugins, and SARIF output interpretation. Related: security-core, security-review."
+  "Use when running SAST scans, using Semgrep for pattern detection, or reviewing code for CWE-classified vulnerabilities — static analysis: Semgrep CLI, CWE-specific code patterns (XSS, SQLi, path traversal, command injection), ESLint security plugins, and SARIF output interpretation. Related: security-core, security-audit."
 
 export const securitySastSkill: BuiltinSkill = {
   name: SECURITY_SAST_SKILL_NAME,
