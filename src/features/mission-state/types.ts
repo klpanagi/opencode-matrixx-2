@@ -5,6 +5,16 @@
  * Named after the Matrix mission - the eternal task that must be rolled.
  */
 
+import type { ProcessModeId, ProcessStage } from "../process-contract"
+
+/** Minimal verification summary; absent until verification is recorded */
+export interface MissionVerification {
+  /** Whether verification passed */
+  verified?: boolean
+  /** ISO timestamp of the last verification check */
+  checkedAt?: string
+}
+
 export interface MissionState {
   /** Absolute path to the active plan file */
   active_plan: string
@@ -16,6 +26,20 @@ export interface MissionState {
   plan_name: string
   /** Agent type to use when resuming (e.g., 'niobe') */
   agent?: string
+  /** Stable mission identifier derived from plan_name */
+  mission_id: string
+  /** Active process mode id (defaults to 'full') */
+  mode: ProcessModeId
+  /** Current stage in the process ladder (defaults to 'intake') */
+  stage: ProcessStage
+  /** Number of loop iterations executed (defaults to 0) */
+  loop_counter: number
+  /** Whether a stop has been requested (defaults to false) */
+  stop_requested: boolean
+  /** Optional verification summary; absent by default */
+  verification?: MissionVerification
+  /** ISO timestamp of the last state mutation */
+  updated_at: string
 }
 
 export interface PlanProgress {

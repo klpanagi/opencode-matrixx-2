@@ -145,4 +145,22 @@ describe("start-work template", () => {
     // then - it should document the plan read soft cap
     expect(content).toContain("40,000 rendered bytes")
   })
+
+  test("should NOT contain mission.json write instructions", () => {
+    //#given the start-work template
+    //#when we check for removed mission-write guidance
+    //#then no write instructions remain
+    expect(START_WORK_TEMPLATE).not.toContain("Create/Update mission.json")
+    expect(START_WORK_TEMPLATE).not.toContain("Always update mission.json BEFORE starting work")
+    expect(START_WORK_TEMPLATE).not.toContain('"active_plan": "/absolute/path/to/plan.md"')
+  })
+
+  test("should name the start-work hook as the single mission.json writer", () => {
+    //#given the start-work template
+    //#when we read the mission.json guidance
+    //#then the hook is the single writer and the template only reads it
+    expect(START_WORK_TEMPLATE).toContain("start-work hook")
+    expect(START_WORK_TEMPLATE).toContain("single writer")
+    expect(START_WORK_TEMPLATE).toContain("only reads it")
+  })
 })

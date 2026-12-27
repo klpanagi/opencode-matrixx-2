@@ -16,6 +16,11 @@ import {
   TOP_CHECKED_RE,
   TOP_UNCHECKED_RE,
 } from "./constants"
+import {
+  deriveMissionId,
+  resolveMissionMode,
+  resolveMissionStage,
+} from "./state-machine"
 import type { MissionState, PlanProgress } from "./types"
 
 function getMissionFilePath(directory: string): string {
@@ -43,6 +48,10 @@ export function readMissionState(directory: string): MissionState | null {
  * Legacy files used a singular `session_id` string; modern files use
  * `session_ids[]`. Missing or non-array values become `[]` unless a
  * legacy `session_id` string is present, which becomes `[session_id]`.
+ * Missing process-state fields are filled with deterministic defaults:
+ * mode "full", stage "intake", loop_counter 0, stop_requested false,
+ * mission_id derived from plan_name, and updated_at falling back to
+ * started_at.
  */
 export function normalizeMissionState(parsed: unknown): MissionState | null {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -57,6 +66,26 @@ export function normalizeMissionState(parsed: unknown): MissionState | null {
     const legacy = state.session_id
     state.session_ids =
       typeof legacy === "string" && legacy.length > 0 ? [legacy] : []
+  }
+  state.mode = resolveMissionMode(state.mode)
+  state.stage = resolveMissionStage(state.stage)
+  if (
+    typeof state.loop_counter !== "number" ||
+    !Number.isFinite(state.loop_counter) ||
+    state.loop_counter < 0
+  ) {
+    state.loop_counter = 0
+  }
+  if (typeof state.stop_requested !== "boolean") {
+    state.stop_requested = false
+  }
+  if (typeof state.mission_id !== "string" || state.mission_id.length === 0) {
+    const planName =
+      typeof state.plan_name === "string" && state.plan_name.length > 0 ? state.plan_name : ""
+    state.mission_id = deriveMissionId(planName)
+  }
+  if (typeof state.updated_at !== "string" || state.updated_at.length === 0) {
+    state.updated_at = typeof state.started_at === "string" ? state.started_at : ""
   }
   return state
 }
@@ -215,18 +244,8 @@ export function getPlanName(planPath: string): string {
 }
 
 /**
- * Create a new mission state for a plan.
+ * Mission state factory lives in the pure state machine module.
+ * Re-exported here so existing storage imports keep working; the barrel
+ * exposes exactly one `createMissionState`.
  */
-export function createMissionState(
-  planPath: string,
-  sessionId: string,
-  agent?: string
-): MissionState {
-  return {
-    active_plan: planPath,
-    started_at: new Date().toISOString(),
-    session_ids: [sessionId],
-    plan_name: getPlanName(planPath),
-    ...(agent !== undefined ? { agent } : {}),
-  }
-}
+export { type CreateMissionStateOptions, createMissionState } from "./state-machine"
