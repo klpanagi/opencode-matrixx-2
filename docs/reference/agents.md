@@ -114,7 +114,7 @@ Work moves through the `subagent` tool. A call returns a `sessionID` immediately
 
 **cipher** is the DSL engineering lead: grammar design (BNF, EBNF, PEG), parsers, type systems, transpilers, and metamodeling with textX, PyEcore, or ANTLR4. Mode `all`, temperature 0.1. Instead of a monolithic prompt, cipher loads all 11 `dsl-*` skills at build time. Any agent can load the same skills through `load_skills`; cipher just carries all of them by default.
 
-**sentinel** is the security auditor: SAST, DAST, dependency auditing, secrets, API review, cryptography, and infrastructure hardening. Mode `all`, temperature 0.1, with a hard read-only invariant enforced through permissions (`edit` and `task` are denied). It loads all 10 `security-*` skills and produces structured audit reports with severity classification. It finds and reports; it never fixes.
+**sentinel** is the security auditor: SAST, DAST, dependency auditing, secrets, API review, cryptography, and infrastructure hardening. Mode `all`, temperature 0.1, with a hard read-only invariant enforced through permissions (`edit` and `task` are denied). It loads all 9 `security-*` skills and produces structured audit reports with severity classification. It finds and reports; it never fixes.
 
 **sati** is the frontend specialist for React, Next.js, Svelte, and SvelteKit, covering accessibility, performance, testing, state and data patterns, and build tooling. Mode `subagent`, temperature 0.1, and self-contained: the `task` tool is denied in its permission set, so it does the work itself. Eight skills are attached: `react-nextjs-patterns`, `svelte-sveltekit-patterns`, `frontend-a11y`, `frontend-perf`, `frontend-testing`, `frontend-state-data`, `frontend-build-tooling`, and `playwright`.
 

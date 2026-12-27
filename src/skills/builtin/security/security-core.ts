@@ -3,7 +3,7 @@ import type { BuiltinSkill } from "../../loader/types"
 export const SECURITY_CORE_SKILL_NAME = "security-core"
 
 const SECURITY_CORE_SKILL_DESCRIPTION =
-  "Use when auditing application security, classifying vulnerabilities, or applying OWASP Top 10 — core security auditing: OWASP Top 10 2021, CWE classification, severity scoring (Critical/High/Medium/Low), structured report format, and false positive reduction strategies. Related: security-review, security-sast."
+  "Use when auditing application security, classifying vulnerabilities, or applying OWASP Top 10 — core security auditing: OWASP Top 10 2021, CWE classification, severity scoring (critical | high | medium | low | informational), structured report format, and false positive reduction strategies. Related: security-sast, security-audit."
 
 export const securityCoreSkill: BuiltinSkill = {
   name: SECURITY_CORE_SKILL_NAME,
@@ -57,13 +57,17 @@ export const securityCoreSkill: BuiltinSkill = {
 
 ## SEVERITY CLASSIFICATION GUIDE
 
+Severity ladder (source of truth: \`SeveritySchema\` in
+\`src/skills/loader/schemas/security-audit.ts\`):
+\`critical\` | \`high\` | \`medium\` | \`low\` | \`informational\`.
+
 | Severity | Criteria | Action Required |
 |----------|----------|-----------------|
-| **Critical** | Direct system compromise, remote code execution (RCE), full database access, unauthenticated data exposure. | Immediate remediation required. Block deployment. |
-| **High** | Significant data exposure, privilege escalation, authenticated injection, bypass of major security controls. | Remediate before next release. |
-| **Medium** | Limited data exposure, CSRF, reflected XSS, denial of service (DoS) requiring specific conditions. | Schedule remediation in upcoming sprint. |
-| **Low** | Information disclosure (versions, paths), missing security headers, weak password policies. | Add to backlog for future hardening. |
-| **Informational** | Best practice deviations, defense-in-depth suggestions, theoretical risks without known exploits. | Note for architectural review. |
+| **critical** | Direct system compromise, remote code execution (RCE), full database access, unauthenticated data exposure. | Immediate remediation required. Block deployment. |
+| **high** | Significant data exposure, privilege escalation, authenticated injection, bypass of major security controls. | Remediate before next release. |
+| **medium** | Limited data exposure, CSRF, reflected XSS, denial of service (DoS) requiring specific conditions. | Schedule remediation in upcoming sprint. |
+| **low** | Information disclosure (versions, paths), missing security headers, weak password policies. | Add to backlog for future hardening. |
+| **informational** | Best practice deviations, defense-in-depth suggestions, theoretical risks without known exploits. | Note for architectural review. |
 
 ## STRUCTURED AUDIT REPORT FORMAT
 
@@ -71,8 +75,8 @@ When generating a security audit report, ALWAYS use the following markdown table
 
 | # | Type | Severity | CWE | Location | Description | Remediation |
 |---|------|----------|-----|----------|-------------|-------------|
-| 1 | SQLi | High | CWE-89 | \`src/db.ts:42\` | Unsanitized user input in query. | Use parameterized queries. |
-| 2 | XSS | Medium | CWE-79 | \`src/ui.tsx:15\` | \`dangerouslySetInnerHTML\` used. | Sanitize input with DOMPurify. |
+| 1 | SQLi | high | CWE-89 | \`src/db.ts:42\` | Unsanitized user input in query. | Use parameterized queries. |
+| 2 | XSS | medium | CWE-79 | \`src/ui.tsx:15\` | \`dangerouslySetInnerHTML\` used. | Sanitize input with DOMPurify. |
 
 ## FALSE POSITIVE REDUCTION STRATEGIES
 

@@ -70,7 +70,7 @@ If a secret is exposed, follow these steps IMMEDIATELY:
 2. **Use Environment Variables**: Replace hardcoded secrets with \`process.env.SECRET_NAME\` or equivalent.
 3. **Use Secret Managers**: Migrate to robust solutions like AWS Secrets Manager, HashiCorp Vault, or 1Password.
 4. **Update .gitignore**: Ensure sensitive files (e.g., \`.env\`, \`*.pem\`) are ignored.
-5. **Purge Git History**: Use \`git filter-branch\` or BFG Repo-Cleaner to remove the secret from all historical commits. (Do NOT just add a new commit deleting the secret).
+5. **Purge Git History (manual, approval required)**: WARNING: never auto-rewrite shared git history — rewrite only after explicit human approval, and rotate the credential first (step 1). Prefer \`git filter-repo\` or BFG Repo-Cleaner to remove the secret from historical commits; do not run history rewrites automatically. (Do NOT just add a new commit deleting the secret).
 
 ## ENVSITTER INTEGRATION (OPTIONAL)
 

@@ -64,7 +64,6 @@ export const BuiltinSkillNameSchema = z.enum([
   "security-audit",
   "security-crypto",
   "security-infra",
-  "security-review",
   "tdd-enforcer",
   "review-work",
   "quality-gate",

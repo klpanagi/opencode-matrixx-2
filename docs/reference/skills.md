@@ -2,7 +2,7 @@
 
 > **Audience:** User
 
-Skills are reusable instruction modules. Matrixx ships 72 built-in skills in 7 categories, and you can add your own as `SKILL.md` folders. A skill is a template, not code: when a skill loads, its instructions are injected into an agent's prompt, so the agent gains domain knowledge without gaining tools. Loading is lazy. Templates resolve on first use through `createBuiltinSkills()` in `src/skills/loader/factories.ts`, so an unused skill costs nothing.
+Skills are reusable instruction modules. Matrixx ships 71 built-in skills in 7 categories, and you can add your own as `SKILL.md` folders. A skill is a template, not code: when a skill loads, its instructions are injected into an agent's prompt, so the agent gains domain knowledge without gaining tools. Loading is lazy. Templates resolve on first use through `createBuiltinSkills()` in `src/skills/loader/factories.ts`, so an unused skill costs nothing.
 
 ## Quick reference
 
@@ -13,16 +13,16 @@ Skills are reusable instruction modules. Matrixx ships 72 built-in skills in 7 c
 | dsl | 11 | `dsl-core`, `dsl-grammar`, `dsl-codegen`, `dsl-metamodel`, `dsl-tooling`, `dsl-textx-ecosystem`, `dsl-pyecore-advanced`, `dsl-model-transformation`, `dsl-testing`, `dsl-validation`, `dsl-composition` |
 | frontend | 8 | `react-nextjs-patterns`, `svelte-sveltekit-patterns`, `frontend-a11y`, `frontend-perf`, `frontend-state-data`, `frontend-testing`, `frontend-build-tooling`, `frontend-ui-ux` |
 | market-data | 10 | `ccxt-rest`, `ccxt-pro-websockets`, `market-data-bus`, `market-data-architecture`, `market-data-robustness-review`, `crypto-market-structure`, `time-series-fundamentals`, `influxdb-timeseries`, `grafana-dashboards`, `data-quality-observability` |
-| security | 10 | `security-core`, `security-secrets`, `security-sast`, `security-dast`, `security-dependencies`, `security-api`, `security-audit`, `security-crypto`, `security-infra`, `security-review` |
+| security | 9 | `security-core`, `security-secrets`, `security-sast`, `security-dast`, `security-dependencies`, `security-api`, `security-audit`, `security-crypto`, `security-infra` |
 | zeromq | 7 | `zeromq-core`, `zeromq-sockets-patterns`, `zeromq-advanced-reqrep`, `zeromq-reliability`, `zeromq-pubsub`, `zeromq-architecture`, `zeromq-frameworks` |
 
-Total: 72 built-ins. One caveat: `security-review` is a deprecated alias that loads `security-audit`. Prefer the direct name.
+Total: 71 built-ins.
 
 ## How skills load
 
 There are three injection paths:
 
-1. **Attached to an agent at build time.** Some agents ship with skills baked in. Cipher carries all 11 `dsl-*` skills, sentinel all 10 `security-*` skills, sati its 8 frontend and browser skills, and merovingian `market-data-robustness-review` plus `resilience-failure-hunting`.
+1. **Attached to an agent at build time.** Some agents ship with skills baked in. Cipher carries all 11 `dsl-*` skills, sentinel all 9 `security-*` skills, sati its 8 frontend and browser skills, and merovingian `market-data-robustness-review` plus `resilience-failure-hunting`.
 2. **Attached during delegation.** Pass `load_skills` on a `subagent` call. This is how mouse workers pick up domain knowledge for a single task.
 3. **Loaded through the `skill` tool at runtime.** An agent can pull an additional skill when the job calls for it.
 
@@ -92,7 +92,7 @@ Sati attaches 7 of these 8 by default (all except `frontend-ui-ux`), plus the `p
 
 `market-data-robustness-review` is also attached to merovingian, the read-only consultant, for pipeline review work.
 
-### security (10)
+### security (9)
 
 | Skill | Domain |
 |-------|--------|
@@ -105,9 +105,8 @@ Sati attaches 7 of these 8 by default (all except `frontend-ui-ux`), plus the `p
 | `security-crypto` | Cryptographic analysis |
 | `security-infra` | Infrastructure hardening |
 | `security-audit` | Full audit workflow |
-| `security-review` | Deprecated alias; loads `security-audit` |
 
-Sentinel attaches all 10 by default and pairs them with its read-only invariant.
+Sentinel attaches all 9 by default and pairs them with its read-only invariant.
 
 ### zeromq (7)
 

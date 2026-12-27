@@ -10,5 +10,5 @@ export { dslCodegenSkill, dslCompositionSkill, dslCoreSkill, dslGrammarSkill, ds
 export { frontendA11ySkill, frontendBuildToolingSkill, frontendPerfSkill, frontendStateDataSkill, frontendTestingSkill, frontendUiUxSkill, reactNextjsPatternsSkill, svelteSveltekitPatternsSkill } from "./frontend"
 // Crypto / market-data domain skills
 export { ccxtProWebsocketsSkill, ccxtRestSkill, cryptoMarketStructureSkill, dataQualityObservabilitySkill, grafanaDashboardsSkill, influxdbTimeseriesSkill, marketDataArchitectureSkill, marketDataBusSkill, marketDataRobustnessReviewSkill, timeSeriesFundamentalsSkill } from "./market-data"
-export { SECURITY_AUDIT_SKILL_NAME, securityApiSkill, securityAuditSkill, securityCoreSkill, securityCryptoSkill, securityDastSkill, securityDependenciesSkill, securityInfraSkill, securityReviewSkill, securitySastSkill, securitySecretsSkill } from "./security"
+export { SECURITY_AUDIT_SKILL_NAME, securityApiSkill, securityAuditSkill, securityCoreSkill, securityCryptoSkill, securityDastSkill, securityDependenciesSkill, securityInfraSkill, securitySastSkill, securitySecretsSkill } from "./security"
 export { zeromqAdvancedReqrepSkill, zeromqArchitectureSkill, zeromqCoreSkill, zeromqFrameworksSkill, zeromqPubsubSkill, zeromqReliabilitySkill, zeromqSocketsPatternsSkill } from "./zeromq"

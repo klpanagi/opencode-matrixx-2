@@ -57,7 +57,27 @@ describe("security-audit skill", () => {
     expect(template).toMatch(/read-only|Read-only/i)
     expect(template).toMatch(/no live probing/i)
     expect(template).toContain("security-core")
-    expect(template).toContain("security-review")
+    expect(securityAuditSkill.description).toContain("Related: security-core.")
+    expect(template).not.toContain(["security", "review"].join("-"))
     expect(template).toMatch(/UNVERIFIED/)
+    expect(template).toContain("findings.json")
+    expect(template).toContain("coverage-ledger.json")
+    expect(template).toContain("report.md")
+  })
+
+  test("DAST stays out of audit executors and hunting waves", () => {
+    //#given canonical workflow template sections
+    const template = securityAuditSkill.template
+
+    //#when extracting executor xrefs and hunting-wave phase
+    const executors = template.split("## EXECUTOR XREFS")[1]?.split("\n## ")[0] ?? ""
+    const huntingWaves = template.split("### Phase 2")[1]?.split("### Phase 3")[0] ?? ""
+
+    //#then security-dast is never an audit executor or hunting wave
+    expect(executors).not.toContain("security-dast")
+    expect(huntingWaves).not.toContain("security-dast")
+    expect(template).toMatch(/never\s+invokes\s+`security-dast`/i)
+    expect(template).toMatch(/no live network probing/i)
+    expect(template).toMatch(/explicitly invokes/i)
   })
 })
