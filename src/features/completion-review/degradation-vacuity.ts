@@ -7,20 +7,13 @@
  *
  * 1. **Vacuous completeness** — `needsTriage` is set by
  *    `countPlanProgressFromContent` exactly when `total === 0`
- *    (`src/features/mission-state/storage.ts:187`). It arrives with
- *    `isComplete: true`, so a naive scorer divides completed by total and emits
- *    a perfect 1.0 for a plan that contains nothing at all. `needsTriage` is
- *    therefore consulted BEFORE `isComplete`, not after: reading `isComplete`
- *    first is precisely the bug.
+ *    (`src/features/mission-state/storage.ts`). Zero-task plans are also
+ *    `isComplete: false` (RUL-3), so a naive scorer cannot divide by zero; the
+ *    specific `vacuous_completeness` cause is still reported because
+ *    `needsTriage` is consulted BEFORE `isComplete`.
  * 2. **Execution incomplete** — `isComplete: false`. A post-execution reviewer
  *    that scored a still-running plan would emit a partial score, which reads
  *    as a verdict on work nobody finished. There is no partial score.
- *
- * The root cause of (1) is a genuine defect in `storage.ts:186`
- * (`isComplete: total === 0 || completed === total`) and this plan deliberately
- * does NOT repair it: `isComplete` has consumers far outside a review
- * (`src/hooks/niobe/event-handler.ts:110-113` clears mission state on it).
- * The fix belongs downstream, here, where the consequence is a number.
  */
 import { type NotScorableCause, notScorableReason } from "./degradation-types"
 import type { ProgressFacts } from "./gather-types"

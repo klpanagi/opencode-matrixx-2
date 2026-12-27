@@ -6,6 +6,7 @@ import { join } from "node:path"
 import type { MissionState } from "../../../src/features/mission-state"
 import {
   clearMissionState,
+  readMissionState,
   writeMissionState,
 } from "../../../src/features/mission-state"
 import * as sessionState from "../../../src/features/session-state/state"
@@ -516,6 +517,62 @@ describe("start-work hook", () => {
       //#then - fresh plan auto-selected; empty plan excluded from actionable
       expect(output.parts[0].text).toContain("Auto-Selected Plan")
       expect(output.parts[0].text).toContain("fresh-work")
+    })
+
+    test("does not report a zero-task explicit plan as complete", async () => {
+      //#given - an explicitly requested plan with zero numbered tasks
+      const plansDir = join(testDir, ".matrixx", "plans")
+      mkdirSync(plansDir, { recursive: true })
+      writeFileSync(join(plansDir, "empty-plan.md"), "# Empty\nJust prose, no checkboxes.")
+
+      const hook = createStartWorkHook(createMockMatrixxContext())
+      const output = {
+        parts: [
+          {
+            type: "text",
+            text: `<session-context>
+<user-request>empty-plan</user-request>
+</session-context>`,
+          },
+        ],
+      }
+
+      //#when
+      await hook["chat.message"]({ sessionID: "session-123" }, output)
+
+      //#then - triage is surfaced, never completion, and no mission is created
+      expect(output.parts[0].text).toContain("Plan Needs Triage")
+      expect(output.parts[0].text).not.toContain("Plan Already Complete")
+      expect(output.parts[0].text).not.toContain("has been completed")
+      expect(readMissionState(testDir)).toBeNull()
+    })
+
+    test("does not resume a zero-task active plan as complete", async () => {
+      //#given - an active mission whose plan has zero numbered tasks
+      const plansDir = join(testDir, ".matrixx", "plans")
+      mkdirSync(plansDir, { recursive: true })
+      const emptyPath = join(plansDir, "empty-active.md")
+      writeFileSync(emptyPath, "# Empty Active\nJust prose, no checkboxes.")
+      const state: MissionState = {
+        active_plan: emptyPath,
+        started_at: "2026-01-02T10:00:00Z",
+        session_ids: ["session-1"],
+        plan_name: "empty-active",
+      }
+      writeMissionState(testDir, state)
+
+      const hook = createStartWorkHook(createMockMatrixxContext())
+      const output = {
+        parts: [{ type: "text", text: "<session-context></session-context>" }],
+      }
+
+      //#when
+      await hook["chat.message"]({ sessionID: "session-123" }, output)
+
+      //#then - triage is surfaced, never completion or resumption
+      expect(output.parts[0].text).toContain("Active Plan Needs Triage")
+      expect(output.parts[0].text).not.toContain("RESUMING")
+      expect(output.parts[0].text).not.toContain("Previous Work Complete")
     })
   })
 })

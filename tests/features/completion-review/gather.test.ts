@@ -149,7 +149,7 @@ describe("gatherCompletionReviewInputs — Definition of Done stays separate", (
     removeTempRoot(zero)
   })
 
-  test("a zero-checkbox plan surfaces needsTriage: true alongside isComplete: true", () => {
+  test("a zero-checkbox plan surfaces needsTriage: true alongside isComplete: false", () => {
     //#given a prose-only plan with no checkboxes
     const vacuous = makeTempRoot("vacuous")
     writeFile(vacuous, ".matrixx/plans/vacuous-plan.md", zeroCheckboxPlan())
@@ -157,9 +157,9 @@ describe("gatherCompletionReviewInputs — Definition of Done stays separate", (
     //#when the gatherer runs
     const gathered = gatherCompletionReviewInputs(sources({ directory: vacuous }))
 
-    //#then the dangerous false-positive is passed through intact
+    //#then zero tasks is never complete and is flagged for triage
     expect(gathered.progress.total).toBe(0)
-    expect(gathered.progress.isComplete).toBe(true)
+    expect(gathered.progress.isComplete).toBe(false)
     expect(gathered.progress.needsTriage).toBe(true)
 
     removeTempRoot(vacuous)
@@ -297,12 +297,14 @@ describe("gatherCompletionReviewInputs — admission corroboration", () => {
     ])
     expect(gathered.admission.notepadCompletionStamps).toEqual(["T-44444444-4444-4444-8444-444444444444"])
     expect(gathered.admission.corroborationCount).toBe(2)
-    // A vacuous plan is `isComplete: true`; corroboration is still empty — the
-    // gate must be a conjunction, never a read off `isComplete`.
+    // A zero-task plan is never complete (isComplete: false, needsTriage: true)
+    // and corroboration is still empty — the gate must be a conjunction, never
+    // a read off `isComplete`.
     const vacuous = makeTempRoot("admitted-vacuous")
     writeFile(vacuous, ".matrixx/plans/void-plan.md", zeroCheckboxPlan())
     const voidGathered = gatherCompletionReviewInputs(sources({ directory: vacuous }))
-    expect(voidGathered.progress.isComplete).toBe(true)
+    expect(voidGathered.progress.isComplete).toBe(false)
+    expect(voidGathered.progress.needsTriage).toBe(true)
     expect(voidGathered.admission.corroborationCount).toBe(0)
 
     removeTempRoot(admitted)

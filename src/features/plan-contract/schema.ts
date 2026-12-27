@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod"
+import { PLAN_STATUS_ORDER } from "./constants"
 import type { PlanTask } from "./types"
 
 const PlanTaskSchema = z.object({
@@ -80,12 +81,7 @@ export const PlanContractSchema = z
 /** Parsed, validated structured view of a plan. */
 export type PlanContract = z.infer<typeof PlanContractSchema>
 
-/**
- * Canonical forward order of {@link PlanStatus}. Frozen: pending (0) ->
- * in_progress (1) -> completed (2). A transition is forward when its target
- * index is >= its source index (identity rewrites are idempotent, not jumps).
- */
-export const PLAN_STATUS_ORDER = ["pending", "in_progress", "completed"] as const
+export { PLAN_STATUS_ORDER }
 
 /**
  * Transition options for {@link isPlanStatusTransitionAllowed}.
@@ -127,26 +123,9 @@ export function isPlanStatusTransitionAllowed(
   return options?.forceCompletion === true
 }
 
-/** Inputs to the completion AND-gate (checkbox state + front-matter status). */
-export interface PlanCompletionGateInput {
-  /** True when every numbered checkbox in the plan body is checked. */
-  allChecked: boolean
-  /** Authoritative front-matter `status` value. */
-  status: string
-  /** Explicit override; when true the gate passes regardless. */
-  forceCompletion?: boolean
-}
-
 /**
- * AND-gate vs override rule for plan completion.
- *
- * A plan counts as complete ONLY when (all checkboxes checked AND
- * `status === \"completed\"`). Any mismatch (checked but status lagging, or
- * status completed while boxes remain open) evaluates to false so the caller
- * can surface a WARN advisory — never silently auto-complete. The explicit
- * override flag `{ forceCompletion: true }` overrides the gate and returns true.
+ * Canonical completion predicate. Defined in
+ * `mission-state/completion.ts` (single implementation; re-exported here so
+ * existing `plan-contract` imports stay valid).
  */
-export function isPlanComplete(input: PlanCompletionGateInput): boolean {
-  if (input.forceCompletion === true) return true
-  return input.allChecked === true && input.status === "completed"
-}
+export { isPlanComplete, type PlanCompletionGateInput } from "../mission-state/completion"

@@ -45,6 +45,7 @@ export function measureCombinedCompactionBytes(injectorPrompt: string, directive
  * - Mission has no active_plan
  * - Plan file is missing
  * - Plan is 100% complete (no point rehydrating a finished plan)
+ * - Plan needs triage (zero tasks; nothing actionable to rehydrate)
  */
 export function buildRehydrationContext(directory: string): RehydrationContext | null {
   const mission = readMissionState(directory)
@@ -57,7 +58,7 @@ export function buildRehydrationContext(directory: string): RehydrationContext |
   if (!content) return null
 
   const progress = getPlanProgress(planPath)
-  if (progress.isComplete) return null
+  if (progress.isComplete || progress.needsTriage === true) return null
 
   const meta = parseMetadataComment(content)
 

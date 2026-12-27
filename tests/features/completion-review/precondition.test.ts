@@ -268,7 +268,7 @@ describe("Preconditions 2-5 — the registry resolves the three rubric H3s acros
 })
 
 describe("Precondition 6 — zero-checkbox plans stay needsTriage (vacuous-completeness trap)", () => {
-  test("a plan with no checkbox reports isComplete true AND needsTriage true", async () => {
+  test("a plan with no checkbox reports isComplete false AND needsTriage true", async () => {
     //#given a plan with sections but zero task checkboxes
     const progress = countPlanProgressFromContent(ZERO_CHECKBOX_PLAN)
     //#when the same plan is routed through the section-addressable surface
@@ -284,7 +284,7 @@ describe("Precondition 6 — zero-checkbox plans stay needsTriage (vacuous-compl
     expect(response.section.id).toBe("work-objectives")
     expect(progress.total).toBe(0)
     expect(progress.completed).toBe(0)
-    expect(progress.isComplete).toBe(true)
+    expect(progress.isComplete).toBe(false)
     expect(progress.needsTriage).toBe(true)
   })
 

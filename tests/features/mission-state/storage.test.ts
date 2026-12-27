@@ -415,7 +415,7 @@ describe("mission-state", () => {
       expect(progress.isComplete).toBe(true)
     })
 
-    test("should return isComplete true for empty plan", () => {
+    test("should return isComplete false for empty plan", () => {
       // given - plan with no checkboxes
       const planPath = join(TEST_DIR, "empty-plan.md")
       writeFileSync(planPath, "# Plan\nNo tasks here")
@@ -423,18 +423,18 @@ describe("mission-state", () => {
       // when
       const progress = getPlanProgress(planPath)
 
-      // then
+      // then - zero tasks is never complete (RUL-3)
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
     })
 
     test("should handle non-existent file", () => {
       // given - non-existent file
       // when
       const progress = getPlanProgress("/non/existent/file.md")
-      // then
+      // then - zero tasks is never complete (RUL-3)
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
     })
 
     test("should ignore non-numbered meta checkboxes when numbered tasks present", () => {
@@ -585,10 +585,10 @@ describe("mission-state", () => {
       //#when
       const progress = getPlanProgress(planPath)
 
-      //#then - complete by vacuity, but flagged for triage
+      //#then - not complete, and flagged for triage
       expect(progress.total).toBe(0)
       expect(progress.completed).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
       expect(progress.needsTriage).toBe(true)
     })
 
@@ -607,7 +607,7 @@ whether it is done or was never broken into tasks.
 
       //#then
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
       expect(progress.needsTriage).toBe(true)
     })
 
@@ -619,7 +619,7 @@ whether it is done or was never broken into tasks.
 
       //#then
       expect(progress.total).toBe(0)
-      expect(progress.isComplete).toBe(true)
+      expect(progress.isComplete).toBe(false)
       expect(progress.needsTriage).toBe(true)
     })
 

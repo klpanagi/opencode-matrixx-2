@@ -191,6 +191,11 @@ export function findOraclePlans(directory: string): string[] {
  * task lines (Oracle format) win when present, otherwise all top-level
  * checkboxes count. Indented boxes never count. Do NOT inline checkbox
  * regexes elsewhere — import the Task 2 constants instead.
+ *
+ * This counter has no front-matter status, so `isComplete` is checkbox-only
+ * completeness: at least one task AND all checked (`total > 0 && completed
+ * === total`). The canonical `isPlanComplete` adds the status gate. Zero-task
+ * plans are never complete (RUL-3) and carry `needsTriage: true`.
  */
 export function countPlanProgressFromContent(content: string): PlanProgress {
   // Match markdown checkboxes: - [ ] or - [x] or - [X]
@@ -215,7 +220,7 @@ export function countPlanProgressFromContent(content: string): PlanProgress {
   return {
     total,
     completed,
-    isComplete: total === 0 || completed === total,
+    isComplete: total > 0 && completed === total,
     needsTriage: total === 0,
   }
 }
@@ -225,14 +230,14 @@ export function countPlanProgressFromContent(content: string): PlanProgress {
  */
 export function getPlanProgress(planPath: string): PlanProgress {
   if (!existsSync(planPath)) {
-    return { total: 0, completed: 0, isComplete: true, needsTriage: true }
+    return { total: 0, completed: 0, isComplete: false, needsTriage: true }
   }
 
   try {
     const content = readFileSync(planPath, "utf-8")
     return countPlanProgressFromContent(content)
   } catch {
-    return { total: 0, completed: 0, isComplete: true, needsTriage: true }
+    return { total: 0, completed: 0, isComplete: false, needsTriage: true }
   }
 }
 

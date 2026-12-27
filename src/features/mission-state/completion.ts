@@ -4,7 +4,7 @@
  * Pure read-only verdict over the single checkbox implementation
  * (`countPlanProgressFromContent` in `storage.ts`, regexes in `constants.ts`).
  * This module NEVER counts checkboxes itself — it imports the counter and
- * adds the front-matter `status` AND-gate from `plan-contract/schema.ts`.
+ * applies the ONE canonical completion predicate `isPlanComplete` defined here.
  *
  * Verdict rule: `complete` iff (all boxes checked AND status == "completed").
  * Any checkbox/status disagreement yields `mismatch-warn` (warn-only; the
@@ -14,9 +14,38 @@
  * as done (silent-failure guard).
  */
 
-import { isPlanComplete, PLAN_STATUS_ORDER } from "../plan-contract/schema"
+import { PLAN_STATUS_ORDER } from "../plan-contract/constants"
 import { countPlanProgressFromContent } from "./storage"
 import type { PlanProgress } from "./types"
+
+/** Inputs to the completion AND-gate (checkbox counts + front-matter status). */
+export interface PlanCompletionGateInput {
+  /** Total numbered checkboxes in the plan body. */
+  total: number
+  /** Checked numbered checkboxes in the plan body. */
+  completed: number
+  /** Authoritative front-matter `status` value. */
+  status: string
+  /** Explicit override; when true the gate passes regardless. */
+  forceCompletion?: boolean
+}
+
+/**
+ * Canonical AND-gate vs override rule for plan completion (RUL-3).
+ *
+ * A plan counts as complete ONLY when it has at least one numbered task,
+ * every numbered checkbox is checked, AND `status === "completed"`. Zero-task
+ * plans (`total <= 0`) are never complete — they route to human triage. Any
+ * mismatch (checked but status lagging, or status completed while boxes remain
+ * open) evaluates to false so the caller can surface a WARN advisory — never
+ * silently auto-complete. The explicit override flag `{ forceCompletion: true }`
+ * overrides the gate and returns true.
+ */
+export function isPlanComplete(input: PlanCompletionGateInput): boolean {
+  if (input.forceCompletion === true) return true
+  if (input.total <= 0) return false
+  return input.completed === input.total && input.status === "completed"
+}
 
 /** Authoritative front-matter status values (subset of plan-contract enum). */
 export type FrontMatterStatus = (typeof PLAN_STATUS_ORDER)[number]
@@ -49,10 +78,9 @@ function normalizeStatus(raw: string | undefined): FrontMatterStatus | null {
  * Resolve plan completion from body checkboxes + front-matter status.
  *
  * Pure and read-only: checkbox counts come from
- * `countPlanProgressFromContent`; the AND-gate delegates to `isPlanComplete`.
- * Triage (`needsTriage`, zero tasks) short-circuits to a non-complete
- * verdict, so empty/design docs can never
- * report complete.
+ * `countPlanProgressFromContent`; the AND-gate delegates to the canonical
+ * `isPlanComplete`, which returns false for zero-task plans (RUL-3), so
+ * empty/design docs can never report complete.
  */
 export function resolvePlanCompletion(
   content: string,
@@ -62,17 +90,11 @@ export function resolvePlanCompletion(
   const checkbox = countPlanProgressFromContent(content)
   const status = frontMatter === null ? null : normalizeStatus(frontMatter.status)
 
-  //#when applying triage guard, then the AND-gate rule
-  if (checkbox.needsTriage === true) {
-    return {
-      checkbox,
-      status,
-      verdict: status === "completed" ? "mismatch-warn" : "incomplete",
-    }
-  }
+  //#when applying the canonical AND-gate rule (zero-task is never complete)
   const allChecked = checkbox.isComplete
   const gatePass = isPlanComplete({
-    allChecked,
+    total: checkbox.total,
+    completed: checkbox.completed,
     status: status ?? "",
   })
 

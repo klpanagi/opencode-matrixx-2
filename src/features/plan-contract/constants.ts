@@ -13,6 +13,17 @@ export {
   TOP_UNCHECKED_RE,
 } from "../../features/mission-state/constants"
 
+/**
+ * Canonical forward order of {@link PlanStatus}. Frozen: pending (0) ->
+ * in_progress (1) -> completed (2). A transition is forward when its target
+ * index is >= its source index (identity rewrites are idempotent, not jumps).
+ *
+ * Lives here (a leaf module) so `mission-state/completion.ts` can read the
+ * order without importing `plan-contract/schema.ts`, which re-exports the
+ * canonical completion predicate from `mission-state/completion.ts`.
+ */
+export const PLAN_STATUS_ORDER = ["pending", "in_progress", "completed"] as const
+
 /** Ordered H2 section titles, exactly as emitted by the Oracle plan template. */
 export const CANONICAL_SECTIONS = [
   "TL;DR",

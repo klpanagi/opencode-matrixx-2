@@ -74,7 +74,7 @@ Single source of truth: `src/features/mission-state/constants.ts`
 
 - Countable: top-level numbered Oracle TODOs `- [ ] N.` (e.g. `- [ ] 1. Do X`).
   When numbered lines exist they win; otherwise all top-level `- [ ]` / `- [x]`
-  boxes count (hand-written plans). `total==0` -> `isComplete:true` + `needsTriage:true`.
+  boxes count (hand-written plans). `total==0` -> `isComplete:false` + `needsTriage:true`.
 - Never countable: indented boxes (e.g. `  - [ ] DoD check`, acceptance criteria,
   Definition-of-Done nests, verification checklists). All counting patterns are
   anchored to column 0, so indented `- [ ]` never affects `total`/`completed`.

@@ -41,7 +41,7 @@ export type NotScorableCause = "vacuous_completeness" | "execution_incomplete"
 
 export const NOT_SCORABLE_REASONS = {
   vacuousCompleteness:
-    "plan declares zero checkbox items — isComplete is true by vacuity, so no dimension is measurable",
+    "plan declares zero checkbox items — vacuity: there are no tasks to measure, so no dimension is measurable",
   executionIncomplete:
     "plan execution is not complete — a post-execution review does not score a plan that is still running",
 } as const satisfies Record<string, string>

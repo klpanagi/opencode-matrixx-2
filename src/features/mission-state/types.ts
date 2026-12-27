@@ -47,12 +47,12 @@ export interface PlanProgress {
   total: number
   /** Number of completed checkboxes */
   completed: number
-  /** Whether all tasks are done */
+  /** Whether all numbered tasks are done (never true when total is 0) */
   isComplete: boolean
   /**
    * True when total is 0 (empty, prose-only, or missing plan).
-   * isComplete stays true by vacuity; callers should log/warn and
-   * route these plans to human triage instead of treating them as done.
+   * isComplete is false for these plans (RUL-3); callers should log/warn and
+   * route them to human triage instead of treating them as done.
    */
   needsTriage?: boolean
 }

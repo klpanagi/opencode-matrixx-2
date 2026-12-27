@@ -16,15 +16,15 @@ export const COMPLETE_PROGRESS: ProgressFacts = {
 }
 
 /**
- * The vacuous-completeness trap, reproduced with the exact shape
- * `countPlanProgressFromContent` returns for a zero-checkbox plan:
- * `isComplete: true` BY VACUITY, plus `needsTriage: true`.
+ * A zero-checkbox plan, reproduced with the exact shape
+ * `countPlanProgressFromContent` returns: `isComplete: false` (RUL-3) plus
+ * `needsTriage: true`.
  */
 export const ZERO_CHECKBOX_PROGRESS: ProgressFacts = {
   total: 0,
   completed: 0,
   remaining: 0,
-  isComplete: true,
+  isComplete: false,
   needsTriage: true,
 }
 

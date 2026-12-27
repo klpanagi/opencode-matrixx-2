@@ -16,12 +16,14 @@
  * - `disagree` — one signal says the work is finished and the other does not.
  *   That is a finding about the plan, and it is rendered by name.
  * - `unavailable` — corroboration is STRUCTURALLY absent (0 or 1 of 2 signals),
- *   so there is nothing to disagree with. This is the vacuous case T2 calls out:
- *   a zero-task plan reports `isComplete: true` with zero corroboration.
+ *   so there is nothing to disagree with. A zero-task plan reports
+ *   `isComplete: false` with `needsTriage: true`, so it can never be mistaken
+ *   for a corroborated completion.
  *
  * Collapsing them would be a lie: "unavailable" is not "the signals conflict",
  * it is "the signals were never there".
  */
+import { isPlanComplete } from "../mission-state/completion"
 import type { AdmissionFacts, ProgressFacts } from "./gather-types"
 import type { GateEvidence, GateState, ReviewGate } from "./report-types"
 
@@ -38,7 +40,7 @@ export function deriveGateState(
     state,
     evidence,
     corroborationCount: count,
-    detail: detailFor(state, progress, count),
+    detail: detailFor(state, progressComplete(progress), count),
   }
 }
 
@@ -52,26 +54,36 @@ function signalsPresent(admission: AdmissionFacts): boolean {
   return admission.linkedTerminalTasks.length > 0 || admission.notepadCompletionStamps.length > 0
 }
 
+/** Progress facts carry no front-matter status; reduce the canonical gate to checkbox completeness. */
+function progressComplete(progress: ProgressFacts): boolean {
+  return isPlanComplete({
+    total: progress.total,
+    completed: progress.completed,
+    status: "completed",
+  })
+}
+
 function decide(progress: ProgressFacts, admission: AdmissionFacts): GateState {
   const count = admission.corroborationCount
   if (!signalsPresent(admission)) return "unavailable"
-  if (progress.isComplete !== count >= CORROBORATION_REQUIRED) return "disagree"
-  if (progress.isComplete) return "agree"
+  const complete = progressComplete(progress)
+  if (complete !== count >= CORROBORATION_REQUIRED) return "disagree"
+  if (complete) return "agree"
   return count >= CORROBORATION_REQUIRED ? "disagree" : "unavailable"
 }
 
-function detailFor(state: GateState, progress: ProgressFacts, count: number): string {
+function detailFor(state: GateState, complete: boolean, count: number): string {
   if (state === "agree") {
     return `The plan reports complete and ${count} of ${CORROBORATION_REQUIRED} independent signals corroborate it.`
   }
   if (state === "disagree") {
-    return `The plan reports isComplete=${String(progress.isComplete)} but only ${count} of ${CORROBORATION_REQUIRED} independent signals corroborate it. The two signals disagree; neither is treated as ground truth.`
+    return `The plan reports isComplete=${String(complete)} but only ${count} of ${CORROBORATION_REQUIRED} independent signals corroborate it. The two signals disagree; neither is treated as ground truth.`
   }
   return `gateEvidence: "unavailable" — ${count} of ${CORROBORATION_REQUIRED} independent signals are present, so corroboration is structurally absent and there is nothing to disagree with.`
 }
 
-/** The vacuous case T2 calls out: a zero-task plan reports complete with nothing to back it. */
+/** The zero-task case T2 calls out: a plan with no tasks always needs triage. */
 export function needsTriageNote(progress: ProgressFacts): string {
   if (progress.needsTriage !== true) return ""
-  return " The plan needs triage: a vacuously-complete plan has no tasks, so no signal can ever corroborate it."
+  return " The plan needs triage: it declares zero tasks, so no signal can corroborate its completion."
 }
