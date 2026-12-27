@@ -155,9 +155,9 @@ Six deny lists, each an array of names:
 |-----|---------|-----------------|
 | `disabled_mcps` | MCP names | `context7` (see [Tools and MCPs](#tools-and-mcps)) |
 | `disabled_agents` | Built-in agent names | 21 names, see [Agents and categories](#agents-and-categories) |
-| `disabled_skills` | Built-in skill names | 72 names, `BuiltinSkillNameSchema` in `src/config/schema/agent-names.ts` |
+| `disabled_skills` | Built-in skill names | 71 names, `BuiltinSkillNameSchema` in `src/config/schema/agent-names.ts` |
 | `disabled_hooks` | Hook names | 59 enum names + 11 retained no-op literals + 1 alias, `src/config/schema/hooks.ts` |
-| `disabled_commands` | Built-in command names | 26 names, see [Commands](../reference/commands.md) |
+| `disabled_commands` | Built-in command names | 25 names, see [Commands](../reference/commands.md) |
 | `disabled_tools` | Tool names | Any registered tool name. |
 
 ```jsonc

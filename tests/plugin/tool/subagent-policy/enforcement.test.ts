@@ -5,7 +5,7 @@ import {
   SUBAGENT_POLICY_BLOCKED_ERROR_CODE,
   SubagentPolicyError,
 } from "../../../../src/plugin/tool/subagent-policy/enforcement"
-import { SOFTWARE_DEV_ENFORCEMENT_MARKER } from "../../../../src/shared/software-dev-enforcement/constants"
+import { SOFTWARE_DEV_ENFORCEMENT_MARKER } from "../../../../src/shared/software-dev-gating/constants"
 
 interface ResolverCall {
   agent: string | undefined

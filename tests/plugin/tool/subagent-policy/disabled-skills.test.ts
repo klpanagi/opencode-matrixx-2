@@ -8,7 +8,7 @@ import {
 } from "../../../../src/plugin/tool/subagent-policy/index"
 import { applySkillPrepend } from "../../../../src/plugin/tool/subagent-policy/skill-prepend"
 import { buildSubagentPolicyDeps } from "../../../../src/plugin/tool/subagent-policy/wiring"
-import { SOFTWARE_DEV_ENFORCEMENT_MARKER } from "../../../../src/shared/software-dev-enforcement/constants"
+import { SOFTWARE_DEV_ENFORCEMENT_MARKER } from "../../../../src/shared/software-dev-gating/constants"
 import { resolveSkillContent } from "../../../../src/shared/subagent/skill-resolver"
 
 function subagentInput() {

@@ -5037,10 +5037,6 @@
             "type": "string"
           }
         },
-        "enforceOnContinuations": {
-          "default": true,
-          "type": "boolean"
-        },
         "mode": {
           "default": "failClosed",
           "type": "string",
@@ -5054,7 +5050,6 @@
         "enabled",
         "orchestrators",
         "executorsSubset",
-        "enforceOnContinuations",
         "mode"
       ],
       "additionalProperties": false

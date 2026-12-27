@@ -116,7 +116,7 @@ The before-pipeline runs in three waves: read-only registration, blocking guards
 
 | Hook | What it does |
 |---|---|
-| `quality-gate` | Runs Biome lint on files changed by a write |
+| `quality-gate` | Pure non-blocking check; verification policy lives in the `quality-gate` skill |
 | `comment-checker` | Scans changed files for AI-noise comments with ast-grep |
 | `rules-injector` | Injects `.morpheus/rules` content when rule files match |
 | `directory-agents-injector` | Injects `AGENTS.md` context (auto-disabled where OpenCode already does it) |
@@ -191,7 +191,6 @@ Some hooks are constructed but stay passive until a config key turns them on:
 | `matrix_loop` | `matrix-loop` |
 | `notification.force_enable` | `session-notification` |
 | `experimental.hashline_edit` | `hashline-read-enhancer` |
-| software-dev enforcement | `quality-gate` |
 | tasks and notepads | `task-notepad-writer` |
 
 Check the factory in `src/hooks/<name>/` before assuming a hook costs anything; several are constructed once and do nothing until their condition holds.
@@ -223,7 +222,7 @@ Dispatch overhead is small; cost concentrates in a few hooks that do real I/O:
 
 - `secret-leak-guard` spawns the `gitleaks` binary on every tool call, which dwarfs the other before-side costs. Keep it unless your writes are trusted.
 - `oracle-md-only`, `mouse-notepad`, and `niobe` resolve the session's agent through the SDK, with filesystem fallbacks.
-- `quality-gate` (Biome) and `comment-checker` (in-process scan) run on the after-side of every write.
+- `comment-checker` (in-process scan) runs on the after-side of every write; the `quality-gate` hook is a pure no-op, with verification policy in the `quality-gate` skill.
 No per-hook wall-clock instrumentation exists today, so treat this as a structural model, not a benchmark.
 
 The shape of a write call, end to end:

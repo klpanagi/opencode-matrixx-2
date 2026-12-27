@@ -13,6 +13,32 @@ Both run under the same execution discipline: Oracle plans, workers implement, a
 
 ---
 
+## Process Ladder and Modes
+
+Every workflow runs on the same 7-stage process ladder (`PROCESS_STAGES` in `src/features/process-contract/constants.ts`):
+
+`intake → plan → execute → verify → review → secure → ship`
+
+A process mode selects the stages that apply and declares its entry and exit artifacts (`MODE_REGISTRY` in `src/features/process-contract/registry.ts`; 11 modes):
+
+| Mode | Stages | Entry | Exit |
+|---|---|---|---|
+| `full` | all 7: intake → plan → execute → verify → review → secure → ship | request | PR to dev + verdict + evidence |
+| `small-change` | intake → execute → verify → ship | request | PR to dev |
+| `bug-fix` | intake → plan → execute → verify → review → ship | bug report/reproducer | PR to dev |
+| `bug-hunt` | intake → plan → execute → verify → review → ship | hunt scope | findings report |
+| `refactor` | intake → plan → execute → verify → review → ship | refactor target | PR to dev |
+| `bdd` | intake → plan → execute → verify → review → ship | BDD contract | PR to dev |
+| `security-audit` | intake → plan → execute → verify → secure → ship | audit scope | sentinel report `.matrixx/audits/<run-N>/` |
+| `quality-audit` | intake → verify → ship | audit scope | advisory quality report |
+| `research` | intake → plan → execute → verify → ship | research question | research report |
+| `redpill` | all 7: intake → plan → execute → verify → review → secure → ship | request | PR + overlay state |
+| `matrix-loop` | all 7: intake → plan → execute → verify → review → secure → ship | plan | loop verdict + PR |
+
+The shared definition of done is `bun run test` plus clean `lsp_diagnostics` (0 errors), resolved from `process.definition_of_done` in `src/config/schema/process.ts`. Strict planning gates (`process.strict_gates.seraph` and `process.strict_gates.smith`) default to `true`.
+
+---
+
 ## Part A: The BDD Pipeline
 
 The BDD pipeline is a first-class Matrixx feature, native to the plugin stack. Given one or more `.feature` files it produces, without a human in the loop:
@@ -271,7 +297,7 @@ TDD in Matrixx operates at two layers:
 
 | Layer | Owner | Responsibility |
 |---|---|---|
-| Planning | Oracle | Decides what to test, when, and why; bakes RED-GREEN-REFACTOR steps into every work-plan task |
+| Planning | Oracle | Decides what to test, when, and why; bakes the TDD cycle (`RED → GREEN → SURFACE → REFACTOR → REGRESSION`) into every work-plan task |
 | Enforcement | `tdd-enforcer` skill | Ensures the executing agent actually follows the cycle at runtime |
 
 ### The config gate
@@ -295,11 +321,21 @@ Gate behavior:
 | Where the gate lives | `src/plugin/tool/skill-context.ts` and `src/plugin/handlers/agent-config-handler.ts` add `tdd-enforcer` to `disabledSkills` only on explicit `enabled: false` |
 | The canonical banner | `TDD_TEST_FIRST_APPEND` in `src/shared/subagent/delegation-constants.ts` ("NO IMPLEMENTATION WITHOUT A FAILING TEST FIRST") is shared by the enforcement payload and the skill |
 | Software-scope delegation | `src/plugin/tool/subagent-policy/enforcement.ts` prepends the software-dev payload (which carries the test-first rule) to code-writing `mouse-*` prompts |
-| When opted out | Oracle still includes TDD instructions in plans (the template is static), and RED-GREEN-REFACTOR stays enforced via the prompt banner and the Morpheus completion gate. Opting out does not exempt code-writing delegations |
+| When opted out | Oracle still includes TDD instructions in plans (the template is static), and the TDD cycle (`RED → GREEN → SURFACE → REFACTOR → REGRESSION`) stays enforced via the prompt banner and the Morpheus completion gate. Opting out does not exempt code-writing delegations |
 
-### RED-GREEN-REFACTOR
+### The TDD cycle: RED → GREEN → SURFACE → REFACTOR → REGRESSION
+
+The canonical TDD vocabulary (`tdd-enforcer` is its single owner) is `RED → GREEN → SURFACE → REFACTOR → REGRESSION`. `RED-GREEN-REFACTOR` is a legacy alias for the RED, GREEN, and REFACTOR stages.
 
 The prime directive of the `tdd-enforcer` skill: no implementation without a failing test first.
+
+| Stage | Meaning |
+|---|---|
+| RED | Write the failing test first and run it; it MUST fail for the right reason |
+| GREEN | Write the minimum code that makes the test pass — no more |
+| SURFACE | Strengthen the test to assert the real behavior and edge cases, and confirm the spec is what you meant |
+| REFACTOR | Clean up the code with the tests green throughout |
+| REGRESSION | Re-run the full suite (`bun run test`) and verify nothing else broke |
 
 | Situation | Required first action |
 |---|---|
@@ -312,7 +348,9 @@ The prime directive of the `tdd-enforcer` skill: no implementation without a fai
 Self-check gates between phases:
 
 - Before GREEN: does the test fail with the expected error, not a compile error?
+- Before SURFACE: does the minimum code make the test pass?
 - Before REFACTOR: does `bun test` pass with 0 failures?
+- Before REGRESSION: does `bun run test` pass with 0 failures across the full suite?
 - Before marking done: 0 failures, and tests exist for every change made?
 
 ### Test conventions
@@ -419,10 +457,10 @@ bun test tests/shared/greeting/slug.test.ts
 # GREEN confirmed
 ```
 
-4. Refactor if needed while the test stays green, then close with the full gate:
+4. **SURFACE** the test (add any missing edge cases), **REFACTOR** if needed while tests stay green, then run **REGRESSION** (the full suite):
 
 ```bash
-bun run test         # full CI: lint + typecheck + isolated tests + build
+bun run test         # REGRESSION: full CI: lint + typecheck + isolated tests + build
 ```
 
 Report the evidence, not just a claim:

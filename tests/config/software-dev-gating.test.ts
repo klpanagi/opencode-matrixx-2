@@ -10,7 +10,7 @@ import {
 import {
   isSoftwareDevExecutorTarget,
   isSoftwareDevOrchestratorTarget,
-} from "../../src/shared/software-dev-enforcement/targets"
+} from "../../src/shared/software-dev-gating/targets"
 
 describe("softwareDevEnforcement schema defaults", () => {
   test("defaults to full built-in behavior when input is empty", () => {
@@ -22,7 +22,6 @@ describe("softwareDevEnforcement schema defaults", () => {
 
     //#then
     expect(result.enabled).toBe(true)
-    expect(result.enforceOnContinuations).toBe(true)
     expect(result.mode).toBe("failClosed")
     expect(result.orchestrators).toEqual(["morpheus", "niobe"])
     expect(result.orchestrators).toEqual([...SOFTWARE_DEV_ENFORCEMENT_DEFAULT_ORCHESTRATORS])
@@ -51,7 +50,6 @@ describe("softwareDevEnforcement schema defaults", () => {
 
     //#then
     expect(result.enabled).toBe(true)
-    expect(result.enforceOnContinuations).toBe(true)
   })
 
   test("rejects executorsSubset containing software-dev", () => {

@@ -23,6 +23,8 @@ The same humility governs patching. A patch that passes the test suite is eviden
 | A security-class (CWE-style) finding | `/security-audit` (both commands delegate, never patch) |
 | Docs or code drifted out of date | `staleness_gap_check` tool, `staleness` checks |
 
+The debugging vocabulary maps onto the canonical TDD vocabulary owned by `tdd-enforcer` (`RED → GREEN → SURFACE → REFACTOR → REGRESSION`): REPRODUCE → RED (a failing test before the fix), fix → GREEN (minimum code), cleanup → REFACTOR (tests stay green throughout), full suite → REGRESSION (nothing else broke), with SURFACE between GREEN and REFACTOR strengthening the test to assert real behavior and edge cases. The `systematic-debugging` skill follows this mapping.
+
 ---
 
 ## Part A: `/bug-hunt`

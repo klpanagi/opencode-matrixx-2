@@ -6,12 +6,12 @@ import type {
 import {
   isCodeWritingPrompt,
   SOFTWARE_DEV_ENFORCEMENT_MARKER,
-} from "../../../shared/software-dev-enforcement/constants"
-import { resolveSoftwareDevEnforcementContent } from "../../../shared/software-dev-enforcement/payload"
+} from "../../../shared/software-dev-gating/constants"
+import { resolveSoftwareDevEnforcementContent } from "../../../shared/software-dev-gating/payload"
 import {
   isSoftwareDevOrchestratorTarget,
   SATI_EXECUTOR_CATEGORY,
-} from "../../../shared/software-dev-enforcement/targets"
+} from "../../../shared/software-dev-gating/targets"
 import { isCodeWritingCategory } from "../../../shared/subagent/delegation-constants"
 import { mouseCategoryFor } from "./complexity-rewrite"
 import { LOAD_SKILLS_KEY, readLoadSkills } from "./skill-prepend"

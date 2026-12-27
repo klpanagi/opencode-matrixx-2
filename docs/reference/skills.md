@@ -104,7 +104,7 @@ Sati attaches 7 of these 8 by default (all except `frontend-ui-ux`), plus the `p
 | `security-api` | API security review |
 | `security-crypto` | Cryptographic analysis |
 | `security-infra` | Infrastructure hardening |
-| `security-audit` | Full audit workflow |
+| `security-audit` | Single-procedure 6-phase full audit workflow (hunter/verifier split, static evidence only; no live DAST — live DAST is explicit-only) |
 
 Sentinel attaches all 9 by default and pairs them with its read-only invariant.
 
@@ -215,11 +215,11 @@ Without `enabled: true`, the skill stops immediately and tells you how to turn i
 
 | Path | Contents |
 |------|----------|
-| `src/skills/builtin/<category>/` | The 72 built-in skill modules, one file per skill |
+| `src/skills/builtin/<category>/` | The 71 built-in skill modules, one file per skill |
 | `src/skills/builtin/index.ts` | Type-level re-exports |
 | `src/skills/loader/factories.ts` | `createBuiltinSkills()`, lazy loading, and disabled-skill filtering |
 | `src/config/schema/skills.ts` | `SkillsConfigSchema` and the per-skill definition |
-| `src/config/schema/agent-names.ts` | The 72 valid names in `BuiltinSkillNameSchema` |
+| `src/config/schema/agent-names.ts` | The 71 valid names in `BuiltinSkillNameSchema` |
 | `.opencode/skills/` | Your project skills |
 | `~/.config/opencode/skills/` | Your user skills |
 

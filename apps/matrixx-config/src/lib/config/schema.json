@@ -166,7 +166,6 @@
           "security-audit",
           "security-crypto",
           "security-infra",
-          "security-review",
           "tdd-enforcer",
           "review-work",
           "quality-gate",
@@ -339,7 +338,6 @@
           "bdd-pipeline",
           "completion-review",
           "quality-audit",
-          "quality-assurance",
           "pickup",
           "remove-deadcode",
           "cleanup-tasks",
@@ -4491,11 +4489,18 @@
         },
         "state_dir": {
           "type": "string"
+        },
+        "completion_tail_bytes": {
+          "default": 65536,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
         "enabled",
-        "default_max_iterations"
+        "default_max_iterations",
+        "completion_tail_bytes"
       ],
       "additionalProperties": false
     },
@@ -4819,6 +4824,108 @@
       },
       "additionalProperties": false
     },
+    "process": {
+      "type": "object",
+      "properties": {
+        "definition_of_done": {
+          "description": "Definition-of-done verification configuration",
+          "type": "object",
+          "properties": {
+            "commands": {
+              "default": [
+                "bun run test"
+              ],
+              "description": "Single definition-of-done command list (default: [\"bun run test\"])",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "require_lsp_clean": {
+              "default": true,
+              "description": "Require clean lsp_diagnostics before completion (default: true)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "commands",
+            "require_lsp_clean"
+          ],
+          "additionalProperties": false
+        },
+        "verification_ledger": {
+          "description": "Verification ledger configuration (opt-in)",
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Enable the verification ledger (default: false, opt-in; owned by verification-layer P1)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "verify_gate": {
+          "description": "Verify gate configuration (opt-in)",
+          "type": "object",
+          "properties": {
+            "required": {
+              "default": false,
+              "description": "Require the verify gate (default: false, opt-in; owned by verification-layer P1)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "required"
+          ],
+          "additionalProperties": false
+        },
+        "strict_gates": {
+          "description": "Strict gate enforcement for planning and review",
+          "type": "object",
+          "properties": {
+            "seraph": {
+              "default": true,
+              "description": "Seraph always runs before planning (default: true)",
+              "type": "boolean"
+            },
+            "smith": {
+              "default": true,
+              "description": "Smith always runs after the plan (default: true)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "seraph",
+            "smith"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "definition_of_done",
+        "verification_ledger",
+        "verify_gate",
+        "strict_gates"
+      ],
+      "additionalProperties": false
+    },
+    "post_read_injector": {
+      "type": "object",
+      "properties": {
+        "rule_content_cache": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rule_content_cache"
+      ],
+      "additionalProperties": false
+    },
     "babysitting": {
       "type": "object",
       "properties": {
@@ -4913,9 +5020,7 @@
         "orchestrators": {
           "default": [
             "morpheus",
-            "keymaker",
-            "niobe",
-            "oracle"
+            "niobe"
           ],
           "type": "array",
           "items": {
@@ -4932,10 +5037,6 @@
             "type": "string"
           }
         },
-        "enforceOnContinuations": {
-          "default": true,
-          "type": "boolean"
-        },
         "mode": {
           "default": "failClosed",
           "type": "string",
@@ -4949,7 +5050,6 @@
         "enabled",
         "orchestrators",
         "executorsSubset",
-        "enforceOnContinuations",
         "mode"
       ],
       "additionalProperties": false
@@ -5196,6 +5296,13 @@
         },
         "documents": {
           "type": "boolean"
+        },
+        "documents_extra_roots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "documents_backend": {
           "type": "string",
@@ -5914,11 +6021,16 @@
           "type": "integer",
           "minimum": 1000,
           "maximum": 30000
+        },
+        "in_process_rewrite": {
+          "default": true,
+          "type": "boolean"
         }
       },
       "required": [
         "enabled",
-        "timeout_ms"
+        "timeout_ms",
+        "in_process_rewrite"
       ],
       "additionalProperties": false
     },

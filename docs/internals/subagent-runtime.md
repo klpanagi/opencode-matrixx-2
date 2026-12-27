@@ -40,16 +40,7 @@ Background is the only mode. Legacy background-mode arguments are stripped from 
 
 ## Depth cap and child tooling
 
-Delegation is capped at one level. The cap lives in `src/shared/subagent/nested-depth.ts`:
-
-| Symbol | Value | Meaning |
-|---|---|---|
-| `MAX_DELEGATION_DEPTH` | `1` | a delegated child is depth 1; only depth 0 may delegate |
-| `ALLOWED_CHILD_TOOLS` | `[]` | children receive no delegation-capable tools; widening this list is the rollback hook for the cap |
-| `resolveSessionDepth` | depth 0 when no registered parent | looks up `lookupSubagentParent(sessionID)` |
-| `buildChildToolMap` | denies `question` and `task` | merges the allowlist, per-agent restrictions, and hard denies |
-
-Depth resolution depends on the in-memory parent registry, so it holds within a process. The durable parentID walk described later covers the on-disk side for task scope.
+Delegation is capped at one level by static agent permissions, not a runtime depth module. Every `mouse-*` worker denies `subagent` and `task` in its own permissions (`src/agents/definitions/mouse/agent.ts`; `src/plugin/handlers/tool-config-handler.ts` fills the same denies for `mouse` and all 8 workers), and the six read-only agents (`trinity`, `operator`, `seraph`, `smith`, `merovingian`, `sentinel`) deny `edit`, `task`, and `subagent` in their definitions. A child therefore never receives a delegation-capable tool and cannot spawn grandchildren. The durable parentID walk described later covers the on-disk side for task scope.
 
 The 8 `mouse-*` workers are the depth-1 leaves. Their prompts embed this contract directly (`src/agents/definitions/mouse-subagents.ts`, `buildWorkerPrompt`):
 
@@ -204,7 +195,7 @@ The runtime makes parallel delegation cheap, so the discipline is about the call
 | Downgrade model not servable | Never proposed: unresolvable models are omitted so OpenCode falls back to the session default | `wiring.ts` |
 | Child session dies mid-task | Stale exclusion drops its pending tasks after the configured window | `staleness.ts`, `session-task-pending.ts` |
 | Completion gate reads unreadable task files | Fail-open: resolves to no pending work | `session-task-pending.ts` |
-| Child tries to delegate | Denied: empty child allowlist plus hard denies on `question` and `task` | `nested-depth.ts` |
+| Child tries to delegate | Denied: static permissions deny `subagent` and `task` on every `mouse-*` worker and the six read-only agents | `src/agents/definitions/mouse/agent.ts`, `src/plugin/handlers/tool-config-handler.ts` |
 
 ## Example: one spawn, end to end
 
@@ -235,7 +226,7 @@ When the child goes idle, a completion message lands in the parent and the paren
 Everything on this page traces to source. Quick checks:
 
 ```bash
-rg -n "MAX_DELEGATION_DEPTH|ALLOWED_CHILD_TOOLS" src/shared/subagent/nested-depth.ts
+rg -n "BLOCKED_ACTIONS|mouseWorkerPermissions" src/agents/definitions/mouse/agent.ts src/plugin/handlers/tool-config-handler.ts
 rg -n "MOUSE_SUBAGENT_CATEGORIES" src/agents/definitions/mouse-subagents.ts
 rg -n "CATEGORY_BASELINE" src/shared/subagent/complexity-scorer.ts
 rg -n "isCodeWritingCategory" src/shared/subagent/delegation-constants.ts

@@ -32,8 +32,6 @@ export const SoftwareDevEnforcementConfigSchema = z.object({
         'softwareDevEnforcement.executorsSubset must never contain "software-dev" ' +
         "(Mouse cannot delegate; the full template is orchestrator-only).",
     }),
-  /** Re-check enforcement on continuation turns. Default true. */
-  enforceOnContinuations: z.boolean().default(true),
   /** failClosed=throw+auto-append; autoAppend=append-only, throws only when disabled_skills blocks a required skill. */
   mode: SoftwareDevEnforcementModeSchema.default("failClosed"),
 })

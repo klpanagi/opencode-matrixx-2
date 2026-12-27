@@ -5,7 +5,7 @@ import {
   SUBAGENT_POLICY_BLOCKED_ERROR_CODE,
   SubagentPolicyError,
 } from "../../../../src/plugin/tool/subagent-policy/index"
-import { SOFTWARE_DEV_ENFORCEMENT_MARKER } from "../../../../src/shared/software-dev-enforcement/constants"
+import { SOFTWARE_DEV_ENFORCEMENT_MARKER } from "../../../../src/shared/software-dev-gating/constants"
 
 function inputFor(tool: string) {
   return { tool, sessionID: "ses_parent", callID: "call_1" }

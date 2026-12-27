@@ -98,6 +98,8 @@ Progress counting is column-anchored:
 
 Write executable TODOs as numbered top-level boxes and keep Definition-of-Done items indented. That one habit keeps `plan_list` and `/start-work` progress numbers honest.
 
+A plan with zero counted tasks is never complete: the progress counter reports `isComplete: false` and `needsTriage: true`, and `isPlanComplete` returns false for `total <= 0`, so an empty or design-only plan is routed to triage rather than reported as done. The completion-review admission gate checks `needsTriage` before `isComplete`.
+
 ### Reading and editing plans
 
 `plan_read` output is hashline-tagged. Copy the `LINE#ID` tags exactly (`12#MB`) and pass them to `plan_update`; the tool edits by anchor, not by line guess. Anchor ids come from the last read, so re-read before a second round of edits to the same file.
@@ -136,11 +138,11 @@ Completing a linked task does this flip for you: `task_create` and `task_update`
 
 ## Running a Plan: /start-work
 
-`/start-work` is the execution trigger. What it does, in order:
+`/start-work` is the execution trigger. The command is a read-only template; the `start-work` hook is the single writer of `.matrixx/mission.json` (`active_plan`, `started_at`, `session_ids`, `plan_name`) and routes execution to the `niobe` agent. What happens, in order:
 
 1. Lists plans via `plan_list` at `.matrixx/plans/`, each entry with progress.
-2. Checks `.matrixx/mission.json`, which records `active_plan`, `started_at`, `session_ids`, and `plan_name`.
-3. If a plan is in flight and incomplete: appends the current session to `session_ids` and resumes from the last unchecked task.
+2. Reads `.matrixx/mission.json` if it exists; the template treats it as read-only.
+3. If a plan is in flight and incomplete: the hook appends the current session to `session_ids` and execution resumes from the last unchecked task.
 4. Otherwise: auto-selects when exactly one plan exists; when several exist, lists them and asks.
 5. Reads the plan (`plan_tasks` manifest, then section reads), builds task waves, and starts executing.
 
@@ -148,7 +150,9 @@ Niobe, the session orchestrator, delegates each wave in parallel with `subagent(
 
 ## Reviewing a Plan: /completion-review
 
-`/completion-review <plan-name>` runs a post-execution review of a finished plan. It is explicit-only: no hook, no idle handler, no automatic trigger. Give it the plan name as it appears in `plan_list` (kebab-case); a non-kebab name resolves to nothing and the review stops with a clear error rather than substituting another plan. Deterministic dimensions (progress counts, missing plan sections) are computed, not estimated; model-dimension judgment is delegated to `merovingian`. The review never writes into the plan file.
+`/completion-review <plan-name>` runs a post-execution review of a finished plan through the `completion_review` tool. It is explicit-only: no hook, no idle handler, no automatic trigger. Give it the plan name as it appears in `plan_list` (kebab-case); a non-kebab name resolves to nothing and the review stops with a clear error rather than substituting another plan.
+
+The tool has two actions: `"gather"` is read-only (validates the plan, gathers deterministic facts, evaluates the admission gate, and detects missing model sections), and `"write"` accepts the `review-work` 6-agent panel's model dimensions (2, 3, 4, 6, 8 — seats #1 Goal Verifier and #3 Code Reviewer are `merovingian`), recomputes the deterministic dimensions itself, and writes `.matrixx/reviews/<plan>.md` plus a `.json` sidecar. Admission requires `isComplete === true`, `needsTriage === false`, and an independent corroborating signal; a zero-task plan is never complete. The review never writes into the plan file.
 
 ## Handoff Between Sessions
 
