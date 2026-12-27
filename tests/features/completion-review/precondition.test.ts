@@ -21,6 +21,7 @@ import {
   normalizeSectionKey,
   resolveSectionSelector,
 } from "../../../src/features/plan-contract/section-registry"
+import { validatePlanContract, validatePlanContractStrict } from "../../../src/features/plan-contract"
 import { createPlanReadTool } from "../../../src/tools/plan/plan-read"
 import { buildSectionIndex } from "../../../src/tools/plan/section-index"
 import {
@@ -34,6 +35,8 @@ import { FIXTURE_PLAN_COUNT, fixtureCorpus } from "../../fixtures/completion-rev
 
 const REPO_ROOT = resolve(import.meta.dir, "../../..")
 const VALIDATE_TS = join(REPO_ROOT, "src/features/plan-contract/validate.ts")
+const PLAN_CREATE_TS = join(REPO_ROOT, "src/tools/plan/plan-create.ts")
+const PLAN_UPDATE_TS = join(REPO_ROOT, "src/tools/plan/plan-update.ts")
 const TEST_ABORT = new AbortController()
 
 // The corpus is COMMITTED FIXTURES, not `.matrixx/plans/`: that directory is
@@ -111,13 +114,34 @@ describe("Plan A invariants that gate Plan B", () => {
     expect(cap).toBe(140000)
   })
 
-  test("validate.ts accumulates errors through exactly one errors.push site", () => {
-    //#given the contract validator
+  test("advisory validation stays advisory while plan tools enforce the strict contract", () => {
+    //#given the advisory validator, the strict one, and both plan write tools
     const source = readFileSync(VALIDATE_TS, "utf-8")
-    //#when its error-accumulation sites are counted
-    const sites = source.split("errors.push").length - 1
-    //#then a single site remains, so no error path can bypass the reporter
-    expect(sites).toBe(1)
+    const planCreate = readFileSync(PLAN_CREATE_TS, "utf-8")
+    const planUpdate = readFileSync(PLAN_UPDATE_TS, "utf-8")
+
+    //#when advisory validation sees contract-violating content (including empty content)
+    const advisory = validatePlanContract(ZERO_CHECKBOX_PLAN)
+    const empty = validatePlanContract("")
+    const strict = validatePlanContractStrict(ZERO_CHECKBOX_PLAN)
+
+    //#then the advisory API reports findings and empty-content errors without throwing
+    expect(advisory.ok).toBe(true)
+    expect(advisory.warnings.length).toBeGreaterThan(0)
+    expect(empty.ok).toBe(false)
+    expect(empty.errors).toEqual(["Plan content is empty"])
+
+    //#then the strict validator is exported and rejects the same content
+    expect(source).toMatch(/export function validatePlanContractStrict\b/)
+    expect(strict.ok).toBe(false)
+    expect(strict.errors.length).toBeGreaterThan(0)
+    expect(strict.errors.map((entry) => entry.code)).toContain("no_numbered_tasks")
+
+    //#then both plan write tools gate on the strict validator and emit the violation code
+    for (const tool of [planCreate, planUpdate]) {
+      expect(tool).toMatch(/validatePlanContractStrict\(/)
+      expect(tool).toMatch(/planContractViolationPayload\(/)
+    }
   })
 })
 
