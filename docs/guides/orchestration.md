@@ -24,7 +24,7 @@ The split keeps context small at every level. The main session holds the goal an
 
 Ask for a plan in conversation ("plan the auth migration") or ask Morpheus to route to Oracle. There is no `@plan` routing keyword. Oracle asks clarifying questions, then writes a markdown plan with numbered checkboxes to `.matrixx/plans/<name>.md`. Plan names are kebab-case; `plan_list` silently skips any other filename, so a renamed plan drops out of `/start-work` selection until it is renamed back.
 
-Before the plan drives work, Seraph runs a gap analysis on the request: hidden intentions, ambiguity, and likely failure points. After Oracle writes the plan, Smith reviews it. `plans.smith_max_review_rounds` in `matrixx.jsonc` bounds how many review rounds Oracle and Smith trade before the plan ships. Both gates are part of the default planning pipeline, not optional extras: `process.strict_gates.seraph` and `process.strict_gates.smith` default to `true`, and setting either to `false` is an explicit recorded opt-out.
+Before the plan drives work, Seraph runs a gap analysis on the request: hidden intentions, ambiguity, and likely failure points. After Oracle writes the plan, Smith reviews it. `plans.smith_max_review_rounds` in `matrixx.jsonc` (default 8, min 2, max 20) bounds how many review rounds Oracle and Smith trade before the plan ships. Both gates are part of the default planning pipeline, not optional extras: `process.strict_gates.seraph` and `process.strict_gates.smith` default to `true`, and setting either to `false` is an explicit recorded opt-out.
 
 ### Plan quality gates
 
@@ -103,7 +103,7 @@ All delegation goes through the native `subagent()` call. The child session runs
 | `agent` | Names the worker: a `mouse-*` category or a named agent such as `trinity` or `operator` |
 | `description` | 3-5 word task title. It becomes the child's task title. |
 | `prompt` | The full task brief. Children start with fresh context, so the brief must be self-contained. |
-| `load_skills` | Prepends domain skills (for example `["tdd-enforcer"]`, `["playwright"]`). For prose work, `load_skills=[]` is intentional: all 72 built-in skills are domain-specific. |
+| `load_skills` | Prepends domain skills (for example `["tdd-enforcer"]`, `["playwright"]`). For prose work, `load_skills=[]` is intentional: all 71 built-in skills are domain-specific. |
 | `sessionID` | Continues an existing child session instead of spawning a new one. Same agent, same sessionID. |
 
 Children are independent by default. Fire a wave in one turn, absorb the completions, then continue. Delegation depth is 1: children cannot spawn children.
@@ -121,6 +121,30 @@ session_read({ session_id: "ses_..." })
 # Continue a specific child (same agent, its sessionID):
 subagent(agent="trinity", sessionID="ses_...", description="Continue search", prompt="...")
 ```
+
+## The Process Ladder and Modes
+
+Work runs on a 7-stage process ladder (`PROCESS_STAGES` in `src/features/process-contract/constants.ts`):
+
+`intake → plan → execute → verify → review → secure → ship`
+
+`MODE_REGISTRY` (`src/features/process-contract/registry.ts`) declares 11 process modes, each selecting its stages and entry/exit artifacts:
+
+| Mode | Stages | Entry → Exit |
+|---|---|---|
+| `full` | all 7 | request → PR to dev + verdict + evidence |
+| `small-change` | intake → execute → verify → ship | request → PR to dev |
+| `bug-fix` | intake → plan → execute → verify → review → ship | bug report/reproducer → PR to dev |
+| `bug-hunt` | intake → plan → execute → verify → review → ship | hunt scope → findings report |
+| `refactor` | intake → plan → execute → verify → review → ship | refactor target → PR to dev |
+| `bdd` | intake → plan → execute → verify → review → ship | BDD contract → PR to dev |
+| `security-audit` | intake → plan → execute → verify → secure → ship | audit scope → sentinel report `.matrixx/audits/<run-N>/` |
+| `quality-audit` | intake → verify → ship | audit scope → advisory quality report |
+| `research` | intake → plan → execute → verify → ship | research question → research report |
+| `redpill` | all 7 | request → PR + overlay state |
+| `matrix-loop` | all 7 | plan → loop verdict + PR |
+
+Modes can override gates (for example `quality-audit` skips plan review and security unless security-related, and `research` skips the review panel and security). The shared definition of done is `bun run test` plus clean `lsp_diagnostics` (0 errors).
 
 ## Execution Modes: Keymaker vs Morpheus + redpill
 
@@ -181,7 +205,7 @@ Full command reference: [Commands](../reference/commands.md).
     "planner_enabled": true, // enable Oracle (default: true)
     "replace_plan": true     // replace the default plan agent with Oracle (default: true)
   },
-  // Plan review rounds before Oracle and Smith agree
+  // Plan review rounds before Oracle and Smith agree (default 8, min 2, max 20)
   "plans": {
     "smith_max_review_rounds": 8
   }

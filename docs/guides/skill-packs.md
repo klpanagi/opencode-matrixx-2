@@ -2,7 +2,7 @@
 
 > **Audience:** User
 
-Skill packs are optional, externally sourced skills installed on demand from the pinned `ui-ux-pro-max-cli` npm distribution. They are **not** part of the 72 built-in skills: they install into a separate store under the OpenCode config dir and are the single documented runtime-`SKILL.md` carve-out. Currently the pack family is `ui-ux-pro-max`, pinned at `2.15.0`.
+Skill packs are optional, externally sourced skills installed on demand from the pinned `ui-ux-pro-max-cli` npm distribution. They are **not** part of the 71 built-in skills: they install into a separate store under the OpenCode config dir and are the single documented runtime-`SKILL.md` carve-out. Currently the pack family is `ui-ux-pro-max`, pinned at `2.15.0`.
 
 | Pack | Skill | Risk | Consent at install | Notes |
 |------|-------|------|--------------------|-------|
@@ -263,7 +263,7 @@ Then restart OpenCode so the tool registration reflects the store.
 
 ## Related
 
-- [Skills Reference](../reference/skills.md), how installed packs relate to the 72 built-in skills.
+- [Skills Reference](../reference/skills.md), how installed packs relate to the 71 built-in skills.
 - [CLI Guide](cli.md), the binaries and command groups behind `matrixx skill`.
 - [Configuration Reference](../reference/configuration.md), the `skill_packs` and `tool_gating` keys in the config schema (`src/config/schema/skill-packs.ts`).
 - Source of truth: `src/cli/skill-pack/` (catalog, installer, integrity), `src/skills/packs/` (store, loader), `src/tools/uiux/` (gated tools), `src/cli/doctor/checks/skill-packs.ts` (doctor check).

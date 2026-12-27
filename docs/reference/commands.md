@@ -2,7 +2,7 @@
 
 > **Audience:** User
 
-Matrixx ships 26 built-in slash commands. They cover planning and execution loops, session and context control, quality and security audits, and task housekeeping. Every command injects a template that steers the current agent; a handful also flip session state (loop tracking, redpill mode, tool visibility) before the template runs.
+Matrixx ships 25 built-in slash commands. They cover planning and execution loops, session and context control, quality and security audits, and task housekeeping. Every command injects a template that steers the current agent; a handful also flip session state (loop tracking, redpill mode, tool visibility) before the template runs.
 
 Built-ins are registered in `src/features/builtin-commands/commands.ts` and validated at plugin startup. To turn one off, list it under `disabled_commands` in `matrixx.jsonc`:
 
@@ -22,9 +22,9 @@ Built-ins are registered in `src/features/builtin-commands/commands.ts` and vali
 | `/matrix-loop` | Run a self-referential dev loop until the task is done |
 | `/rp-loop` | Same loop, with redpill mode active throughout |
 | `/cancel-loop` | Cancel this session's active loop |
-| `/start-work` | Execute an Oracle work plan (routes to the `niobe` agent) |
+| `/start-work` | Read-only template for an Oracle work plan (the `start-work` hook writes `.matrixx/mission.json`) |
 | `/refactor` | Guided refactoring with LSP, AST-grep, and TDD |
-| `/completion-review` | Post-execution review of a finished plan |
+| `/completion-review` | Thin runner for the `completion_review` tool and the `review-work` panel |
 
 ### Context and session
 
@@ -44,8 +44,8 @@ Built-ins are registered in `src/features/builtin-commands/commands.ts` and vali
 | Command | Purpose |
 |---|---|
 | `/bdd-pipeline` | Full BDD pipeline from a single `.feature` file |
-| `/quality-audit` | Read-only deterministic quality audit with a graded report |
-| `/security-audit` | Read-only scoped security audit (advisory only) |
+| `/quality-audit` | Read-only DoD-based deterministic quality audit with a graded report |
+| `/security-audit` | Thin runner for sentinel + the `security-audit` skill (no live DAST; unified artifacts) |
 | `/bug-hunt` | Read-only evidence-graded defect hunt (E0-E3 tiers) |
 | `/bug-fix` | Candidate-patch pipeline over a bug-hunt run |
 | `/remove-deadcode` | Delete zero-reference symbols with LSP verification |
@@ -103,7 +103,7 @@ Cancel an active Matrix Loop or rp Loop in this session. Takes no arguments.
 
 ### `/start-work`
 
-Execute a work plan produced by the Oracle agent. Routes to the `niobe` agent, which loads the plan and works through it, marking items complete as it goes.
+Start or resume an Oracle work plan. The command is a read-only template: it lists plans, reads `.matrixx/mission.json`, and reads plan sections. The `start-work` hook is the single writer of `.matrixx/mission.json` (recording `active_plan`, `started_at`, `session_ids`, and `plan_name`) and routes execution to the `niobe` agent, which works through the plan and marks items complete as it goes. The template never writes mission state.
 
 ```
 /start-work my-plan-name
@@ -125,7 +125,7 @@ Guided refactoring across six phases: architecture analysis, codemap, TDD setup,
 
 ### `/completion-review`
 
-Post-execution review of a finished plan. Explicit only: it runs when you ask, never automatically. The plan name is required.
+Post-execution review of a finished plan. Explicit only: it runs when you ask, never automatically. The plan name is required (kebab-case). This is a thin tool runner: it calls the `completion_review` tool (`action: "gather"`, then `action: "write"`) and delegates the model dimensions to the `review-work` panel (seats #1 Goal Verifier and #3 Code Reviewer are `merovingian`). The tool writes `.matrixx/reviews/<plan>.md` plus a `.json` sidecar and never writes the plan file.
 
 ```
 /completion-review my-plan-name
@@ -257,7 +257,7 @@ Read-only deterministic quality audit with a graded report. It measures and repo
 
 ### `/security-audit`
 
-Read-only, advisory security audit. It reports findings and never gates CI on its own.
+Read-only, advisory security audit. This command is a thin runner: the procedure is owned by the `security-audit` skill (single 6-phase procedure, hunter/verifier split, static evidence only) and executed by the `sentinel` agent. It performs no live DAST or network probing (live DAST runs only when the user explicitly invokes the `security-dast` skill) and writes unified artifacts under `.matrixx/audits/<run-N>/` (`findings.json`, `coverage-ledger.json`, `report.md`). It reports findings and never gates CI on its own.
 
 ```
 /security-audit --scope=module --target=src/auth

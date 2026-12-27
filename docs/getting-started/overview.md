@@ -41,7 +41,7 @@ Matrixx organizes its 21 agents into three tiers. The full roster, with per-agen
 | **Specialists** | Oracle (planner), Keymaker, Cipher, Sati, Operator, Trinity, Construct, Sentinel, Smith, Seraph, Merovingian, and the others | Deep, focused work: planning, research, DSLs, frontend, security review |
 | **Substrate** | The 8 `mouse-*` workers | Small, single-concern execution tasks |
 
-You normally speak only to the top tier. Morpheus routes work down the tiers, and the specialists report back. Skills (72 of them across 7 categories) and slash commands (26) extend the same roster; see the [Skills reference](../reference/skills.md) and [Commands reference](../reference/commands.md).
+You normally speak only to the top tier. Morpheus routes work down the tiers, and the specialists report back. Skills (71 of them across 7 categories) and slash commands (25) extend the same roster; see the [Skills reference](../reference/skills.md) and [Commands reference](../reference/commands.md).
 
 ---
 

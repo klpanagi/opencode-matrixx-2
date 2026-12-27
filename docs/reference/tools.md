@@ -2,14 +2,14 @@
 
 > **Audience:** User
 
-Matrixx registers about 60 tools from 32 directories under `src/tools/`. The catalog assembles them in `src/plugin/tool/tool-catalog.ts`, and a pure policy layer in `src/plugin/tool/tool-policy.ts` decides which conditional tools load for your project. Most tools are always available. A few load only when the project or your config makes them relevant, and any tool can be turned off by name with `disabled_tools`.
+Matrixx registers about 60 tools from 34 directories under `src/tools/`. The catalog assembles them in `src/plugin/tool/tool-catalog.ts`, and a pure policy layer in `src/plugin/tool/tool-policy.ts` decides which conditional tools load for your project. Most tools are always available. A few load only when the project or your config makes them relevant, and any tool can be turned off by name with `disabled_tools`.
 
 Two groups behave differently from what you might expect:
 
 1. The removed-tool guards are deliberate error stubs. Calling one returns a message that points to the native replacement.
 2. The plan and task tools are the only sanctioned way to touch `.matrixx/` state. The `task-edit-guard` hook blocks raw bash edits to `.matrixx/plans/*.md` and `.matrixx/tasks/T-*.json`.
 
-> **Count note:** 32 directories expose roughly 60 tools, because some directories register several tools (`task/` registers five, `plan/` six, `lsp/` six) and others register one. The registry is `src/plugin/tool/tool-catalog.ts`; the per-directory map is `src/tools/AGENTS.md`.
+> **Count note:** 34 directories expose roughly 60 tools, because some directories register several tools (`task/` registers five, `plan/` six, `lsp/` six) and others register one. The registry is `src/plugin/tool/tool-catalog.ts`; the per-directory map is `src/tools/AGENTS.md`.
 
 ## How registration works
 
@@ -85,6 +85,14 @@ Plan tools read and write `.matrixx/plans/*.md` and are always registered. `plan
 | `plan_list` | List plans (no args) |
 | `plan_delete` | Delete a plan |
 | `plan_tasks` | Compact task manifest for a plan: progress counts, numbered tasks, anchors |
+
+## Completion review
+
+`completion_review` evaluates or records a post-execution review of a plan at `.matrixx/plans/<planName>.md`. It is explicit-only: `/completion-review` is the only trigger (no hook or idle path invokes it).
+
+| Tool | What it does |
+|---|---|
+| `completion_review` | `action: "gather"` is read-only: validates the plan, gathers facts, evaluates the admission gate, detects missing model sections, and returns progress, admission, gathered inputs, and report paths. `action: "write"` accepts the `review-work` panel's model dimensions (2, 3, 4, 6, 8), recomputes the deterministic rubric itself, and writes `.matrixx/reviews/<planName>.md` plus a `.json` sidecar. `planName` is required (kebab-case). It reads the plan and never writes the plan file |
 
 ## Notepads
 

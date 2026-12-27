@@ -16,7 +16,7 @@ Definitions live in `src/agents/definitions/<name>.ts` (or `<name>/`), and the r
 | `keymaker` | primary | - | Autonomous deep worker for long self-directed tasks. |
 | `niobe` | primary | 0.1 | Session orchestrator. Reachable only through `/start-work`. |
 | `oracle` | all | - | Dynamic plan builder. Writes plans to `.matrixx/plans/`. |
-| `merovingian` | subagent | 0.1 | Read-only consultant for hard faults and architecture. |
+| `merovingian` | subagent | 0.1 | Read-only consultant for hard faults and architecture; Goal Verifier (seat #1) and Code Reviewer (seat #3) on the `review-work` panel. |
 | `operator` | subagent | 0.1 | Librarian. Remote repos, official docs, web research. |
 | `trinity` | subagent | 0.1 | Contextual grep. Answers "where is X?" questions. |
 | `construct` | subagent | 0.1 | Multimodal analysis of PDFs, images, and diagrams. |
@@ -100,7 +100,7 @@ Work moves through the `subagent` tool. A call returns a `sessionID` immediately
 
 **smith** reviews plans against clarity, verifiability, and completeness. It is approval-biased: it endorses a plan or rejects it with concrete gaps, with no "looks good but" middle ground.
 
-**merovingian** is the read-only consultant for hard faults and high-difficulty design. Temperature 0.1. It carries two attached skills, `market-data-robustness-review` and `resilience-failure-hunting`, and reports findings without editing anything.
+**merovingian** is the read-only consultant for hard faults and high-difficulty design. Temperature 0.1. It carries two attached skills, `market-data-robustness-review` and `resilience-failure-hunting`, and reports findings without editing anything. It also serves on the `review-work` 6-agent panel as the Goal Verifier (seat #1) and Code Reviewer (seat #3), judging goal/constraint adherence and code quality read-only.
 
 ### Research and analysis
 
