@@ -54,11 +54,26 @@ Verify with \`bun run test\` (0 failures) before reporting done.
 </TDD_Test_First>`
 
 /**
- * Code-writing categories requiring TDD enforcement (issue #127).
+ * Code-writing Mouse categories requiring TDD enforcement (issue #127).
+ * Mirrors MOUSE_SUBAGENT_CATEGORIES minus the prose-only `transmission`
+ * category. Kept as a literal (not imported from mouse-subagents.ts) to
+ * avoid an import cycle — mouse-subagents.ts imports this module.
  * Single source of truth for banner gating + fail-closed guard.
  */
+export const CODE_WRITING_CATEGORIES = [
+  "construct",
+  "source",
+  "rabbit-hole",
+  "glitch",
+  "bullet-time",
+  "blue-pill",
+  "the-one",
+] as const
+
+const CODE_WRITING_CATEGORY_SET = new Set<string>(CODE_WRITING_CATEGORIES)
+
 export function isCodeWritingCategory(category: string | undefined): boolean {
-  return category === "source"
+  return typeof category === "string" && CODE_WRITING_CATEGORY_SET.has(category)
 }
 
 const GLITCH_CATEGORY_PROMPT_APPEND = `<Category_Context>

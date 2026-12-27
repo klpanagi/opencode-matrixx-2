@@ -1,5 +1,6 @@
 import { applyModelResolution } from "../../../agents/registry/model-resolution"
 import type { MatrixxConfig } from "../../../config"
+import { isTddEnforcerEnabled, resolveSoftwareDevEnforcement } from "../../../config/schema"
 import { getAgentModelRequirements } from "../../../shared/model/model-requirements"
 import type { SubagentPolicyDeps } from "./index"
 
@@ -37,5 +38,7 @@ export function buildSubagentPolicyDeps(pluginConfig: MatrixxConfig): SubagentPo
       userDowngrades,
       defaultModelFor: (agentId: string) => defaultModelForAgent(pluginConfig, agentId),
     },
+    tddEnabled: isTddEnforcerEnabled(pluginConfig.tdd_enforcer),
+    enforcementMode: resolveSoftwareDevEnforcement(pluginConfig.softwareDevEnforcement).mode,
   }
 }

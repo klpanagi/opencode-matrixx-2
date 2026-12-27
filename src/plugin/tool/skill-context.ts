@@ -1,6 +1,7 @@
 import type { AvailableSkill } from "../../agents/shared/dynamic-agent-prompt-builder"
 import type { MatrixxConfig } from "../../config"
 import type { BrowserAutomationProvider } from "../../config/schema/browser-automation"
+import { isTddEnforcerEnabled } from "../../config/schema/tdd-enforcer"
 import { type BuiltinSkill, createBuiltinSkills } from "../../skills"
 
 export type SkillContext = {
@@ -25,7 +26,7 @@ export async function createSkillContext(args: {
   if (pluginConfig.matrixx_self_config?.enabled !== true) {
     disabledSkills.add("matrixx-self-config")
   }
-  if (!pluginConfig.tdd_enforcer?.enabled) {
+  if (!isTddEnforcerEnabled(pluginConfig.tdd_enforcer)) {
     disabledSkills.add("tdd-enforcer")
   }
 

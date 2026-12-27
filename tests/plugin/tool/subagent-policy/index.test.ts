@@ -83,7 +83,7 @@ describe("applySubagentPolicy orchestration", () => {
         agent: "mouse-source",
         description: "d",
         prompt: "do it",
-        load_skills: ["ghost-skill"],
+        load_skills: ["tdd-enforcer", "ghost-skill"],
       } as Record<string, unknown>,
     }
 

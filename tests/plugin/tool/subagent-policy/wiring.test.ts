@@ -13,6 +13,8 @@ function configWith(overrides: Record<string, unknown>): MatrixxConfig {
     categories: {
       source: { complexity_downgrades: { "1": "cheap/model", "2": "cheap/model" } },
     },
+    // Complexity-focused fixture: TDD gate behavior is covered in tdd-gate.test.ts.
+    tdd_enforcer: { enabled: false },
     ...overrides,
   } as unknown as MatrixxConfig
 }

@@ -42,9 +42,23 @@ describe("applySubagentEnforcement", () => {
     expect(args.prompt).toBe("Summarize the quarterly report highlights.")
   })
 
-  test("non-code-writing worker (mouse-construct) is untouched", () => {
+  test("code-writing worker (mouse-construct) gets enforcement prepended", () => {
     //#given
     const args: Record<string, unknown> = { agent: "mouse-construct", prompt: CODE_PROMPT }
+
+    //#when
+    const applied = applySubagentEnforcement(args, [], fakeEnforcement("<ENF/>"))
+
+    //#then
+    expect(applied).toBe(true)
+    expect(args.prompt).toBe(
+      `<system-reminder>${SOFTWARE_DEV_ENFORCEMENT_MARKER}\n<ENF/></system-reminder>\n${CODE_PROMPT}`,
+    )
+  })
+
+  test("non-code-writing worker (mouse-transmission) is untouched", () => {
+    //#given
+    const args: Record<string, unknown> = { agent: "mouse-transmission", prompt: CODE_PROMPT }
 
     //#when
     const applied = applySubagentEnforcement(args, [], fakeEnforcement("<ENF/>"))
