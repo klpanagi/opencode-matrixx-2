@@ -1,4 +1,15 @@
+import {
+  DEFAULT_DOD_COMMANDS,
+  DOD_DESCRIPTION,
+  resolveDefinitionOfDone,
+} from "../../../features/process-contract"
 import type { BuiltinSkill } from "../../loader/types"
+
+const DOD = resolveDefinitionOfDone()
+const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
+const DOD_LSP_GATE = DOD.requireLspClean
+  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
+  : "- lsp_diagnostics advisory on the generated files."
 
 export const BDD_BACKEND_SKILL_NAME = "bdd-backend"
 
@@ -50,6 +61,12 @@ bun test backend/
 \`\`\`
 If a test fails, read the failure, fix the service (or the test if the test is wrong), and re-run. Up to **3 retry attempts**. If still failing after 3 attempts, report the failure with the test output and the list of files that need attention. Do not declare success until all unit tests pass.
 
+## Verification (Definition of Done)
+After generation, verify the output against the shared definition-of-done gate:
+- Shared gate command: \`${DOD_COMMAND}\`
+- ${DOD_DESCRIPTION}
+${DOD_LSP_GATE}
+
 ## Batch Mode
 When the input is a directory or glob of .contract.json files:
 1. Expand the input into a list of contract files
@@ -70,5 +87,7 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
 }
 
 ## Git Actions (HARD RULE)
-NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control. You may only create/edit the generated files in the target output directory.`,
+**Generated demo projects** (output under a demo/out directory): NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control for demo projects. You may only create/edit the generated files in the target output directory.
+
+**Matrixx repository contributions**: follow repo law — branch from \`dev\`, open a PR targeting \`dev\` (never \`master\`), and merge with a merge commit ONLY (squash merge is disabled and forbidden). Never \`--no-verify\` and never force-push. This skill performs no git automation itself; a human or outer flow ships the branch → PR → merge.`,
 }

@@ -17,7 +17,6 @@ export const BuiltinCommandNameSchema = z.enum([
   "bdd-pipeline",
   "completion-review",
   "quality-audit",
-  "quality-assurance",
   "pickup",
   "remove-deadcode",
   "cleanup-tasks",

@@ -13,7 +13,6 @@ import { INIT_DEEP_TEMPLATE } from "./templates/init-deep"
 import { CANCEL_LOOP_TEMPLATE, MATRIX_LOOP_TEMPLATE } from "./templates/matrix-loop"
 import { PICKUP_TEMPLATE } from "./templates/pickup"
 import { PRESET_TEMPLATE } from "./templates/preset"
-import { QUALITY_ASSURANCE_TEMPLATE } from "./templates/quality-assurance"
 import { QUALITY_AUDIT_TEMPLATE } from "./templates/quality-audit"
 import { REDPILL_TEMPLATE } from "./templates/redpill"
 import { REFACTOR_TEMPLATE } from "./templates/refactor"
@@ -253,17 +252,6 @@ ${QUALITY_AUDIT_TEMPLATE}
 $ARGUMENTS
 </user-request>`,
     argumentHint: "[--scope=file|module|project] [--target=<path>]",
-  },
-  "quality-assurance": {
-    description: "(builtin) Drive quality to target grade via bounded oracle-smith-tdd loop",
-    template: `<command-instruction>
-${QUALITY_ASSURANCE_TEMPLATE}
-</command-instruction>
-
-<user-request>
-$ARGUMENTS
-</user-request>`,
-    argumentHint: "[--scope=file|module|project] [--target-grade=B] [--max-iterations=3] [--target=<path>]",
   },
   "security-audit": {
     description: "(builtin) Run a read-only scoped security audit with findings report",

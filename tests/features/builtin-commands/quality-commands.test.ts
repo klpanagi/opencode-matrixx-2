@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import { BuiltinCommandNameSchema } from "../../../src/config/schema/commands"
 import { buildBuiltinCommandEntries } from "../../../src/features/builtin-commands/commands.transform"
-import { QUALITY_ASSURANCE_TEMPLATE } from "../../../src/features/builtin-commands/templates/quality-assurance"
 import { QUALITY_AUDIT_TEMPLATE } from "../../../src/features/builtin-commands/templates/quality-audit"
+import { DEFAULT_DOD_COMMANDS, DOD_DESCRIPTION } from "../../../src/features/process-contract"
+
+const RETIRED_QUALITY_COMMAND = ["quality", "assurance"].join("-")
 
 describe("quality-audit template", () => {
   test("should export a non-empty template string", () => {
@@ -35,49 +37,48 @@ describe("quality-audit template", () => {
     expect(QUALITY_AUDIT_TEMPLATE).toContain("file or module scope")
     expect(QUALITY_AUDIT_TEMPLATE).toContain("without a target")
   })
-})
 
-describe("quality-assurance template", () => {
-  test("should export a non-empty template string", () => {
-    //#given the quality-assurance template
-    //#when we access the template
-    //#then it should be a non-empty string
-    expect(typeof QUALITY_ASSURANCE_TEMPLATE).toBe("string")
-    expect(QUALITY_ASSURANCE_TEMPLATE.length).toBeGreaterThan(0)
+  test("should use the shared definition-of-done commands and description", () => {
+    //#given the shared definition-of-done source
+    const dodCommand = DEFAULT_DOD_COMMANDS.join(" && ")
+
+    //#when we read the audit template
+    //#then it interpolates the shared gate instead of a separate command literal
+    expect(QUALITY_AUDIT_TEMPLATE).toContain(dodCommand)
+    expect(QUALITY_AUDIT_TEMPLATE).toContain(DOD_DESCRIPTION)
   })
 
-  test("should default to project scope to match the audit contract", () => {
-    //#given the audit defaults to project
-    //#when we read the assurance scope default
-    //#then assurance also defaults to project (no target-less module dead end)
-    expect(QUALITY_ASSURANCE_TEMPLATE).toContain("--scope=project")
-    expect(QUALITY_ASSURANCE_TEMPLATE).toContain("(default: project)")
-    expect(QUALITY_ASSURANCE_TEMPLATE).not.toContain("(default: module)")
+  test("should require clean lsp_diagnostics", () => {
+    //#given the shared definition-of-done LSP requirement
+    //#when we read the audit template
+    //#then clean lsp_diagnostics is part of gathering
+    expect(QUALITY_AUDIT_TEMPLATE).toContain("lsp_diagnostics")
+    expect(QUALITY_AUDIT_TEMPLATE).toContain("lsp_diagnostics clean (0 errors)")
   })
 
-  test("should state that module scope requires a target", () => {
-    //#given assurance mirrors the audit scoping rules
-    //#when we read the module scope note
-    //#then it is marked as target-requiring
-    expect(QUALITY_ASSURANCE_TEMPLATE).toContain("requires --target")
+  test("should not reference removed quality command variants", () => {
+    //#given the retired quality command was deleted with no alias
+    //#when we read the audit template
+    //#then no stale assurance-only reporting fields remain
+    expect(QUALITY_AUDIT_TEMPLATE.toLowerCase()).not.toContain("assurance")
   })
 })
 
 describe("quality command registration", () => {
-  test("should register both commands in buildBuiltinCommandEntries", () => {
+  test("should register quality-audit and not the retired command", () => {
     //#given the builtin command registry
     //#when we load all builtin commands
-    //#then both quality commands are present
+    //#then quality-audit is present and the retired id is absent
     const names = Object.keys(buildBuiltinCommandEntries())
     expect(names).toContain("quality-audit")
-    expect(names).toContain("quality-assurance")
+    expect(names).not.toContain(RETIRED_QUALITY_COMMAND)
   })
 
-  test("should accept both commands in the config disabled_commands enum", () => {
+  test("should accept quality-audit and reject the retired command in the config disabled_commands enum", () => {
     //#given the config-level BuiltinCommandNameSchema enum
     //#when we validate the quality command names
-    //#then they are accepted (so they can be listed in disabled_commands)
+    //#then only quality-audit is accepted (so it can be listed in disabled_commands)
     expect(BuiltinCommandNameSchema.safeParse("quality-audit").success).toBe(true)
-    expect(BuiltinCommandNameSchema.safeParse("quality-assurance").success).toBe(true)
+    expect(BuiltinCommandNameSchema.safeParse(RETIRED_QUALITY_COMMAND).success).toBe(false)
   })
 })
