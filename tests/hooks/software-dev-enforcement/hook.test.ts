@@ -30,7 +30,7 @@ describe("software-dev-enforcement subagent guard: orchestrator targets", () => 
     const prompt = String(output.args.prompt)
     expect(prompt).toContain("<system-reminder>")
     expect(prompt).toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
-    expect(prompt).toContain("TEAM ROLES")
+    expect(prompt).toContain("Software Development Pipeline")
     expect(prompt.endsWith("plan the work")).toBe(true)
   })
 
@@ -41,7 +41,7 @@ describe("software-dev-enforcement subagent guard: orchestrator targets", () => 
       const output = await run("subagent", { agent, prompt: "do planning" })
 
       //#then each receives the full template prepend
-      expect(String(output.args.prompt)).toContain("TEAM ROLES")
+      expect(String(output.args.prompt)).toContain("Software Development Pipeline")
     }
   })
 
@@ -55,7 +55,7 @@ describe("software-dev-enforcement subagent guard: orchestrator targets", () => 
 
     //#then only the listed agent receives the template
     expect(String(skipped.args.prompt)).toBe("plan the work")
-    expect(String(injected.args.prompt)).toContain("TEAM ROLES")
+    expect(String(injected.args.prompt)).toContain("Software Development Pipeline")
   })
 
   test("deprecated subagent_type alias no longer resolves the target", async () => {
@@ -82,7 +82,7 @@ describe("software-dev-enforcement subagent guard: executor targets", () => {
     //#then the tdd-enforcer/git-master subset is prepended, never the full template
     const prompt = String(output.args.prompt)
     expect(prompt).toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
-    expect(prompt).not.toContain("TEAM ROLES")
+    expect(prompt).not.toContain("Software Development Pipeline")
     expect(prompt.endsWith("implement the login feature with tests")).toBe(true)
   })
 
@@ -109,7 +109,7 @@ describe("software-dev-enforcement subagent guard: executor targets", () => {
     //#then the subset is prepended, never the full template
     const prompt = String(output.args.prompt)
     expect(prompt).toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
-    expect(prompt).not.toContain("TEAM ROLES")
+    expect(prompt).not.toContain("Software Development Pipeline")
   })
 
   test("sati with a non-code-writing prompt is skipped", async () => {
@@ -208,7 +208,7 @@ describe("software-dev-enforcement subagent guard: fail-closed precedence", () =
     expect(prompt).toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
     expect(prompt).toContain("disabled_skills")
     expect(prompt).toContain("software-dev")
-    expect(prompt).not.toContain("TEAM ROLES")
+    expect(prompt).not.toContain("Software Development Pipeline")
   })
 
   test("blocked subset skill on code-writing mouse appends a notice, never throws", async () => {
