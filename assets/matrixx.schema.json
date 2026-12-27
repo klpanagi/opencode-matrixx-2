@@ -4826,6 +4826,95 @@
       },
       "additionalProperties": false
     },
+    "process": {
+      "type": "object",
+      "properties": {
+        "definition_of_done": {
+          "description": "Definition-of-done verification configuration",
+          "type": "object",
+          "properties": {
+            "commands": {
+              "default": [
+                "bun run test"
+              ],
+              "description": "Single definition-of-done command list (default: [\"bun run test\"])",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "require_lsp_clean": {
+              "default": true,
+              "description": "Require clean lsp_diagnostics before completion (default: true)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "commands",
+            "require_lsp_clean"
+          ],
+          "additionalProperties": false
+        },
+        "verification_ledger": {
+          "description": "Verification ledger configuration (opt-in)",
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Enable the verification ledger (default: false, opt-in; owned by verification-layer P1)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "verify_gate": {
+          "description": "Verify gate configuration (opt-in)",
+          "type": "object",
+          "properties": {
+            "required": {
+              "default": false,
+              "description": "Require the verify gate (default: false, opt-in; owned by verification-layer P1)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "required"
+          ],
+          "additionalProperties": false
+        },
+        "strict_gates": {
+          "description": "Strict gate enforcement for planning and review",
+          "type": "object",
+          "properties": {
+            "seraph": {
+              "default": true,
+              "description": "Seraph always runs before planning (default: true)",
+              "type": "boolean"
+            },
+            "smith": {
+              "default": true,
+              "description": "Smith always runs after the plan (default: true)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "seraph",
+            "smith"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "definition_of_done",
+        "verification_ledger",
+        "verify_gate",
+        "strict_gates"
+      ],
+      "additionalProperties": false
+    },
     "post_read_injector": {
       "type": "object",
       "properties": {
