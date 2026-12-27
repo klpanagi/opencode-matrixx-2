@@ -10,6 +10,10 @@ export const securityDastSkill: BuiltinSkill = {
   description: SECURITY_DAST_SKILL_DESCRIPTION,
   template: `# Security — Dynamic Application Security Testing (DAST)
 
+> **Explicit-only / audit boundary:** live DAST runs only when the user explicitly
+> invokes this \`security-dast\` skill directly. The read-only \`security-audit\`
+> workflow performs no live network probing and never invokes \`security-dast\`.
+
 ## DAST OVERVIEW
 - **Definition**: Testing running applications for vulnerabilities at runtime.
 - **DAST vs SAST**: DAST finds runtime issues (auth bypass, CORS, header misconfig) by interacting with the application from the outside. SAST finds code-level issues (injection, XSS patterns) by analyzing source code without executing it.
