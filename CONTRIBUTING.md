@@ -170,7 +170,7 @@ bun run build:schema
 3. Re-export from `src/agents/index.ts`; add the name to `AgentName` in `src/agents/shared/types.ts`
 4. Add the name to `BuiltinAgentNameSchema` in `src/config/schema/agent-names.ts`
 5. Add the entry to `AgentOverridesSchema` in `src/config/schema/agent-overrides.ts`
-6. Add tool restrictions in `src/shared/tool/agent-tool-restrictions.ts`, model requirements in `src/shared/model/model-requirements.ts`, and the display name in `src/shared/agent/agent-display-names.ts`
+6. Add static permission rules in the agent definition (for example `denyActions([...])` from `src/shared/agent/permission-compat.ts`), model requirements in `src/shared/model/model-requirements.ts`, and the display name in `src/shared/agent/agent-display-names.ts`
 7. Run `bun run build:schema` to update the JSON schema
 
 See `src/agents/AGENTS.md` for the full checklist and factory patterns.

@@ -5,7 +5,7 @@ import { resolveEnforcementTarget } from "../../../../src/plugin/tool/subagent-p
 import {
   isSoftwareDevExecutorTarget,
   isSoftwareDevOrchestratorTarget,
-} from "../../../../src/shared/software-dev-enforcement/targets"
+} from "../../../../src/shared/software-dev-gating/targets"
 import { CODE_WRITING_CATEGORIES } from "../../../../src/shared/subagent/delegation-constants"
 
 describe("software-dev enforcement target resolution", () => {

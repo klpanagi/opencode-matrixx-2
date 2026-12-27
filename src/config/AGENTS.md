@@ -42,7 +42,7 @@ config/
 │   ├── runtime-fallback.ts
 │   ├── security.ts
 │   ├── skills.ts              # SkillsConfigSchema
-│   ├── software-dev-enforcement.ts
+│   ├── software-dev-gating.ts
 │   ├── tasks.ts
 │   ├── task.ts
 │   ├── tdd-enforcer.ts

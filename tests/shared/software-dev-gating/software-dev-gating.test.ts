@@ -6,7 +6,7 @@ import {
   isSoftwareDevOrchestratorTarget,
   resolveSoftwareDevEnforcementContent,
   softwareDevDisabledSkillError,
-} from "../../../src/shared/software-dev-enforcement"
+} from "../../../src/shared/software-dev-gating"
 
 describe("shared software-dev enforcement: orchestrator targets", () => {
   test("default orchestrator set is morpheus + niobe (case-insensitive)", () => {

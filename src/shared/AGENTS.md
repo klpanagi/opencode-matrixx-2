@@ -28,14 +28,14 @@ shared/
 ├── tool/                         # define-tool, merge-categories + helpers (7 files)
 ├── command-executor/             # Shell execution (legacy subdir, 3 files)
 ├── git-worktree/                 # Git status/diff parsing (legacy subdir, 5 files)
-├── software-dev-enforcement/     # Software-dev gating helpers (legacy subdir, 3 files)
+├── software-dev-gating/          # Software-dev gating helpers (legacy subdir, 4 files)
 └── tmux/                         # Tmux TUI integration (legacy subdir, 6 files incl. tmux-utils/)
 ```
 
  scope rule: new cross-cutting code goes in the matching scoped dir
  (`agent/`, `comment-scan/`, `compaction/`, `config/`, `io/`, `model/`, `opencode/`,
  `policy/`, `runtime/`, `session/`, `subagent/`, `text/`, `tool/`); the 4 legacy subdirs
- (`command-executor/`, `git-worktree/`, `software-dev-enforcement/`, `tmux/`, plus loose `command-executor.ts`) stay where they are for import stability. `migration/` is a normal single-file dir (`hook-names.ts`).
+ (`command-executor/`, `git-worktree/`, `software-dev-gating/`, `tmux/`, plus loose `command-executor.ts`) stay where they are for import stability. `migration/` is a normal single-file dir (`hook-names.ts`).
 
 ## MOST IMPORTED
 

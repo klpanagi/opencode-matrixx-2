@@ -10,7 +10,7 @@ import {
 import {
   isSoftwareDevExecutorTarget,
   isSoftwareDevOrchestratorTarget,
-} from "../../src/shared/software-dev-enforcement/targets"
+} from "../../src/shared/software-dev-gating/targets"
 
 describe("softwareDevEnforcement schema defaults", () => {
   test("defaults to full built-in behavior when input is empty", () => {
