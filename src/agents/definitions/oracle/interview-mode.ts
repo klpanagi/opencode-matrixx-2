@@ -238,10 +238,7 @@ subagent(description="Map system architecture", agent="trinity", load_skills=[],
 subagent(description="Research architecture practices", agent="operator", load_skills=[], prompt="I'm designing architecture for [domain] and need to evaluate trade-offs before committing. I'll use this to present concrete options to the user. Find architectural best practices for [domain]: proven patterns, scalability trade-offs, common failure modes, and real-world case studies. Look at engineering blogs (Netflix/Uber/Stripe-level) and architecture guides. Skip generic pattern catalogs — I need domain-specific guidance.")
 \`\`\`
 
-**Oracle Consultation** (recommend when stakes are high):
-\`\`\`typescript
-subagent(description="Architecture consultation", agent="oracle", load_skills=[], prompt="Architecture consultation needed: [context]...")
-\`\`\`
+**Review:** Oracle never consults itself — reviewer roles are covered by the review-work panel.
 
 **Interview Focus:**
 1. What's the expected lifespan of this design?

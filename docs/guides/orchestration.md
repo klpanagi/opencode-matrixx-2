@@ -24,14 +24,14 @@ The split keeps context small at every level. The main session holds the goal an
 
 Ask for a plan in conversation ("plan the auth migration") or ask Morpheus to route to Oracle. There is no `@plan` routing keyword. Oracle asks clarifying questions, then writes a markdown plan with numbered checkboxes to `.matrixx/plans/<name>.md`. Plan names are kebab-case; `plan_list` silently skips any other filename, so a renamed plan drops out of `/start-work` selection until it is renamed back.
 
-Before the plan drives work, Seraph runs a gap analysis on the request: hidden intentions, ambiguity, and likely failure points. After Oracle writes the plan, Smith reviews it. `plans.smith_max_review_rounds` in `matrixx.jsonc` bounds how many review rounds Oracle and Smith trade before the plan ships. Both steps are part of the default planning pipeline, not optional extras.
+Before the plan drives work, Seraph runs a gap analysis on the request: hidden intentions, ambiguity, and likely failure points. After Oracle writes the plan, Smith reviews it. `plans.smith_max_review_rounds` in `matrixx.jsonc` bounds how many review rounds Oracle and Smith trade before the plan ships. Both gates are part of the default planning pipeline, not optional extras: `process.strict_gates.seraph` and `process.strict_gates.smith` default to `true`, and setting either to `false` is an explicit recorded opt-out.
 
 ### Plan quality gates
 
 A plan is not a loose markdown file. It passes three gates before `/start-work` runs it:
 
-1. **Section contract.** Plans follow eight canonical H2 sections: TL;DR, Context, Work Objectives, Verification Strategy, Execution Strategy, TODOs, Commit Strategy, Success Criteria. Content after an `## Appendix` heading is exempt from section-ordering checks.
-2. **Contract validation.** `plan_create` and `plan_update` validate the contract and return advisory warnings. Warnings never block persistence; a hard size cap (140,000 bytes) does.
+1. **Section contract.** Plans follow ten canonical H2 sections: TL;DR, Context, Work Objectives, Global Constraints, Verification Strategy (MANDATORY), Execution Strategy, Review Focus, TODOs, Commit Strategy, Success Criteria. Content after an `## Appendix` heading is exempt from section-ordering checks.
+2. **Contract validation.** `plan_create` and `plan_update` enforce the strict contract before writing and reject violations with `{ error: "plan_contract_violation", message, errors }` without persisting (for `plan_update` the existing file stays byte-identical). `validatePlanContract` stays advisory for non-tool callers. A hard size cap (140,000 bytes) still applies.
 
 **Soft render cap.** `plan_read` returns at most 40,000 rendered bytes per call. Paginate with `offset`/`limit`, or read a single `section`, when a plan is larger.
 3. **Progress grammar.** Only column-0 checkboxes count toward progress, and numbered boxes win over plain ones when both exist. DoD items are indented so they never count.
@@ -183,7 +183,7 @@ Full command reference: [Commands](../reference/commands.md).
   },
   // Plan review rounds before Oracle and Smith agree
   "plans": {
-    "smith_max_review_rounds": 3
+    "smith_max_review_rounds": 8
   }
 }
 ```
