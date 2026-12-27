@@ -41,18 +41,6 @@ Response format:
 - Risks and mitigations (if relevant)
 </Category_Context>`
 
-export const TDD_TEST_FIRST_APPEND = `<TDD_Test_First>
-**NO IMPLEMENTATION WITHOUT A FAILING TEST FIRST.**
-
-Mandatory RED-GREEN-REFACTOR cycle:
-- RED: write a failing test first; run it and confirm it fails for the right reason.
-- GREEN: write the minimum code to make the test pass.
-- REFACTOR: clean up; tests stay green throughout.
-
-Every test uses //#given (setup), //#when (action), //#then (assert) markers.
-Verify with \`bun run test\` (0 failures) before reporting done.
-</TDD_Test_First>`
-
 /**
  * Code-writing Mouse categories requiring TDD enforcement (issue #127).
  * Mirrors MOUSE_SUBAGENT_CATEGORIES minus the prose-only `transmission`
@@ -271,17 +259,6 @@ export const CATEGORY_DESCRIPTIONS: Record<string, string> = {
   "blue-pill": "Tasks that don't fit other categories, low effort required",
   "the-one": "Tasks that don't fit other categories, high effort required",
   "transmission": "Documentation, prose, technical writing",
-}
-
-export const SHORT_CATEGORY_HINTS: Record<string, string> = {
-  "construct": "frontend/UI",
-  "source": "hard logic",
-  "rabbit-hole": "deep research",
-  "glitch": "creative",
-  "bullet-time": "trivial 1-file",
-  "blue-pill": "easy misc",
-  "the-one": "hard misc",
-  "transmission": "docs",
 }
 
 /**
@@ -601,12 +578,6 @@ export function isPlanAgent(agentName: string | undefined): boolean {
 }
 
 /**
- * Plan family: plan + oracle. Shares mutual delegation blocking and task tool permission.
- * Does NOT share system prompt (only isPlanAgent controls that).
- */
-export const PLAN_FAMILY_NAMES = ["plan", "oracle"]
-
-/**
  * Deliverable tag for plan agent results (e.g., "<plan>...</plan>").
  * Used by sync-result-fetcher to select the correct turn when a sync
  * agent produces a structured deliverable alongside intermediate output.
@@ -619,40 +590,6 @@ const PLAN_DELIVERABLE_TAG = "plan"
  */
 export function getDeliverableTag(agentName: string | undefined): string | undefined {
   if (!agentName) return undefined
-  if (isPlanAgent(agentName) || isPlanFamily(agentName)) return PLAN_DELIVERABLE_TAG
+  if (isPlanAgent(agentName)) return PLAN_DELIVERABLE_TAG
   return undefined
-}
-
-/**
- * Check if the given agent belongs to the plan family (blocking + task permission).
- */
-export function isPlanFamily(category: string): boolean
-export function isPlanFamily(category: string | undefined): boolean
-export function isPlanFamily(category: string | undefined): boolean {
-  if (!category) return false
-  const lowerCategory = category.toLowerCase().trim()
-  return PLAN_FAMILY_NAMES.some(
-    (name) => lowerCategory === name || lowerCategory.includes(name)
-  )
-}
-
-/**
- * Advisory per-category skill suggestions (non-enforcing).
- * Rendered as a hint when the caller passes no skillContent; never blocks.
- * All names must exist in BuiltinSkillNameSchema (covered by suggested-skills.test.ts).
- */
-export const CATEGORY_SUGGESTED_SKILLS: Record<string, string[]> = {
-  "construct": ["frontend-ui-ux", "frontend-a11y", "frontend-perf", "frontend-testing", "frontend-state-data", "frontend-build-tooling", "react-nextjs-patterns", "svelte-sveltekit-patterns", "playwright"],
-  "source": ["tdd-enforcer", "software-dev", "quality-gate", "systematic-debugging", "review-work", "silent-failure-detection"],
-  "rabbit-hole": ["rp-research", "systematic-debugging", "document-reader", "software-dev"],
-  "glitch": ["software-dev", "rp-research"],
-  "bullet-time": ["software-dev"],
-  "blue-pill": ["software-dev", "document-reader"],
-  "the-one": ["software-dev", "systematic-debugging", "review-work", "quality-gate"],
-  "transmission": ["software-dev", "remove-ai-slops"],
-}
-
-export function getSuggestedSkillsForCategory(category: string | undefined): string[] {
-  if (!category) return []
-  return CATEGORY_SUGGESTED_SKILLS[category] ?? []
 }

@@ -78,16 +78,8 @@ export { createToolCatalog } from "./tool-catalog"
 export { createToolDefinitionHandler, toolAuthoringEntry } from "./tool-definition"
 export { createToolExecuteAfterHandler } from "./tool-execute-after"
 export { createToolExecuteBeforeHandler } from "./tool-execute-before"
-export type {
-  ToolEditorLike,
-  ToolPermissionDecision,
-  ToolPermissionEffect,
-  ToolPolicyOptions,
-} from "./tool-policy"
 export {
-  applyDisabledToolsTransform,
   BDD_FILE_EXTENSION,
-  decideToolPermission,
   directoryHasMatch,
   isConstructAgentEnabled,
   LOOK_AT_MEDIA_EXTENSIONS,

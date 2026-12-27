@@ -1,6 +1,5 @@
 export {
   _resetRedpillStateForTesting,
-  clearRedpillState,
   disableRedpill,
   enableRedpill,
   getRedpillState,

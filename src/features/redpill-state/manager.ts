@@ -20,10 +20,6 @@ export function disableRedpill(sessionID: string): void {
   log(`[${HOOK_NAME}] Redpill disabled for session`, { sessionID })
 }
 
-export function clearRedpillState(sessionID: string): void {
-  sessionStates.delete(sessionID)
-}
-
 /** @internal */
 export function _resetRedpillStateForTesting(): void {
   sessionStates.clear()
