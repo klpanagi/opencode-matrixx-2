@@ -1,6 +1,7 @@
 /// <reference types="bun-types" />
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { serializePlanFrontMatter } from "../../../src/features/plan-contract"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 import { createPlanUpdateTool } from "../../../src/tools/plan/plan-update"
 import {
   makePlanDir,
@@ -12,7 +13,7 @@ import {
 } from "./plan-update-section-fixtures"
 
 const PLAN_REL = ".matrixx/plans/mismatch-plan.md"
-const MISMATCH_BODY = ["# Mismatch Fixture", "", "- [ ] 1. unfinished work", ""].join("\n")
+const MISMATCH_BODY = buildConformantPlan({ title: "# Mismatch Fixture", tasks: ["unfinished work"] })
 
 describe("plan_update warn-only completion mismatch (Task 6)", () => {
   let testDir: string

@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { MAX_PLAN_FILE_BYTES } from "../../../src/features/mission-state/constants"
-import { buildUnderCapBody } from "../../fixtures/plan-fixtures"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 import { serializePlanFrontMatter } from "../../../src/features/plan-contract"
 import { createPlanReadTool } from "../../../src/tools/plan/plan-read"
 import { createPlanUpdateTool } from "../../../src/tools/plan/plan-update"
@@ -67,22 +67,24 @@ describe("plan_update section guards", () => {
 
   test("a heading rename makes the old id section_not_found listing the available ids, and a listed id then succeeds", async () => {
     //#given a plan read through the id that is about to stop existing
-    const first = await readSection("commit-strategy")
+    const base = readPlan(testDir, "section-plan.md")
+    writePlan(testDir, "section-plan.md", `${base}\n## Notes\n\nMerge commit only.\n`)
+    const first = await readSection("notes")
     const { hashline } = first
     const pos = anchorIn(hashline, "Merge commit only.")
 
     //#when the heading is renamed by a whole-file replace
-    writePlan(testDir, "section-plan.md", readPlan(testDir, "section-plan.md").replace("## Commit Strategy", "## Commit Policy"))
+    writePlan(testDir, "section-plan.md", readPlan(testDir, "section-plan.md").replace("## Notes", "## Commit Policy"))
 
     //#then the stale id is refused and the message names the ids the plan now has
     const res = JSON.parse(
       await updateTool.execute(
-        { filePath: PLAN_REL, edits: [{ op: "replace", section: "commit-strategy", contentHash: first.section.contentHash, pos, lines: ["hijacked"] }] },
+        { filePath: PLAN_REL, edits: [{ op: "replace", section: "notes", contentHash: first.section.contentHash, pos, lines: ["hijacked"] }] },
         ctx,
       ),
     )
     expect(res.error).toBe("section_not_found")
-    expect(res.message).toContain("commit-strategy")
+    expect(res.message).toContain("notes")
     expect(res.availableSections).toContain("commit-policy")
     expect(res.availableSections).toContain("todos")
 
@@ -100,8 +102,11 @@ describe("plan_update section guards", () => {
 
   test("an over-cap section append returns size_exceeded and rolls the file back", async () => {
     //#given a plan sitting just under the cap
-    const under = buildUnderCapBody(64, "## Execution Strategy")
-    writePlan(testDir, "cap-plan.md", `${serializePlanFrontMatter({ status: "pending", revision: 1 })}${under}`)
+    const content = buildConformantPlan({
+      frontMatter: serializePlanFrontMatter({ status: "pending", revision: 1 }),
+      sectionBodies: { "Execution Strategy": `Strategy body.\n${"p".repeat(MAX_PLAN_FILE_BYTES - 4000)}` },
+    })
+    writePlan(testDir, "cap-plan.md", content)
     const path = planFile(testDir, "cap-plan.md")
     const beforeMd5 = md5OfFile(path)
     const read = JSON.parse(await readTool.execute({ filePath: ".matrixx/plans/cap-plan.md", section: "execution-strategy" }, ctx))

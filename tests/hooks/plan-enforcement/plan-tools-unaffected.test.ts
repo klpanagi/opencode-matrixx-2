@@ -10,6 +10,7 @@ import { createPlanDeleteTool } from "../../../src/tools/plan/plan-delete"
 import { createPlanListTool } from "../../../src/tools/plan/plan-list"
 import { createPlanReadTool } from "../../../src/tools/plan/plan-read"
 import { createPlanUpdateTool } from "../../../src/tools/plan/plan-update"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 
 /**
  * Regression suite proving the plan_* tools themselves are UNAFFECTED by the
@@ -55,7 +56,7 @@ describe("plan_* tools unaffected by enforcement", () => {
 
     //#when create
     const created = JSON.parse(
-      await createTool.execute({ filePath: ".matrixx/plans/regression-plan.md", content: "# Title\nline2\nline3\n" }, ctx),
+      await createTool.execute({ filePath: ".matrixx/plans/regression-plan.md", content: buildConformantPlan({ title: "# Title" }) }, ctx),
     )
     //#then created
     expect(created.error).toBeUndefined()
@@ -106,7 +107,7 @@ describe("plan_* tools unaffected by enforcement", () => {
     const readTool = createPlanReadTool()
     const updateTool = createPlanUpdateTool()
     const ctx = testContext(testDir)
-    await createTool.execute({ filePath: ".matrixx/plans/append-plan.md", content: "# A\n" }, ctx)
+    await createTool.execute({ filePath: ".matrixx/plans/append-plan.md", content: buildConformantPlan({ title: "# A" }) }, ctx)
 
     //#when append via hashline anchor
     const read = JSON.parse(await readTool.execute({ filePath: ".matrixx/plans/append-plan.md" }, ctx))

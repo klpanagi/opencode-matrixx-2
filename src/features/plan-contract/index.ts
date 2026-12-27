@@ -63,11 +63,14 @@ export {
 export { renderPlanSkeleton } from "./skeleton"
 
 export type {
+  PlanContractError,
+  PlanContractErrorCode,
   PlanContractResult,
+  PlanContractStrictResult,
   PlanContractWarning,
   PlanFrontMatter,
   PlanStatus,
   PlanTask,
 } from "./types"
 
-export { validatePlanContract } from "./validate"
+export { validatePlanContract, validatePlanContractStrict } from "./validate"

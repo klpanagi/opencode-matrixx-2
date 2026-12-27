@@ -11,12 +11,13 @@
  * serialization the injector would have produced, so the only byte movement in a
  * section edit is the edit itself.
  *
- * The eight H2 texts are `CANONICAL_SECTIONS` from
+ * The ten H2 texts are `CANONICAL_SECTIONS` from
  * `src/features/plan-contract/constants.ts` — read, not guessed. Note the
  * SEMICOLON in `TL;DR` and the `(MANDATORY)` suffix on
  * `Verification Strategy (MANDATORY)`.
  */
 import { serializePlanFrontMatter } from "../../../src/features/plan-contract"
+import { buildTaskBlock } from "../../fixtures/plan-contract/conformant"
 
 /** The two trailing spaces on this line are the round-trip CANARY. */
 /** `\*` below is the ESCAPED-CHARACTER canary. */
@@ -45,6 +46,9 @@ const BODY = [
   CANARY_TABLE,
   "Hard break follows.  ",
   "",
+  "## Global Constraints",
+  "Never mutate a non-target section.",
+  "",
   "## Verification Strategy (MANDATORY)",
   "Run the suite and diff the hashes.",
   "",
@@ -56,14 +60,12 @@ const BODY = [
   "Wave 1 does the read path.",
   "Wave 2 does the write path.",
   "",
+  "## Review Focus",
+  "Only the targeted section changes.",
+  "",
   "## TODOs",
-  "- [ ] 1. first task",
-  "- [x] 2. second task",
-  "",
-  "### Task Grammar",
-  "- **What to do:** read the plan, edit one section",
-  "- **Must NOT do:** edit any file under src",
-  "",
+  ...buildTaskBlock(1, "first task").split("\n"),
+  ...buildTaskBlock(2, "second task", true).split("\n"),
   "## Commit Strategy",
   "Merge commit only.",
   "",

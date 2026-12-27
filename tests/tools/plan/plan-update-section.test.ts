@@ -14,6 +14,7 @@ import {
   testContext,
   writePlan,
 } from "./plan-update-section-fixtures"
+import { buildTaskBlock } from "../../fixtures/plan-contract/conformant"
 
 const PLAN_REL = ".matrixx/plans/section-plan.md"
 
@@ -110,7 +111,7 @@ describe("plan_update section-scoped edits", () => {
     //#when a prepend with no pos is submitted against the section id
     const res = JSON.parse(
       await updateTool.execute(
-        { filePath: PLAN_REL, edits: [{ op: "prepend", section: "todos", contentHash: hash, lines: ["- [ ] 0. injected task"] }] },
+        { filePath: PLAN_REL, edits: [{ op: "prepend", section: "todos", contentHash: hash, lines: buildTaskBlock(0, "injected task").split("\n") }] },
         ctx,
       ),
     )

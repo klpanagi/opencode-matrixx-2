@@ -61,3 +61,31 @@ export interface PlanFrontMatter {
   /** Task ids blocked by this plan. */
   blockedBy?: string[]
 }
+
+/** Machine-readable fatal violation code from strict plan-contract validation. */
+export type PlanContractErrorCode =
+  | "empty_plan"
+  | "plan_too_large"
+  | "missing_section"
+  | "section_out_of_order"
+  | "empty_section"
+  | "missing_subfield"
+  | "no_numbered_tasks"
+
+/** Fatal contract violation emitted by strict validation. */
+export interface PlanContractError {
+  /** Machine-readable error code. */
+  code: PlanContractErrorCode
+  /** Human-readable explanation. */
+  message: string
+  /** 1-based line the error refers to, when known. */
+  line?: number
+}
+
+/** Outcome of strict plan-contract validation. */
+export interface PlanContractStrictResult {
+  /** True when no fatal violations were produced. */
+  ok: boolean
+  /** Fatal contract violations; empty when `ok` is true. */
+  errors: PlanContractError[]
+}

@@ -5,11 +5,12 @@ import type { MatrixxToolContext } from "../../../src/shared/tool/define-tool"
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parsePlanFrontMatter } from "../../../src/features/plan-contract"
+import { parsePlanFrontMatter, serializePlanFrontMatter } from "../../../src/features/plan-contract"
 import { MAX_PLAN_FILE_BYTES } from "../../../src/tools/plan/constants"
 import { createPlanCreateTool } from "../../../src/tools/plan/plan-create"
 import { createPlanReadTool } from "../../../src/tools/plan/plan-read"
 import { createPlanUpdateTool } from "../../../src/tools/plan/plan-update"
+import { buildConformantPlan } from "../../fixtures/plan-contract/conformant"
 
 const TEST_ABORT = new AbortController()
 
@@ -62,10 +63,12 @@ describe("plan_update contract validation + write guards", () => {
     return row.split("|")[0] as string
   }
 
-  test("surfaces contract warnings after a valid edit (WARN-first, non-blocking)", async () => {
-    //#given a plan whose first line is a canonical section heading
-    const content = ["## TL;DR", "summary", "", "## Context", "", "- [ ] 1. Do thing", ""].join("\n")
+  test("rejects an edit that introduces contract drift with plan_contract_violation and leaves the file byte-identical", async () => {
+    //#given a strict-conformant plan
+    const content = buildConformantPlan({ title: "# Warn Plan" })
     await createTool.execute({ filePath: ".matrixx/plans/warn-plan.md", content }, ctx)
+    const target = planPath(testDir, "warn-plan.md")
+    const before = readFileSync(target, "utf-8")
     const anchor = await anchorFor("warn-plan.md", "## TL;DR")
 
     //#when the canonical heading is replaced with a plain line
@@ -76,20 +79,17 @@ describe("plan_update contract validation + write guards", () => {
       ),
     )
 
-    //#then the edit still succeeds and the drift is reported as a warning
-    expect(res.success).toBe(true)
-    expect(res.error).toBeUndefined()
-    expect(Array.isArray(res.warnings)).toBe(true)
-    const missing = (res.warnings as Array<{ code: string; message: string }>).find((w) => w.code === "missing_section")
-    expect(missing).toBeDefined()
-    expect(missing?.message).toContain("TL;DR")
-    //#and the edit is persisted
-    expect(readFileSync(planPath(testDir, "warn-plan.md"), "utf-8")).toContain("TLDR removed")
+    //#then the strict contract rejects it and the bytes stay unchanged
+    expect(res.success).toBeUndefined()
+    expect(res.error).toBe("plan_contract_violation")
+    expect(Array.isArray(res.errors)).toBe(true)
+    expect(res.errors.some((e: { code: string; message: string }) => e.code === "missing_section" && e.message.includes("TL;DR"))).toBe(true)
+    expect(readFileSync(target, "utf-8")).toBe(before)
   })
 
   test("rejects an oversize edit with size_exceeded and leaves the file unchanged", async () => {
     //#given a small plan and its exact pre-edit bytes
-    await createTool.execute({ filePath: ".matrixx/plans/cap-plan.md", content: "# Title\nline2\n" }, ctx)
+    await createTool.execute({ filePath: ".matrixx/plans/cap-plan.md", content: buildConformantPlan({ title: "# Title" }) }, ctx)
     const target = planPath(testDir, "cap-plan.md")
     const before = readFileSync(target, "utf-8")
     const beforeSize = statSync(target).size
@@ -117,7 +117,7 @@ describe("plan_update contract validation + write guards", () => {
 
   test("enforces the byte cap for multibyte content (char count under cap, byte count over)", async () => {
     //#given a small plan and its exact pre-edit bytes
-    await createTool.execute({ filePath: ".matrixx/plans/byte-cap-plan.md", content: "# Title\nline2\n" }, ctx)
+    await createTool.execute({ filePath: ".matrixx/plans/byte-cap-plan.md", content: buildConformantPlan({ title: "# Title" }) }, ctx)
     const target = planPath(testDir, "byte-cap-plan.md")
     const before = readFileSync(target, "utf-8")
     const beforeSize = statSync(target).size
@@ -140,7 +140,7 @@ describe("plan_update contract validation + write guards", () => {
 
   test("injects front-matter once on the first edit and not again (idempotent)", async () => {
     //#given a plan without front-matter
-    await createTool.execute({ filePath: ".matrixx/plans/fm-plan.md", content: "# Title\nline2\nline3\n" }, ctx)
+    await createTool.execute({ filePath: ".matrixx/plans/fm-plan.md", content: buildConformantPlan({ title: "# Title" }) }, ctx)
     const target = planPath(testDir, "fm-plan.md")
     expect(parsePlanFrontMatter(readFileSync(target, "utf-8"))).toBeNull()
 
@@ -201,8 +201,16 @@ describe("plan_update status-transition enforcement", () => {
     }
   })
 
-  function statusPlan(status: string, body = "- [ ] 1. Do the thing"): string {
-    return `---\nstatus: ${status}\nrevision: 1\n---\n# Plan\n\n${body}\n`
+  function statusPlan(status: "pending" | "in_progress" | "completed", body = "- [ ] 1. Do the thing"): string {
+    const checked = body.includes("[x]")
+    const notes = body.includes("Notes here") ? "Notes here" : "Body content."
+    const content = buildConformantPlan({
+      title: "# Plan",
+      frontMatter: serializePlanFrontMatter({ status, revision: 1 }),
+      sectionBodies: { Context: notes },
+      tasks: ["Do the thing"],
+    })
+    return checked ? content.replace("- [ ] 1. Do the thing", "- [x] 1. Do the thing") : content
   }
 
   async function statusAnchor2(fileName: string): Promise<string> {
@@ -299,7 +307,7 @@ describe("plan_update status-transition enforcement", () => {
 
   test("file with no front-matter plus completed edit is allowed", async () => {
     //#given a plan file without front-matter
-    await createTool2.execute({ filePath: ".matrixx/plans/nofm-plan.md", content: "# Title\nline2\n" }, ctx2)
+    await createTool2.execute({ filePath: ".matrixx/plans/nofm-plan.md", content: buildConformantPlan({ title: "# Title" }) }, ctx2)
 
     //#when an edit prepends a completed front-matter block (pending -> completed)
     const res = JSON.parse(
