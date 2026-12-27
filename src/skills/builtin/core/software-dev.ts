@@ -74,18 +74,18 @@ const STAGE_DETAILS_BY_STAGE: Record<ProcessStage, string> = {
 - [ ] plan_create plan written with Consumes/Produces interfaces
 - [ ] Smith review absorbed; blocking issues resolved`,
 
-  execute: `**Worktree-first** — create an isolated worktree and run execute + verify there (see WORKTREE-FIRST below). **TDD (tdd-enforcer)** — for each file in dependency order, write the test FIRST (RED), then minimum code (GREEN), then refactor.
+  execute: `**Worktree-first** — create an isolated worktree and run execute + verify there (see WORKTREE-FIRST below). **TDD (tdd-enforcer)** — for each file in dependency order, follow the canonical tdd-enforcer cycle (tdd-enforcer is the single vocabulary owner; test first, then minimum code, then the remaining tdd-enforcer stages).
 
 \`\`\`
 subagent(
   agent="mouse-source",
   load_skills=["git-master", "tdd-enforcer"],
   description="Implement {FEATURE}",
-  prompt="Implement from plan:\\n{PLAN}\\n\\nFile: {PATH}\\n\\nFollow tdd-enforcer: write test FIRST (RED), then minimum code (GREEN), then refactor. Tests live under tests/** mirroring src/**; never in src/.")
+  prompt="Implement from plan:\\n{PLAN}\\n\\nFile: {PATH}\\n\\nFollow tdd-enforcer: canonical TDD cycle (test first, minimum code, then tdd-enforcer's remaining stages). Tests live under tests/** mirroring src/**; never in src/.")
 \`\`\`
 
 **Exit criteria:**
-- [ ] Tests written BEFORE implementation (RED → GREEN → REFACTOR)
+- [ ] Tests written BEFORE implementation (tdd-enforcer canonical cycle complete)
 - [ ] All code implemented in the worktree
 - [ ] \`bun run test\` — 0 failures`,
 

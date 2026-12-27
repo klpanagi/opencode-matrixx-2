@@ -195,6 +195,7 @@ reimplement the security workflow here, and never double-report severity.
 - Never publish or install dependencies (npm/bun/yarn publish, npm install, bun add, pip install, cargo install).
 - Missing tool means blocked plus one install hint, never a silent skip.
 - Hunter and verifier are different passes; self-approval is not validation.
+- Canonical TDD vocabulary lives in the \`tdd-enforcer\` skill; S3/S7 reproducers and properties follow it — there is no separate cycle.
 
 ---
 

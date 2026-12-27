@@ -81,6 +81,10 @@ biome.json, bunfig.toml, new dependencies, source outside the fix worktree, and 
 under .matrixx/bugs/<run-N>/ except fixes/. Exactly one new tests/<mirrored>-regression.test.ts
 is allowed (the regression-test rule), and it must fail on the pristine checkout.
 
+The regression test follows the canonical \`tdd-enforcer\` vocabulary: RED first (the failing test
+exists before the patch), then GREEN with the minimal patch, and the tdd-enforcer skill owns the
+rest of the cycle. There is no separate cycle here.
+
 ## GATES G1-G5
 
 | Gate | Pass criterion | Command |

@@ -3,7 +3,7 @@ import type { BuiltinSkill } from "../../loader/types"
 const TDD_ENFORCER_SKILL_NAME = "tdd-enforcer"
 
 const TDD_ENFORCER_SKILL_DESCRIPTION =
-  "Use when writing tests, enforcing TDD, or running bun test suites — test-driven development with RED-GREEN-REFACTOR cycle, mandatory test-first for fixes/features/refactors, BDD comment patterns, unit vs integration test strategy, and evidence requirements. Related: quality-gate, frontend-testing."
+  "Use when writing tests, enforcing TDD, or running bun test suites — test-driven development with RED → GREEN → SURFACE → REFACTOR → REGRESSION cycle, mandatory test-first for fixes/features/refactors, BDD comment patterns, unit vs integration test strategy, and evidence requirements. Related: quality-gate, frontend-testing."
 
 export const tddEnforcerSkill: BuiltinSkill = {
   name: TDD_ENFORCER_SKILL_NAME,
@@ -30,13 +30,19 @@ This is not a suggestion. This is a hard constraint.
 
 ---
 
-## RED-GREEN-REFACTOR CYCLE (MANDATORY FOR EVERY CHANGE)
+## CANONICAL TDD CYCLE (MANDATORY FOR EVERY CHANGE)
 
-\`\`\`
-RED   → Write a test. Run it. It MUST fail (for the right reason).
-GREEN → Write minimum code to make that test pass. No more.
-REFACTOR → Clean up code. Tests MUST stay green throughout.
-\`\`\`
+\`RED → GREEN → SURFACE → REFACTOR → REGRESSION\`
+
+| Stage | Meaning |
+|-------|---------|
+| RED | Write the failing test first. Run it. It MUST fail (for the right reason). |
+| GREEN | Write minimum code to make that test pass. No more. |
+| SURFACE | Surface and strengthen the test — assert the real behavior and edge cases, and check the spec is what you meant. |
+| REFACTOR | Clean up code with tests green. Tests MUST stay green throughout. |
+| REGRESSION | Re-run the full suite and verify nothing else broke. |
+
+**Legacy alias:** the older \`RED-GREEN-REFACTOR\` wording is a legacy alias for this 5-stage cycle — RED, GREEN, and REFACTOR map to the same stages, and the canonical cycle is now \`RED → GREEN → SURFACE → REFACTOR → REGRESSION\`.
 
 **MANDATORY SELF-CHECK before each phase transition:**
 
@@ -45,8 +51,16 @@ Before GREEN:
   "Does my test fail with the expected error? (not a compile error)"
   IF NO → Fix the test. Do not proceed.
 
+Before SURFACE:
+  "Does the minimum code make my test pass?"
+  IF NO → Fix the implementation. Do not proceed.
+
 Before REFACTOR:
-  "Does bun run test pass with 0 failures?"
+  "Have I surfaced the real behavior and edge cases, and confirmed the spec is what I meant?"
+  IF NO → Strengthen the test. Do not proceed.
+
+Before REGRESSION:
+  "Does bun run test pass with 0 failures across the full suite?"
   IF NO → Fix the implementation. Do not proceed.
 
 Before marking task DONE:
@@ -144,8 +158,10 @@ describe("createMyThing", () => {
 ### Bug Fix
 1. **RED**: Write a test that fails because of the bug. The failure message must describe the bug.
 2. **GREEN**: Apply the minimal fix. Test now passes.
-3. **VERIFY**: Run full suite — no regressions.
-4. The regression test stays in the suite forever. It is the bug's tombstone.
+3. **SURFACE**: Assert the real behavior and edge cases around the fix; confirm the spec is what you meant.
+4. **REFACTOR**: Clean up code with tests green.
+5. **REGRESSION**: Re-run the full suite — no regressions.
+6. The regression test stays in the suite forever. It is the bug's tombstone.
 
 \`\`\`typescript
 // Example: bug was "returns undefined when key is missing"
@@ -201,7 +217,7 @@ test("hook injects PAGER when a git command is detected", async () => {
 
 ### Refactoring
 1. Confirm existing test coverage before touching anything
-2. If coverage is thin → **write tests first**, then refactor (RED-GREEN-REFACTOR still applies)
+2. If coverage is thin → **write tests first**, then refactor (the canonical tdd-enforcer cycle still applies)
 3. Run \`bun run test\` after EACH refactoring step — not just at the end
 4. Refactoring is complete only when: same behavior, tests pass, code is cleaner
 

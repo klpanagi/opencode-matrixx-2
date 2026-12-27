@@ -35,7 +35,7 @@ Write the smallest failing test (or script) that exhibits the bug deterministica
 
 - The failure must describe the bug, not a compile error or environment issue.
 - If you cannot reproduce it, you do not understand it — stop and gather more evidence.
-- This failing test is the RED phase of RED-GREEN-REFACTOR (see software-dev BUILD).
+- This failing test is the RED stage of the canonical \`tdd-enforcer\` cycle (REPRODUCE → RED; see tdd-enforcer and software-dev BUILD).
 
 **Exit criterion:** a failing test whose output names the defect.
 
@@ -99,14 +99,16 @@ This section resolves the stale co-located wording still present in older skill 
 
 ## ALIGNMENT WITH software-dev BUILD (NO CONTRADICTION)
 
-This skill is the debugging front-end to the software-dev BUILD phase, not an alternative to it:
+This skill is the debugging front-end to the software-dev BUILD phase, not an alternative to it. The canonical TDD vocabulary is owned by the \`tdd-enforcer\` skill (RED, GREEN, SURFACE, REFACTOR, REGRESSION):
 
-- REPRODUCE here **is** the RED step of RED-GREEN-REFACTOR: a failing test written before the fix.
-- The fix step here **is** the GREEN step: minimum code that makes the reproduction pass, no more.
-- Post-fix cleanup follows REFACTOR with the suite green throughout.
+- REPRODUCE → RED: a failing test written before the fix.
+- Fix → GREEN: minimum code that makes the reproduction pass, no more.
+- Cleanup → REFACTOR: post-fix cleanup with the suite green throughout.
+- Full suite → REGRESSION: re-run the full suite and verify nothing else broke.
+- SURFACE (between GREEN and REFACTOR): strengthen the test to assert the real behavior and edge cases, and confirm the spec is what you meant.
 - Phase-1 (this gate) precedes BUILD work: root cause proven first, then BUILD proceeds on confirmed ground.
 
-Wherever this skill and software-dev BUILD overlap, RED-GREEN-REFACTOR governs.
+Wherever this skill and software-dev BUILD overlap, the \`tdd-enforcer\` canonical cycle governs.
 
 ---
 
