@@ -1,4 +1,15 @@
+import {
+  DEFAULT_DOD_COMMANDS,
+  DOD_DESCRIPTION,
+  resolveDefinitionOfDone,
+} from "../../../features/process-contract"
 import type { BuiltinSkill } from "../../loader/types"
+
+const DOD = resolveDefinitionOfDone()
+const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
+const DOD_LSP_GATE = DOD.requireLspClean
+  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
+  : "- lsp_diagnostics advisory on the generated files."
 
 export const BDD_CONTRACT_SKILL_NAME = "bdd-contract"
 
@@ -78,6 +89,17 @@ When the input is a directory or glob of .feature files:
 2. For each .feature file, run the deterministic tools (\`bdd_parse_gherkin\` + \`bdd_create_contract\`) in a loop — the contract phase needs no LLM
 3. Report a summary (count, paths, any failures) in a single message
 
+## Test Placement
+Co-located test files are for generated demo projects only. When contributing to the Matrixx repo itself, tests live under \`tests/\` mirroring the \`src/\` path -- \`src/**/*.test.ts\` is never discovered by CI.
+
+## Verification (Definition of Done)
+After contract generation, verify the output against the shared definition-of-done gate:
+- Shared gate command: \`${DOD_COMMAND}\`
+- ${DOD_DESCRIPTION}
+${DOD_LSP_GATE}
+
 ## Git Actions (HARD RULE)
-NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control. You may only create/edit the generated contract JSON.`,
+**Generated demo projects** (output under a demo/out directory): NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control for demo projects. You may only create/edit the generated contract JSON.
+
+**Matrixx repository contributions**: follow repo law — branch from \`dev\`, open a PR targeting \`dev\` (never \`master\`), and merge with a merge commit ONLY (squash merge is disabled and forbidden). Never \`--no-verify\` and never force-push. This skill performs no git automation itself; a human or outer flow ships the branch → PR → merge.`,
 }

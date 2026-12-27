@@ -1,4 +1,15 @@
+import {
+  DEFAULT_DOD_COMMANDS,
+  DOD_DESCRIPTION,
+  resolveDefinitionOfDone,
+} from "../../../features/process-contract"
 import type { BuiltinSkill } from "../../loader/types"
+
+const DOD = resolveDefinitionOfDone()
+const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
+const DOD_LSP_GATE = DOD.requireLspClean
+  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
+  : "- lsp_diagnostics advisory on the generated files."
 
 export const BDD_TESTS_SKILL_NAME = "bdd-tests"
 
@@ -94,6 +105,17 @@ When the bdd-tests input is a directory or a glob of multiple contracts (not a s
 - **\`<input-dir>/run-tests.sh\`** -- iterates every immediate subdirectory of \`<input-dir>\` that has a \`run-tests.sh\`, invokes each in sequence, and prints a \`N passed, M failed\` summary at the end. A failure in one feature MUST NOT abort the loop. The parent reads the same env vars as the per-feature runner (\`BDD_FEATURE\` to filter to a single subdir, \`BDD_ARGS\` to forward extra cucumber args). Implementation: \`set -uo pipefail\` (NOT \`-e\` so one bad feature does not stop the rest), \`shopt -s nullglob\`, \`[[ ! -f "$runner" ]] && continue\` to skip subdirs without a generated runner. Make the file executable.
 
 
+## Test Placement
+Co-located test files are for generated demo projects only. When contributing to the Matrixx repo itself, tests live under \`tests/\` mirroring the \`src/\` path -- \`src/**/*.test.ts\` is never discovered by CI.
+
+## Verification (Definition of Done)
+After generation, verify the output against the shared definition-of-done gate:
+- Shared gate command: \`${DOD_COMMAND}\`
+- ${DOD_DESCRIPTION}
+${DOD_LSP_GATE}
+
 ## Git Actions (HARD RULE)
-NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control. You may only create/edit the generated files in the target output directory.`,
+**Generated demo projects** (output under a demo/out directory): NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control for demo projects. You may only create/edit the generated files in the target output directory.
+
+**Matrixx repository contributions**: follow repo law — branch from \`dev\`, open a PR targeting \`dev\` (never \`master\`), and merge with a merge commit ONLY (squash merge is disabled and forbidden). Never \`--no-verify\` and never force-push. This skill performs no git automation itself; a human or outer flow ships the branch → PR → merge.`,
 }

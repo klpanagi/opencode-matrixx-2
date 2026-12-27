@@ -1,3 +1,15 @@
+import {
+  DEFAULT_DOD_COMMANDS,
+  DOD_DESCRIPTION,
+  resolveDefinitionOfDone,
+} from "../../process-contract"
+
+const DOD = resolveDefinitionOfDone()
+const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
+const DOD_LSP_GATE = DOD.requireLspClean
+  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
+  : "- lsp_diagnostics advisory on the generated files."
+
 export const BDD_PIPELINE_TEMPLATE = `# /bdd-pipeline
 
 Full BDD pipeline: parse one or more .feature files, generate a Contract, run
@@ -39,5 +51,20 @@ Examples:
 3. Do NOT spawn subagents, parse .feature files, generate components, or write
    ANALYSIS.md yourself — the tool does all of that.
 
-4. Do NOT run any git commands (commit, add, push, rebase, etc.).
+4. Verify the generated output against the shared definition-of-done gate:
+   - Shared gate command: \`${DOD_COMMAND}\`
+   - ${DOD_DESCRIPTION}
+   ${DOD_LSP_GATE}
+
+5. Git scope depends on the target project:
+
+   - **Generated demo projects** (output under a demo/out directory):
+     NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`,
+     \`git reset\`, \`git tag\`, or any other git command. The pipeline runner is
+     responsible for version control for demo projects.
+   - **Matrixx repository contributions**: follow repo law — branch from \`dev\`,
+     open a PR targeting \`dev\` (never \`master\`), and merge with a merge commit ONLY
+     (squash merge is disabled and forbidden). Never \`--no-verify\` and
+     never force-push. The pipeline performs no git automation itself; a
+     human or outer flow ships the branch → PR → merge.
 `

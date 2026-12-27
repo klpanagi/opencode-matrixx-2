@@ -234,13 +234,18 @@ Treat scenario output like test output: paste the command and the observed resul
 
 ### Verification after a run
 
+BDD output is verified with the shared definition-of-done gate (default command `bun run test`, the same source as `quality-gate` and `/quality-audit`) plus `lsp_diagnostics` clean (0 errors):
+
 ```bash
 npx cucumber-js        # run the generated E2E tests
+bun run test           # shared definition-of-done gate (default)
 bun run typecheck      # typecheck generated code
 bun run lint           # lint generated code
 ```
 
 `@cucumber/gherkin` ships with the plugin. `@cucumber/cucumber` and `@playwright/test` are installed per project; Matrixx never auto-installs test runners.
+
+**Repo law and test placement.** Generated demo projects never run git commands — the pipeline runner owns version control for demos. Matrixx repository contributions branch from `dev`, open a PR targeting `dev` (never `master`), and merge with a merge commit only (squash merge is disabled and forbidden); never `--no-verify`, never force-push. The pipeline performs no git automation itself. Co-located `*.test.ts(x)` files are for generated demo projects only; Matrixx repo tests live under `tests/` mirroring `src/`, and `src/**/*.test.ts(x)` is never discovered by CI.
 
 ### Where things live
 
