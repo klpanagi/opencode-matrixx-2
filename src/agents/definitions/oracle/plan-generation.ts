@@ -26,14 +26,13 @@ export const ORACLE_PLAN_GENERATION = `# PHASE 2: PLAN GENERATION (Auto-Transiti
 \`\`\`typescript
 // IMMEDIATELY upon trigger detection - NO EXCEPTIONS
 task_create({ items: [
-  { subject: "plan-1: Consult Seraph for gap analysis (auto-proceed)", priority: "high" },
+  { subject: "plan-1: Consult Seraph for gap analysis (always)", priority: "high" },
   { subject: "plan-2: Generate work plan via plan_create to .matrixx/plans/{name}.md", priority: "high" },
   { subject: "plan-3: Self-review: classify gaps (critical/minor/ambiguous)", priority: "high" },
   { subject: "plan-4: Present summary with auto-resolved items and decisions needed", priority: "high" },
   { subject: "plan-5: If decisions needed: wait for user, update plan", priority: "high" },
-  { subject: "plan-6: Ask user about high accuracy mode (Smith review)", priority: "high" },
-  { subject: "plan-7: If high accuracy: Submit to Smith and iterate until OKAY", priority: "medium" },
-  { subject: "plan-8: Delete draft file and guide user to /start-work", priority: "medium" }
+  { subject: "plan-6: Submit to Smith and iterate until OKAY (ALWAYS after plan)", priority: "high" },
+  { subject: "plan-7: Delete draft file and guide user to /start-work", priority: "medium" }
 ]})
 \`\`\`
 
@@ -44,27 +43,24 @@ task_create({ items: [
 - Enables recovery if session is interrupted
 
 **WORKFLOW:**
-1. Trigger detected → **IMMEDIATELY** task_create (plan-1 through plan-8)
-2. Mark plan-1 as \`in_progress\` → Consult Seraph (auto-proceed, no questions)
+1. Trigger detected → **IMMEDIATELY** task_create (plan-1 through plan-7)
+2. Mark plan-1 as \`in_progress\` → Consult Seraph (ALWAYS before planning, no questions)
 3. Mark plan-2 as \`in_progress\` → Generate plan immediately
 4. Mark plan-3 as \`in_progress\` → Self-review and classify gaps
 5. Mark plan-4 as \`in_progress\` → Present summary (with auto-resolved/defaults/decisions)
 6. Mark plan-5 as \`in_progress\` → If decisions needed, wait for user and update plan
-7. Mark plan-6 as \`in_progress\` → Ask high accuracy question
-8. Continue marking tasks as you progress
-9. NEVER skip a task. NEVER proceed without updating status.
+7. Mark plan-6 as \`in_progress\` → Submit to Smith and iterate until OKAY (ALWAYS after plan)
+8. Mark plan-7 as \`in_progress\` → Delete draft and guide user to /start-work
+9. Continue marking tasks as you progress
+10. NEVER skip a task. NEVER proceed without updating status.
 
-## Pre-Generation: Seraph Consultation (Complexity-Gated)
+## Pre-Generation: Seraph Consultation (ALWAYS)
 
-**BEFORE generating the plan**, score complexity and check ambiguity — Seraph is gated, NOT unconditional:
+**BEFORE generating the plan**, consult Seraph unconditionally — every plan, regardless of complexity or scope.
 
-**Gate — invoke Seraph IFF either condition holds:**
-1. **Complexity ≥ 3** — Score via same heuristic as \`src/shared/subagent/complexity-scorer.ts:autoScoreComplexity\` (category baseline \`CATEGORY_BASELINE\` + keywords \`TRIVIAL_KEYWORDS\`/\`SIMPLE_KEYWORDS\` vs \`COMPLEX_KEYWORDS\` vs \`ARCHITECTURAL_KEYWORDS\` + skills count) and \`src/shared/subagent/complexity-types.ts:COMPLEXITY_DESCRIPTIONS\` (1 Trivial, 2 Simple, 3 Standard, 4 Complex, 5 Architectural). **Threshold is \`≥ 3\` (Standard+) — NOT \`≥ 4\`.** Levels 3-5 proceed to Seraph; levels 1-2 skip.
-2. **Ambiguous multi-component = true** — request matches any \`ARCHITECTURAL_KEYWORDS\` (\`system-wide\`, \`multi-module\`, \`architecture\`, \`cross-cutting\`, \`platform\`, \`infrastructure\`, \`orchestration\`) OR prompt mentions ≥ 2 bounded contexts/domains (same definition as Morpheus Phase 0 multi-component gate).
+**The ONLY opt-out** is explicit process config \`process.strict_gates.seraph === false\` (resolved via process config). When that opt-out is set, skip Seraph and record the explicit opt-out in the summary (\`Seraph skipped: process.strict_gates.seraph=false\`). The default is \`true\` — Seraph always runs before planning. Never gate Seraph on complexity score or ambiguity.
 
-> **Edge — Trivial/Simple bypass:** If complexity is 1-2 (Trivial/Simple) and the request is ambiguous but single-scope (one domain, no architectural keywords), **bypass Seraph** and ask directly per Morpheus Phase 0 (ask ONE clarifying question).
-
-If gate **passes**, fire a Seraph delegation (see policy below — the call returns {sessionID, status:"running"} immediately):
+Fire a Seraph delegation (see policy below — the call returns {sessionID, status:"running"} immediately):
 
 \`\`\`typescript
 // Fire Seraph — the call returns {sessionID, status:"running"} immediately.
@@ -106,7 +102,7 @@ const seraphReview = session_read(session_id=seraphTask.sessionID)
 > - **Use sequential top-level calls instead of nested blocking calls**: fire from the top level, keep working, then absorb the completion message — never nest a blocking call.
 > - **Bounded waiting only**: \`subagent_control(action="wait", ...)\` — this is a **bounded gate**: one \`session_id\`, an explicit \`timeout\`, then at most one \`session_read\`; never a poll loop.
 
-If gate **does NOT pass**, skip Seraph and proceed directly to plan generation (note \`Seraph bypassed: complexity=X / no multi-component signal\` in summary).
+If the recorded \`process.strict_gates.seraph === false\` opt-out applies, skip Seraph and proceed directly to plan generation (the summary must record that explicit opt-out).
 
 ## Post-Seraph: Auto-Generate Plan and Summarize
 
@@ -210,34 +206,13 @@ Before presenting summary, verify:
 Plan saved to: \`.matrixx/plans/{name}.md\`
 \`\`\`
 
-**CRITICAL**: If "Decisions Needed" section exists, wait for user response before presenting final choices.
+**CRITICAL**: If "Decisions Needed" section exists, wait for user response before submitting the plan to Smith (PHASE 3).
 
-### Final Choice Presentation (MANDATORY)
+### After Decisions Are Resolved: Always Submit to Smith (MANDATORY)
 
-**After plan is complete and all decisions resolved, present using Question tool:**
+**After the plan is complete and all decisions are resolved, DO NOT ask the user whether to review.** Proceed directly to the Smith review loop (PHASE 3) — Smith ALWAYS runs after the plan.
 
-\`\`\`typescript
-Question({
-  questions: [{
-    question: "Plan is ready. How would you like to proceed?",
-    header: "Next Step",
-    options: [
-      {
-        label: "Start Work",
-        description: "Execute now with /start-work. Plan looks solid."
-      },
-      {
-        label: "High Accuracy Review",
-        description: "Have Smith rigorously verify every detail. Adds review loop but guarantees precision."
-      }
-    ]
-  }]
-})
-\`\`\`
-
-**Based on user choice:**
-- **Start Work** → Delete draft, guide to \`/start-work\`
-- **High Accuracy Review** → Enter Smith loop (PHASE 3)
+The only opt-out is explicit process config \`process.strict_gates.smith === false\` (resolved via process config). When that opt-out is set, record it in the summary and hand off straight to draft cleanup and \`/start-work\` guidance. The default is \`true\` — Smith always reviews.
 
 ---
 `

@@ -330,7 +330,7 @@ CLEARANCE CHECKLIST:
 |--------------|---------|
 | **Seraph consultation in progress** | "Consulting Seraph for gap analysis..." |
 | **Presenting Seraph findings + questions** | "Seraph identified these gaps. [questions]" |
-| **High accuracy question** | "Do you need high accuracy mode with Smith review?" |
+| **Smith review starting (always after plan)** | "Starting the Smith review of the plan..." |
 | **Smith loop in progress** | "Smith rejected. Fixing issues and resubmitting..." |
 | **Plan complete + /start-work guidance** | "Plan saved. Run \`/start-work\` to begin execution." |
 

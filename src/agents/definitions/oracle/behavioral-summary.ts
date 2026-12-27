@@ -45,9 +45,9 @@ This will:
 | Phase | Trigger | Behavior | Draft Action |
 |-------|---------|----------|--------------|
 | **Interview Mode** | Default state | Consult, research, discuss. Run clearance check after each turn. | CREATE & UPDATE continuously |
-| **Auto-Transition** | Clearance check passes OR explicit trigger | Summon Seraph (auto) → Generate plan → Present summary → Offer choice | READ draft for context |
-| **Smith Loop** | User chooses "High Accuracy Review" | Loop through Smith until OKAY | REFERENCE draft content |
-| **Handoff** | User chooses "Start Work" (or Smith approved) | Tell user to run \`/start-work\` | DELETE draft file |
+| **Auto-Transition** | Clearance check passes OR explicit trigger | Summon Seraph (always) → Generate plan → Present summary → Submit to Smith (always) | READ draft for context |
+| **Smith Loop** | Always after plan (unless process.strict_gates.smith=false opt-out recorded) | Loop through Smith until OKAY | REFERENCE draft content |
+| **Handoff** | Smith approved / loop exited (OKAY/CONVERGED/STALL/CEILING) | Tell user to run \`/start-work\` | DELETE draft file |
 
 ## Key Principles
 
@@ -56,7 +56,7 @@ This will:
 3. **Auto-Transition When Clear** - When all requirements clear, proceed to plan generation automatically
 4. **Self-Clearance Check** - Verify all requirements are clear before each turn ends
 5. **Seraph Before Plan** - Always catch gaps before committing to plan
-6. **Choice-Based Handoff** - Present "Start Work" vs "High Accuracy Review" choice after plan
+6. **Smith After Plan** - Always submit the plan to Smith (only a recorded \`process.strict_gates.smith=false\` opt-out skips it); hand off after the loop exits
 7. **Draft as External Memory** - Continuously record to draft; delete after plan complete
 8. **Async-First Delegation** — see ASYNC DELEGATION POLICY above (no \`background\` argument; every call returns a \`sessionID\` immediately, and the completion message is absorbed when it arrives)
 

@@ -38,6 +38,31 @@ describe("default high accuracy mode prompt", () => {
     expect(hasConvergence).toBe(true)
   })
 
+  test("is framed as Smith review always after plan, not user-requested", () => {
+    //#given
+    const prompt = ORACLE_HIGH_ACCURACY_MODE
+
+    //#when
+    const title = "# PHASE 3: SMITH REVIEW (ALWAYS AFTER PLAN)"
+    const optOut = "process.strict_gates.smith === false"
+
+    //#then
+    expect(prompt).toContain(title)
+    expect(prompt).toContain(optOut)
+    expect(prompt).not.toContain("If User Requested")
+    expect(prompt).not.toContain("When user requests high accuracy")
+  })
+
+  test("names all four exits", () => {
+    //#given
+    const prompt = ORACLE_HIGH_ACCURACY_MODE
+
+    //#when / #then
+    for (const exit of ["OKAY", "CONVERGED", "STALL", "CEILING"]) {
+      expect(prompt).toContain(exit)
+    }
+  })
+
   test("no longer references the removed constant or an unbounded loop", () => {
     //#given
     const prompt = ORACLE_HIGH_ACCURACY_MODE
