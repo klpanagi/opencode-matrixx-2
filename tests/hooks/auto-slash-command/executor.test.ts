@@ -65,3 +65,50 @@ describe("executeSlashCommand scope-narrowing", () => {
     expect(result.error).toContain("another plugin")
   })
 })
+
+describe("executeSlashCommand token substitution", () => {
+  it("substitutes $ARGUMENTS, $SESSION_ID and $TIMESTAMP into the command template", async () => {
+    //#given start-work expanded with a session id and clock
+    const result = await executeSlashCommand(
+      { command: "start-work", args: "my-plan", raw: "/start-work my-plan" },
+      { sessionID: "ses_test_123", timestamp: "2026-12-30T00:00:00.000Z" }
+    )
+    //#when the template is returned
+    const text = result.replacementText ?? ""
+    //#then the tokens are replaced and no raw placeholder survives
+    expect(result.success).toBe(true)
+    expect(text).toContain("my-plan")
+    expect(text).toContain("Session ID: ses_test_123")
+    expect(text).toContain("Timestamp: 2026-12-30T00:00:00.000Z")
+    expect(text).not.toContain("$ARGUMENTS")
+    expect(text).not.toContain("$SESSION_ID")
+    expect(text).not.toContain("$TIMESTAMP")
+  })
+})
+
+describe("executeSlashCommand security-audit scope validation", () => {
+  it("rejects an invalid --scope without returning the template", async () => {
+    //#given security-audit with an invalid scope
+    //#when executed
+    const result = await executeSlashCommand({
+      command: "security-audit",
+      args: "--scope=bogus --target=src/index.ts",
+      raw: "/security-audit --scope=bogus --target=src/index.ts",
+    })
+    //#then it fails with the documented error and no template
+    expect(result.success).toBe(false)
+    expect(result.error).toBe("error: invalid --scope 'bogus' (expected file|module|project)")
+    expect(result.replacementText).toBeUndefined()
+  })
+  it("expands security-audit for a valid file target", async () => {
+    //#given security-audit with an existing file target
+    //#when executed
+    const result = await executeSlashCommand(
+      { command: "security-audit", args: "--scope=file --target=src/index.ts", raw: "/security-audit" },
+      { directory: process.cwd() }
+    )
+    //#then the template is returned
+    expect(result.success).toBe(true)
+    expect(result.replacementText).toContain("/security-audit Command")
+  })
+})

@@ -96,7 +96,7 @@ export function createSlashcommandTool(options: SlashcommandToolOptions = {}): M
         ),
     },
 
-    async execute(args) {
+    async execute(args, ctx) {
       const allItems = await getAllItems()
 
       if (!args.command) {
@@ -110,7 +110,10 @@ export function createSlashcommandTool(options: SlashcommandToolOptions = {}): M
       )
 
       if (exactMatch) {
-        return await formatLoadedCommand(exactMatch, args.user_message, { security: options.security })
+        return await formatLoadedCommand(exactMatch, args.user_message, {
+          security: options.security,
+          directory: ctx.directory,
+        })
       }
 
       const partialMatches = allItems.filter((command) =>

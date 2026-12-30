@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import { buildBuiltinCommandEntries } from "../../features/builtin-commands/commands.transform"
+import { validateCommandArguments } from "../../features/builtin-commands/security-audit-args"
 import type { CommandFrontmatter } from "../../features/command-loader/types"
 import {
   buildExpansionSecurity,
@@ -101,6 +102,17 @@ export interface ExecutorOptions {
   commands?: CommandInfo[]
   execFn?: (command: string) => Promise<string>
   security?: CommandExpansionSecurity
+  sessionID?: string
+  timestamp?: string
+  directory?: string
+}
+export function substituteCommandTokens(text: string, args: string, options?: ExecutorOptions): string {
+  let out = text.replace(/\$ARGUMENTS/g, args)
+  if (options?.sessionID !== undefined) {
+    out = out.replace(/\$SESSION_ID/g, options.sessionID)
+  }
+  out = out.replace(/\$TIMESTAMP/g, options?.timestamp ?? new Date().toISOString())
+  return out
 }
 
 /**
@@ -197,7 +209,7 @@ async function formatCommandTemplate(cmd: CommandInfo, args: string, options?: E
     execFn: options?.execFn,
     onBlocked: () => log("[command-expansion] Blocked shell expansion", { command: cmd.name, scope: cmd.scope }),
   })
-  sections.push(resolvedContent.trim())
+  sections.push(substituteCommandTokens(resolvedContent.trim(), args, options))
 
   if (args) {
     sections.push("\n\n---\n")
@@ -224,6 +236,10 @@ export async function executeSlashCommand(parsed: ParsedSlashCommand, options?: 
     }
   }
 
+  const argumentError = validateCommandArguments(command.name, parsed.args, options?.directory)
+  if (argumentError) {
+    return { success: false, error: argumentError }
+  }
   try {
     const template = await formatCommandTemplate(command, parsed.args, options)
     return {

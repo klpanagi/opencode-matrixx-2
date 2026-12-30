@@ -1,4 +1,5 @@
 import { dirname } from "node:path"
+import { validateCommandArguments } from "../../features/builtin-commands/security-audit-args"
 import {
   buildExpansionSecurity,
   type CommandExpansionSecurity,
@@ -11,6 +12,7 @@ import type { CommandInfo } from "./types"
 export interface FormatLoadedCommandOptions {
   security?: CommandExpansionSecurity
   execFn?: (command: string) => Promise<string>
+  directory?: string
 }
 
 export async function formatLoadedCommand(
@@ -18,6 +20,8 @@ export async function formatLoadedCommand(
   userMessage?: string,
   options?: FormatLoadedCommandOptions
 ): Promise<string> {
+  const argumentError = validateCommandArguments(command.name, userMessage ?? "", options?.directory)
+  if (argumentError) return argumentError
   const sections: string[] = []
 
   sections.push(`# /${command.name} Command\n`)

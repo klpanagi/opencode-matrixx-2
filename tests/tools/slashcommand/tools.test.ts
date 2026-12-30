@@ -86,3 +86,49 @@ describe("slashcommand tool - synchronous description", () => {
     expect(tool.description).toContain("command='publish' user_message='patch'")
   })
 })
+
+describe("slashcommand tool security-audit validation", () => {
+  it("returns the scope error instead of the template for invalid --scope", async () => {
+    //#given a security-audit command entry
+    const commands: CommandInfo[] = [
+      {
+        name: "security-audit",
+        metadata: { name: "security-audit", description: "audit", argumentHint: "--scope=file|module|project" },
+        scope: "builtin",
+        content: "<user-request>$ARGUMENTS</user-request>",
+      },
+    ]
+    const tool = createSlashcommandTool({ commands, skills: [] })
+    //#when executed with an invalid scope
+    const out = String(
+      await tool.execute(
+        { command: "security-audit", user_message: "--scope=bogus --target=src/index.ts" },
+        { directory: process.cwd() } as never
+      )
+    )
+    //#then the error is returned and no instructions are expanded
+    expect(out).toBe("error: invalid --scope 'bogus' (expected file|module|project)")
+    expect(out).not.toContain("Command Instructions")
+  })
+  it("expands security-audit for a valid file target", async () => {
+    //#given a security-audit command entry
+    const commands: CommandInfo[] = [
+      {
+        name: "security-audit",
+        metadata: { name: "security-audit", description: "audit" },
+        scope: "builtin",
+        content: "<user-request>$ARGUMENTS</user-request>",
+      },
+    ]
+    const tool = createSlashcommandTool({ commands, skills: [] })
+    //#when executed with a valid file target
+    const out = String(
+      await tool.execute(
+        { command: "security-audit", user_message: "--scope=file --target=src/index.ts" },
+        { directory: process.cwd() } as never
+      )
+    )
+    //#then the template is returned
+    expect(out).toContain("## Command Instructions")
+  })
+})
