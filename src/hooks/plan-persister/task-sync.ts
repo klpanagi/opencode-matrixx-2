@@ -17,6 +17,7 @@ import {
   countPlanProgressFromContent,
   ensurePlanDir,
   PLANS_DIR,
+  parseMetadataComment,
   readMissionState,
   readPlanFile,
   syncCheckboxesDetailed,
@@ -223,13 +224,17 @@ export async function applyFilteredSync(input: FilteredSyncInput): Promise<Filte
       }
       const { content: synced, flaggedVerification } = syncCheckboxesDetailed(content, todos)
       const progress = countPlanProgressFromContent(synced)
+      const existingGitHead = parseMetadataComment(content)?.gitHead
+      const nextGitHead =
+        existingGitHead ??
+        (gitHead ? { sha: gitHead.sha, ...(gitHead.branch ? { branch: gitHead.branch } : {}) } : undefined)
       const meta: PlanMeta = {
         id: mission.plan_name,
         updatedAt: new Date().toISOString(),
         sessionId: actorSessionId,
         todoTotal: progress.total,
         todoCompleted: progress.completed,
-        gitHead: gitHead ?? undefined,
+        gitHead: nextGitHead,
       }
       if (effortActual !== undefined) {
         meta.effortActual = effortActual

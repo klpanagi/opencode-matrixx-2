@@ -7,6 +7,7 @@ import { atomicWrite, ensurePlanDir, upsertMetadataComment } from "../../feature
 import { validatePlanContract, validatePlanContractStrict } from "../../features/plan-contract"
 import type { MatrixxContext } from "../../plugin/tool/context"
 import { defineTool, type MatrixxToolDefinition } from "../../shared/tool/define-tool"
+import { getGitHead } from "../handoff/git"
 import { MAX_PLAN_FILE_BYTES } from "./constants"
 import { planContractViolationPayload, planSizeExceededFields } from "./error-codes"
 import { resolveDirectory, validatePlanFilePath } from "./types"
@@ -43,12 +44,14 @@ export function createPlanCreateTool(ctx?: MatrixxContext, cap: number = MAX_PLA
         const id = basename(resolved, ".md")
         const sessionId = (context as unknown as Record<string, unknown>)?.sessionID as string | undefined ?? "unknown"
         const { total, completed } = countPlanProgressFromContent(content)
+        const gitHead = await getGitHead(directory)
         const meta = {
           id,
           updatedAt: new Date().toISOString(),
           sessionId,
           todoTotal: total,
           todoCompleted: completed,
+          ...(gitHead ? { gitHead: { sha: gitHead.sha, ...(gitHead.branch ? { branch: gitHead.branch } : {}) } } : {}),
         }
         const contentWithMeta = upsertMetadataComment(content, meta)
         const byteLength = measurePlanBytes(contentWithMeta)

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createTaskCreateTool } from "../../../src/tools/task/task-create"
+import { writeMissionState } from "../../../src/features/mission-state/storage"
 
 const TEST_STORAGE = ".test-task-create-tool"
 const TEST_SESSION_ID = "test-session-123"
@@ -375,5 +376,71 @@ describe("task_create tool", () => {
       )
       expect(taskFiles).toHaveLength(2)
     })
+  })
+})
+
+describe("task_create plan linkage metadata", () => {
+  let testDir: string
+  let tool: ReturnType<typeof createTaskCreateTool>
+  let testConfig: { morpheus: { tasks: { storage_path: string } } }
+  beforeEach(() => {
+    testDir = join(tmpdir(), `task-create-plan-link-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    const storagePath = join(testDir, TEST_STORAGE)
+    mkdirSync(storagePath, { recursive: true })
+    testConfig = { morpheus: { tasks: { storage_path: storagePath } } }
+    tool = createTaskCreateTool(testConfig)
+  })
+  afterEach(() => {
+    if (existsSync(testDir)) rmSync(testDir, { recursive: true, force: true })
+  })
+  function contextIn(dir: string) {
+    return { ...TEST_CONTEXT, directory: dir, worktree: dir }
+  }
+  function seedActivePlan(dir: string, planName: string, body: string) {
+    const plansDir = join(dir, ".matrixx", "plans")
+    mkdirSync(plansDir, { recursive: true })
+    const planPath = join(plansDir, `${planName}.md`)
+    writeFileSync(planPath, body, "utf-8")
+    writeMissionState(dir, {
+      active_plan: planPath,
+      started_at: "2026-01-01T00:00:00.000Z",
+      session_ids: [TEST_SESSION_ID],
+      plan_name: planName,
+    })
+  }
+  test("stamps metadata.planName from the incomplete active mission plan", async () => {
+    //#given an active mission with an incomplete plan
+    seedActivePlan(testDir, "demo-plan", "# Demo\n- [ ] 1. Do the thing\n")
+    //#when a task is created without metadata
+    const result = JSON.parse(await tool.execute({ subject: "Do the thing" }, contextIn(testDir)))
+    const taskFile = join(testDir, TEST_STORAGE, `${result.tasks[0].id}.json`)
+    const stored = JSON.parse(await Bun.file(taskFile).text())
+    //#then the task carries the plan linkage
+    expect(stored.metadata?.planName).toBe("demo-plan")
+  })
+  test("keeps an explicit metadata.planName and other metadata fields", async () => {
+    //#given an active mission plan
+    seedActivePlan(testDir, "demo-plan", "# Demo\n- [ ] 1. Do the thing\n")
+    //#when a task is created with explicit metadata
+    const result = JSON.parse(
+      await tool.execute(
+        { subject: "Do the thing", metadata: { planName: "custom-plan", priority: "high" } },
+        contextIn(testDir)
+      )
+    )
+    const taskFile = join(testDir, TEST_STORAGE, `${result.tasks[0].id}.json`)
+    const stored = JSON.parse(await Bun.file(taskFile).text())
+    //#then explicit metadata wins
+    expect(stored.metadata).toEqual({ planName: "custom-plan", priority: "high" })
+  })
+  test("does not stamp when the active plan is already complete", async () => {
+    //#given a complete plan behind the mission
+    seedActivePlan(testDir, "done-plan", "# Demo\n- [x] 1. Done thing\n")
+    //#when a task is created without metadata
+    const result = JSON.parse(await tool.execute({ subject: "Follow-up" }, contextIn(testDir)))
+    const taskFile = join(testDir, TEST_STORAGE, `${result.tasks[0].id}.json`)
+    const stored = JSON.parse(await Bun.file(taskFile).text())
+    //#then no planName is stamped
+    expect(stored.metadata?.planName).toBeUndefined()
   })
 })
