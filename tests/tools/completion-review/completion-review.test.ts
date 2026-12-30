@@ -371,3 +371,193 @@ describe("completion_review tool catalog registration", () => {
     }
   })
 })
+
+function threeTaskPlanText(): string {
+  return `# Fixture Three Task Plan
+
+**Estimated Effort**: 1 session
+
+## Work Objectives
+
+### Core Objective
+Ship the completion_review tool.
+
+### Concrete Deliverables
+- src/a.ts
+
+### Must NOT Have (Guardrails)
+- Never write into the plan file
+
+### Test Decision
+- **Automated tests**: TDD
+
+## TODOs
+
+- [x] 1. Implement the thing
+- [x] 2. Test the thing
+- [x] 3. Ship the thing
+
+## Definition of Done
+
+- [x] acceptance criterion 1
+- [x] acceptance criterion 2
+`
+}
+
+function writeLinkedRecords(
+  root: string,
+  planName: string,
+  options: { linked?: number; stamps?: number },
+): void {
+  const taskDir = join(root, ".matrixx", "tasks")
+  mkdirSync(taskDir, { recursive: true })
+  for (let i = 1; i <= (options.linked ?? 0); i += 1) {
+    const id = `T-fixture-${i}`
+    writeFileSync(
+      join(taskDir, `${id}.json`),
+      JSON.stringify(runtimeTaskFile({ id, subject: `Fixture task ${i}`, status: "completed", planName, threadID: "ses-fixture" })),
+      "utf-8",
+    )
+  }
+  const notepadDir = join(root, ".matrixx", "notepads", planName)
+  mkdirSync(notepadDir, { recursive: true })
+  for (let i = 1; i <= (options.stamps ?? 0); i += 1) {
+    writeFileSync(
+      join(notepadDir, `task-${i}.md`),
+      notepadContent({ taskId: `T-fixture-${i}`, stamped: true }),
+      "utf-8",
+    )
+  }
+}
+
+describe("completion_review write — model dimension id validation (regression: deterministic ids)", () => {
+  test("rejects a deterministic id supplied via modelDimensions with invalid_model_dimension", async () => {
+    //#given a completed plan with a recorded pre-write digest
+    const planAbs = join(dir, PLAN_PATH)
+    writeFileSync(planAbs, completedPlanText(), "utf-8")
+    writeTasksAndNotepad(dir, PLAN_NAME)
+    const md5Before = md5File(planAbs)
+
+    //#when the write is attempted with a deterministic dimension id
+    const result = await write(PLAN_NAME, { modelDimensions: { "dod-coverage": 0.9 } })
+
+    //#then the write is refused BEFORE any file or directory is created
+    expect(result.error).toBe("invalid_model_dimension")
+    expect(String(result.message)).toContain(
+      "deterministic dimension id is computed by the tool and cannot be supplied: dod-coverage",
+    )
+    expect(existsSync(join(dir, ".matrixx", "reviews"))).toBe(false)
+    expect(existsSync(join(dir, ".matrixx", "reviews", `${PLAN_NAME}.md`))).toBe(false)
+    expect(existsSync(join(dir, ".matrixx", "reviews", `${PLAN_NAME}.json`))).toBe(false)
+    expect(md5File(planAbs)).toBe(md5Before)
+  })
+
+  test("rejects a deterministic id supplied via modelScores with invalid_model_dimension", async () => {
+    //#given a completed plan
+    writeFileSync(join(dir, PLAN_PATH), completedPlanText(), "utf-8")
+    writeTasksAndNotepad(dir, PLAN_NAME)
+
+    //#when the write is attempted with a deterministic id in the alternate scores map
+    const result = await write(PLAN_NAME, { modelDimensions: undefined, modelScores: { "deliverable-drift": 0.9 } })
+
+    //#then the write is refused with the deterministic-id message
+    expect(result.error).toBe("invalid_model_dimension")
+    expect(String(result.message)).toContain(
+      "deterministic dimension id is computed by the tool and cannot be supplied: deliverable-drift",
+    )
+    expect(existsSync(join(dir, ".matrixx", "reviews"))).toBe(false)
+  })
+
+  test("rejects a deterministic id supplied via rationales with invalid_model_dimension", async () => {
+    //#given a completed plan
+    writeFileSync(join(dir, PLAN_PATH), completedPlanText(), "utf-8")
+    writeTasksAndNotepad(dir, PLAN_NAME)
+
+    //#when a rationale is attached to a deterministic dimension
+    const result = await write(PLAN_NAME, { rationales: { "test-decision-honored": "tests were written" } })
+
+    //#then the rationale is refused for the deterministic dimension
+    expect(result.error).toBe("invalid_model_dimension")
+    expect(String(result.message)).toContain(
+      "deterministic dimension id is computed by the tool and cannot be supplied: test-decision-honored",
+    )
+    expect(existsSync(join(dir, ".matrixx", "reviews"))).toBe(false)
+  })
+
+  test("rejects an unknown dimension id with invalid_model_dimension", async () => {
+    //#given a completed plan
+    writeFileSync(join(dir, PLAN_PATH), completedPlanText(), "utf-8")
+    writeTasksAndNotepad(dir, PLAN_NAME)
+
+    //#when the write is attempted with an id that is not in the rubric at all
+    const result = await write(PLAN_NAME, { modelDimensions: { "made-up-dimension": 0.5 } })
+
+    //#then the write is refused with the unknown-id message
+    expect(result.error).toBe("invalid_model_dimension")
+    expect(String(result.message)).toContain("unknown dimension id: made-up-dimension")
+    expect(existsSync(join(dir, ".matrixx", "reviews"))).toBe(false)
+  })
+})
+
+describe("completion_review write — zero scorable dimensions (regression: score 0.00 leak)", () => {
+  test("refuses a write with no MODEL dimensions as plan_not_scorable and writes nothing", async () => {
+    //#given a completed plan whose deterministic dimensions are all unmeasurable in a bare directory
+    const planAbs = join(dir, PLAN_PATH)
+    writeFileSync(planAbs, completedPlanText(), "utf-8")
+    writeTasksAndNotepad(dir, PLAN_NAME)
+    const md5Before = md5File(planAbs)
+
+    //#when the write is attempted with an EMPTY modelDimensions map
+    const empty = await write(PLAN_NAME, { modelDimensions: {} })
+    //#and when the write is attempted with no model dimensions at all
+    const omitted = await write(PLAN_NAME, { modelDimensions: undefined })
+
+    //#then both refuse as plan_not_scorable with the scored-weight-zero message
+    for (const result of [empty, omitted]) {
+      expect(result.error).toBe("plan_not_scorable")
+      expect(String(result.message)).toContain("no dimension could be scored")
+      expect(String(result.message)).toContain("scored weight is 0 of 1.00")
+    }
+    //#and no report, sidecar or reviews directory exists, and the plan is untouched
+    expect(existsSync(join(dir, ".matrixx", "reviews"))).toBe(false)
+    expect(existsSync(join(dir, ".matrixx", "reviews", `${PLAN_NAME}.md`))).toBe(false)
+    expect(existsSync(join(dir, ".matrixx", "reviews", `${PLAN_NAME}.json`))).toBe(false)
+    expect(md5File(planAbs)).toBe(md5Before)
+  })
+})
+
+describe("completion_review write — gate state consistency (regression: sidecar vs admission)", () => {
+  test("the written sidecar gate matches the write payload's admission decision", async () => {
+    //#given a COMPLETE 3-task plan backed by only 2 terminal records (1 linked task, 1 stamp)
+    writeFileSync(join(dir, PLAN_PATH), threeTaskPlanText(), "utf-8")
+    writeLinkedRecords(dir, PLAN_NAME, { linked: 1, stamps: 1 })
+
+    //#when the write action runs with the panel's MODEL dimensions
+    const result = await write(PLAN_NAME)
+
+    //#then the admission decision is a recorded disagreement, not a legacy 'agree'
+    expect(result.error).toBeUndefined()
+    expect(result.ok).toBe(true)
+    const admission = result.admission as {
+      outcome: string
+      gateState: string
+      gateEvidence: string
+      corroborationCount: number
+    }
+    expect(admission.outcome).toBe("admitted")
+    expect(admission.gateState).toBe("disagree")
+    expect(admission.gateEvidence).toBe("corroborated")
+    expect(admission.corroborationCount).toBe(2)
+
+    //#then the sidecar's gate is derived from the SAME canonical decision
+    const sidecar = JSON.parse(readFileSync(join(dir, ".matrixx", "reviews", `${PLAN_NAME}.json`), "utf-8")) as {
+      gate: { state: string; evidence: string; corroborationCount: number; detail: string }
+    }
+    expect(sidecar.gate.state).toBe(admission.gateState)
+    expect(sidecar.gate.evidence).toBe(admission.gateEvidence)
+    expect(sidecar.gate.corroborationCount).toBe(admission.corroborationCount)
+    //#and the legacy 'N of 2 independent signals' wording is gone from the detail
+    expect(sidecar.gate.detail).not.toContain("of 2 independent signals")
+    expect(sidecar.gate.detail).toContain("2 independent terminal records do not account for 3 declared tasks")
+  })
+})

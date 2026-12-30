@@ -129,14 +129,21 @@ type NormalizedModelDimensions =
 
 function normalizeModelDimensions(args: NormalizeModelArgs): NormalizedModelDimensions {
   const dimensions: Record<string, ModelDimensionScore> = {}
-  const validateId = (id: string): string | null =>
-    ALL_DIMENSION_IDS.has(id) ? null : `unknown dimension id: ${id}`
+  // Model input accepts ONLY the panel's MODEL dimensions. A known
+  // deterministic id is computed by the tool and must be refused by name, not
+  // silently dropped; an unknown id is refused as unknown.
+  const validateId = (id: string): string | null => {
+    if (MODEL_DIMENSION_IDS.has(id)) return null
+    if (ALL_DIMENSION_IDS.has(id)) {
+      return `deterministic dimension id is computed by the tool and cannot be supplied: ${id}`
+    }
+    return `unknown dimension id: ${id}`
+  }
 
   if (args.modelScores !== undefined) {
     for (const [id, score] of Object.entries(args.modelScores)) {
       const error = validateId(id)
       if (error !== null) return { ok: false, message: error }
-      if (!MODEL_DIMENSION_IDS.has(id)) continue
       dimensions[id] = { score }
     }
   }
@@ -144,7 +151,6 @@ function normalizeModelDimensions(args: NormalizeModelArgs): NormalizedModelDime
     for (const [id, value] of Object.entries(args.modelDimensions)) {
       const error = validateId(id)
       if (error !== null) return { ok: false, message: error }
-      if (!MODEL_DIMENSION_IDS.has(id)) continue
       dimensions[id] =
         typeof value === "number"
           ? { score: value }
