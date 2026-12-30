@@ -144,7 +144,7 @@ subagent(
 \`\`\`
 subagent(
   agent="mouse-bullet-time",
-  load_skills=["git-master"],
+  load_skills=["git-master", "tdd-enforcer"],
   description="Create commits and PR",
   prompt="Create atomic commits for implementation.\\n\\nFiles: {CHANGED_FILES}\\n\\nFollow git-master conventions. Target dev branch.")
 \`\`\`
