@@ -84,15 +84,22 @@ export function selectInstallable(
   );
 }
 
+export function isProjectLocalBinaryPath(path: string): boolean {
+  const segments = path.split(/[\\/]+/);
+  for (let index = 0; index < segments.length - 1; index += 1) {
+    if (segments[index] === "node_modules" && segments[index + 1] === ".bin") return true;
+  }
+  return false;
+}
 export function verifyInstall(spec: InstallSpec): boolean {
   if (spec.verifyPath) return existsSync(spec.verifyPath);
   if (!spec.verify || spec.verify.length === 0) return true;
-
   const binary = spec.verify[0];
-  if (!binary || !Bun.which(binary)) return false;
-
+  if (!binary) return false;
+  const resolved = Bun.which(binary, { PATH: Bun.env.PATH });
+  if (!resolved || isProjectLocalBinaryPath(resolved)) return false;
   try {
-    const result = Bun.spawnSync(spec.verify, {
+    const result = Bun.spawnSync([resolved, ...spec.verify.slice(1)], {
       stdout: "pipe",
       stderr: "pipe",
       timeout: VERIFY_TIMEOUT_MS,
@@ -102,7 +109,6 @@ export function verifyInstall(spec: InstallSpec): boolean {
     return false;
   }
 }
-
 function tail(text: string, maxChars: number): string {
   return text.length <= maxChars ? text : text.slice(-maxChars);
 }
