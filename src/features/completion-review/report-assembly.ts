@@ -173,6 +173,19 @@ export function assembleReviewInput(params: AssembleReviewInputParams): Assemble
   if (outcome.kind !== "scored") {
     return { ok: false, error: "plan_not_scorable", message: outcome.reason }
   }
+  // A "scored" review whose denominator is 0 measured nothing at all. Rendering
+  // it would print `score 0.00 / grade 0` — a number that is not a measurement
+  // but an absence — which contradicts the rule that unscorable is never
+  // rendered as 0. Refuse the write instead; the tool maps this onto the
+  // `plan_not_scorable` error payload before any file is created.
+  if (outcome.denominator.scoredWeight === 0) {
+    return {
+      ok: false,
+      error: "plan_not_scorable",
+      message:
+        "no dimension could be scored: supply the review panel's MODEL dimension scores (scored weight is 0 of 1.00)",
+    }
+  }
 
   const dimensions = toReviewDimensions(outcome.dimensions, modelDimensions)
   const findings: ReviewFinding[] = classifyFindings(dimensions)

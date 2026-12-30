@@ -108,7 +108,7 @@ function renderGateSection(input: ReviewInput): string {
     "",
     `**Gate state**: ${gate.state}`,
     `**Gate evidence**: ${gate.evidence}`,
-    `**Corroboration**: ${gate.corroborationCount} of 2 independent signals`,
+    `**Corroboration**: ${gate.corroborationCount} terminal records (${input.admission.linkedTerminalTasks.length} linked task(s), ${input.admission.notepadCompletionStamps.length} notepad completion stamp(s))`,
     "",
     `${gate.detail}${needsTriageNote(input.progress)}`,
   ]

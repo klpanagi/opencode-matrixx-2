@@ -4,6 +4,7 @@ import { renderReviewReport } from "../../../src/features/completion-review/repo
 import { buildReviewSidecar } from "../../../src/features/completion-review/report-sidecar"
 import { classifyFindings } from "../../../src/features/completion-review/report-taxonomy"
 import { deriveGateState, needsTriageNote } from "../../../src/features/completion-review/report-gate"
+import { evaluateAdmission } from "../../../src/features/completion-review/admission-gate"
 import { REVIEW_SIDECAR_VERSION } from "../../../src/features/completion-review/report-types"
 import { admission, dimensions, GENERATED_AT, input, progress, scoredDownInput } from "./report-fixtures"
 
@@ -264,7 +265,7 @@ describe("the admission gate", () => {
     //#then the disagreement is named, not silently omitted
     expect(md).toContain("**Gate state**: disagree")
     expect(md).toContain("## Admission Gate")
-    expect(md).toContain("The two signals disagree")
+    expect(md).toContain("records the conflict")
   })
 
   test('renders gateEvidence: "unavailable" when corroboration is structurally absent', () => {
@@ -286,7 +287,7 @@ describe("the admission gate", () => {
 
   test("derives `agree` only when both independent signals corroborate", () => {
     //#given a complete plan with both signals present
-    const state = deriveGateState(progress({ isComplete: true }), admission(2))
+    const state = deriveGateState(progress({ isComplete: true }), admission(4))
 
     //#then the gate agrees and evidence is corroborated
     expect(state.state).toBe("agree")
@@ -313,7 +314,7 @@ describe("the admission gate", () => {
 
     //#then it is a disagreement, not agreement
     expect(state.state).toBe("disagree")
-    expect(state.evidence).toBe("unavailable")
+    expect(state.evidence).toBe("corroborated")
   })
 
   test("zero-task progress is never treated as complete even with a stale isComplete flag", () => {
@@ -429,5 +430,41 @@ describe("summary", () => {
     //#then the header documents that the renderer reads no clock
     expect(md).toContain("**Generated**: " + GENERATED_AT)
     expect(md).toContain("the renderer reads no clock")
+  })
+})
+
+describe("the admission gate — canonical-rule parity (regression: unified gate)", () => {
+  test("a complete 24-task plan with 10 terminal records DISAGREES in both deriveGateState and evaluateAdmission", () => {
+    //#given a 24/24 complete plan corroborated by 5 linked tasks + 5 notepad stamps (10 records < 24 declared)
+    const progress24 = progress({ total: 24, completed: 24, remaining: 0, isComplete: true })
+    const facts = { ...admission(5), corroborationCount: 10 } // 5 linked + 5 stamps = 10 records
+
+    //#when both the adapter and the canonical gate are evaluated on the same facts
+    const gate = deriveGateState(progress24, facts)
+    const decision = evaluateAdmission({ progress: progress24, admission: facts })
+
+    //#then the adapter agrees with the canonical decision exactly — no legacy 'agree', no '10 of 2'
+    expect(decision.gateState).toBe("disagree")
+    expect(gate.state).toBe(decision.gateState)
+    expect(gate.evidence).toBe(decision.gateEvidence)
+    expect(gate.corroborationCount).toBe(decision.corroborationCount)
+    expect(gate.corroborationCount).toBe(10)
+    expect(gate.detail).toBe(decision.reason)
+    expect(gate.detail).toContain("10 independent terminal records")
+    expect(gate.detail).toContain("24 declared tasks")
+    expect(gate.detail).not.toContain("of 2")
+  })
+
+  test("the rendered gate section states the record breakdown and never the legacy 'of 2 independent signals' rule", () => {
+    //#given a complete plan corroborated by 2 linked tasks + 2 notepad stamps
+    const review = input({ progress: progress({ isComplete: true }), admission: admission(4) })
+
+    //#when the report is rendered
+    const md = renderReviewReport(review)
+
+    //#then the corroboration line names the count and its breakdown, not the old rule
+    expect(md).not.toContain("of 2 independent signals")
+    expect(md).toContain("**Corroboration**: 4 terminal records (4 linked task(s), 4 notepad completion stamp(s))")
+    expect(md).toContain("**Gate state**: agree")
   })
 })
