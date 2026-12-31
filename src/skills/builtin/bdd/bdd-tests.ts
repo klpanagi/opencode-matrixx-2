@@ -1,25 +1,24 @@
+import type { ProcessConfigInput } from "../../../config/schema/process"
 import {
-  DEFAULT_DOD_COMMANDS,
   DOD_DESCRIPTION,
-  resolveDefinitionOfDone,
+  resolveDodTemplateSnippet,
 } from "../../../features/process-contract"
 import type { BuiltinSkill } from "../../loader/types"
-
-const DOD = resolveDefinitionOfDone()
-const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
-const DOD_LSP_GATE = DOD.requireLspClean
-  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
-  : "- lsp_diagnostics advisory on the generated files."
 
 export const BDD_TESTS_SKILL_NAME = "bdd-tests"
 
 const BDD_TESTS_SKILL_DESCRIPTION =
   "Use when generating Cucumber E2E tests from BDD contracts, creating page objects, or setting up test runners with Docker — generates Cucumber step definitions, page object classes, Dockerfile, and run-tests.sh from BDD Contract JSON. Related: bdd-contract, bdd-backend, playwright."
 
-export const bddTestsSkill: BuiltinSkill = {
-  name: BDD_TESTS_SKILL_NAME,
-  description: BDD_TESTS_SKILL_DESCRIPTION,
-  template: `# BDD Test Generation
+export function createBddTestsSkill(
+  processConfig?: ProcessConfigInput | null,
+): BuiltinSkill {
+  const { command: dodCommand, lspGate } = resolveDodTemplateSnippet(processConfig)
+
+  return {
+    name: BDD_TESTS_SKILL_NAME,
+    description: BDD_TESTS_SKILL_DESCRIPTION,
+    template: `# BDD Test Generation
 
 ## Overview
 Generate Cucumber step definitions and page objects from a BDD Contract JSON.
@@ -110,12 +109,15 @@ Co-located test files are for generated demo projects only. When contributing to
 
 ## Verification (Definition of Done)
 After generation, verify the output against the shared definition-of-done gate:
-- Shared gate command: \`${DOD_COMMAND}\`
+- Shared gate command: \`${dodCommand}\`
 - ${DOD_DESCRIPTION}
-${DOD_LSP_GATE}
+${lspGate}
 
 ## Git Actions (HARD RULE)
 **Generated demo projects** (output under a demo/out directory): NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control for demo projects. You may only create/edit the generated files in the target output directory.
 
 **Matrixx repository contributions**: follow repo law — branch from \`dev\`, open a PR targeting \`dev\` (never \`master\`), and merge with a merge commit ONLY (squash merge is disabled and forbidden). Never \`--no-verify\` and never force-push. This skill performs no git automation itself; a human or outer flow ships the branch → PR → merge.`,
+  }
 }
+
+export const bddTestsSkill: BuiltinSkill = createBddTestsSkill()

@@ -1,4 +1,6 @@
 import type { BrowserAutomationProvider } from "../../config/schema"
+import type { ProcessConfigInput } from "../../config/schema/process"
+import { resolveActiveProcessConfig, resolveDefinitionOfDone } from "../../features/process-contract"
 import { createLazyTemplateSkill } from "./lazy-skill-helper"
 import type { BuiltinSkill } from "./types"
 
@@ -9,7 +11,10 @@ const BROWSER_SKILL_NAMES = new Set(["playwright", "agent-browser", "playwright-
  * into its own chunk, so importing this module stays allocation-only; the
  * ~740 KB skill tree is evaluated on first template access, not at init.
  */
-const skillFactories: Record<string, () => BuiltinSkill> = {
+const skillFactories: Record<
+  string,
+  (processConfig?: ProcessConfigInput | null) => BuiltinSkill
+> = {
   "playwright": () => require("../builtin/core/playwright").playwrightSkill,
   "agent-browser": () => require("../builtin/core/playwright").agentBrowserSkill,
   "playwright-cli": () => require("../builtin/core/playwright-cli").playwrightCliSkill,
@@ -29,10 +34,14 @@ const skillFactories: Record<string, () => BuiltinSkill> = {
   "dsl-validation": () => require("../builtin/dsl/dsl-validation").dslValidationSkill,
   "dsl-composition": () => require("../builtin/dsl/dsl-composition").dslCompositionSkill,
   "frontend-a11y": () => require("../builtin/frontend/frontend-a11y").frontendA11ySkill,
-  "bdd-backend": () => require("../builtin/bdd/bdd-backend").bddBackendSkill,
-  "bdd-contract": () => require("../builtin/bdd/bdd-contract").bddContractSkill,
-  "bdd-frontend": () => require("../builtin/bdd/bdd-frontend").bddFrontendSkill,
-  "bdd-tests": () => require("../builtin/bdd/bdd-tests").bddTestsSkill,
+  "bdd-backend": (processConfig) =>
+    require("../builtin/bdd/bdd-backend").createBddBackendSkill(processConfig),
+  "bdd-contract": (processConfig) =>
+    require("../builtin/bdd/bdd-contract").createBddContractSkill(processConfig),
+  "bdd-frontend": (processConfig) =>
+    require("../builtin/bdd/bdd-frontend").createBddFrontendSkill(processConfig),
+  "bdd-tests": (processConfig) =>
+    require("../builtin/bdd/bdd-tests").createBddTestsSkill(processConfig),
   "frontend-build-tooling": () => require("../builtin/frontend/frontend-build-tooling").frontendBuildToolingSkill,
   "frontend-perf": () => require("../builtin/frontend/frontend-perf").frontendPerfSkill,
   "frontend-state-data": () => require("../builtin/frontend/frontend-state-data").frontendStateDataSkill,
@@ -51,7 +60,8 @@ const skillFactories: Record<string, () => BuiltinSkill> = {
   "security-infra": () => require("../builtin/security/security-infra").securityInfraSkill,
   "tdd-enforcer": () => require("../builtin/core/tdd-enforcer").tddEnforcerSkill,
   "review-work": () => require("../builtin/core/review-work").reviewWorkSkill,
-  "quality-gate": () => require("../builtin/core/quality-gate").qualityGateSkill,
+  "quality-gate": (processConfig) =>
+    require("../builtin/core/quality-gate").createQualityGateSkill(processConfig),
   "software-dev": () => require("../builtin/core/software-dev").softwareDevSkill,
   "matrixx-self-config": () => require("../builtin/core/matrixx-self-config").matrixxSelfConfigSkill,
   "rp-research": () => require("../builtin/core/rp-research").rpResearchSkill,
@@ -83,15 +93,25 @@ const skillFactories: Record<string, () => BuiltinSkill> = {
   "data-quality-observability": () => require("../builtin/market-data/data-quality-observability").dataQualityObservabilitySkill,
 }
 
+const DOD_SKILL_NAMES = new Set([
+  "quality-gate",
+  "bdd-backend",
+  "bdd-contract",
+  "bdd-frontend",
+  "bdd-tests",
+])
+
 export interface CreateBuiltinSkillsOptions {
   browserProvider?: BrowserAutomationProvider
   disabledSkills?: Set<string>
+  process?: ProcessConfigInput | null
 }
 
 export function createBuiltinSkills(options: CreateBuiltinSkillsOptions = {}): BuiltinSkill[] {
-  const { browserProvider = "playwright", disabledSkills: rawDisabledSkills } = options
-  const disabledCopy = rawDisabledSkills instanceof Set ? new Set(rawDisabledSkills) : new Set(rawDisabledSkills ?? [])
-  const disabledSkills = disabledCopy
+  const { browserProvider = "playwright", disabledSkills: rawDisabledSkills, process } = options
+  const processConfig = resolveActiveProcessConfig(process)
+  const dodFingerprint = JSON.stringify(resolveDefinitionOfDone(processConfig))
+  const disabledSkills = new Set<string>(rawDisabledSkills)
   // The playwright-cli factory intentionally outputs name "playwright" (canonical
   // browser skill name swapped behind browserProvider). Map the schema name to the
   // output name so disabled_skills: ["playwright-cli"] actually disables it.
@@ -113,15 +133,12 @@ export function createBuiltinSkills(options: CreateBuiltinSkillsOptions = {}): B
   const lazySkillNames = Object.keys(skillFactories).filter(
     (n) => n !== browserSkillName && !BROWSER_SKILL_NAMES.has(n),
   )
-  const lazySkills = lazySkillNames.map((name) =>
-    createLazyTemplateSkill(name, skillFactories[name]),
-  )
+  const lazySkills = lazySkillNames.flatMap((name) => {
+    const cacheKey = DOD_SKILL_NAMES.has(name) ? `${name}::${dodFingerprint}` : name
+    return [createLazyTemplateSkill(name, () => skillFactories[name](processConfig), cacheKey)]
+  })
 
   const allSkills = [browserSkill, ...lazySkills]
-
-  if (!disabledSkills) {
-    return allSkills
-  }
 
   return allSkills.filter((skill) => !disabledSkills.has(skill.name))
 }

@@ -2,11 +2,11 @@
 
 ## OVERVIEW
 
-72 specialized skills loaded by default (77 modules; `playwright.ts` exports two) into every Matrixx session. Each skill bundles domain expertise, optional MCPs, and (sometimes) a custom model/agent assignment.
+71 specialized skills (76 modules; `playwright.ts` exports two browser skills) — 69 exposed under the default browser provider — loaded into every Matrixx session. Each skill bundles domain expertise, optional MCPs, and (sometimes) a custom model/agent assignment.
 
 | Scope | Count | Source |
 |------|-------|--------|
-| **Built-in (this dir)** | 72 (77 modules) | `src/skills/builtin/<category>/*.ts` |
+| **Built-in (this dir)** | 71 (76 modules) | `src/skills/builtin/<category>/*.ts` |
 | Opencode-project (`.opencode/skills/`) | varies | per-project |
 | Opencode-user (`~/.config/opencode/skills/`) | varies | per-user |
 | Claude Code compat (`.claude/skills/`) | varies | per-project |
@@ -24,15 +24,15 @@ skills/
 │   ├── types.ts                  # BuiltinSkill interface
 │   ├── schemas/                  # Zod schemas (security-audit, audits-store, bug-hunt, bug-hunt-store, bug-fix, bug-fix-store)
 │   └── index.ts                  # Loader barrel (explicit named re-exports)
-├── builtin/                      # 72 skills across 7 category dirs (export Skill objects)
+├── builtin/                      # 71 skills, 76 modules, across 7 category dirs (export Skill objects)
 │   ├── bdd/                      # 4 skills (bdd-backend, bdd-contract, bdd-frontend, bdd-tests)
-│   ├── core/                     # 22 skills, 30 files (playwright.ts exports 2: playwright + agent-browser)
+│   ├── core/                     # 22 skills, 30 TS files incl. index (19 top-level skill files + docker-master/ 5 + git-master/ 5 + index.ts; playwright.ts exports 2: playwright + agent-browser)
 │   │                             # git-master, docker-master, dev-browser, tdd-enforcer, quality-gate,
 │   │                             # software-dev, review-work, matrixx-self-config, rp-research, bug-hunting, bug-fixing, ...
 │   ├── dsl/                      # 11 skills (dsl-core, dsl-grammar, dsl-codegen, dsl-metamodel, ...)
 │   ├── frontend/                 # 8 skills (frontend-ui-ux, frontend-a11y, frontend-perf, ...)
 │   ├── market-data/              # 10 skills (ccxt-rest, ccxt-pro-websockets, market-data-bus, ...)
-│   ├── security/                 # 10 skills (security-core, security-api, security-audit, ...)
+│   ├── security/                 # 9 skills (security-core, security-api, security-audit, ...)
 │   ├── zeromq/                   # 7 skills (zeromq-core, zeromq-pubsub, zeromq-reliability, ...)
 │   └── index.ts                  # Type-level barrel re-exports (NOT runtime loading)
 └── ...
@@ -43,13 +43,13 @@ skills/
 | Category dir | Skills | Files | Notes |
 |--------------|--------|-------|-------|
 | `skills/builtin/bdd/` | 4 | 4 + `index.ts` | BDD workflow skills |
-| `skills/builtin/core/` | 21 | 18 top-level + `docker-master/` + `git-master/` multi-file skills + `index.ts` | Cross-cutting skills; `playwright.ts` exports both `playwrightSkill` and `agentBrowserSkill` |
+| `skills/builtin/core/` | 22 | 19 top-level skill files + `docker-master/` (5) + `git-master/` (5) + `index.ts` = 30 TS files | Cross-cutting skills; `playwright.ts` exports both `playwrightSkill` and `agentBrowserSkill` |
 | `skills/builtin/dsl/` | 11 | 11 + `index.ts` | DSL design/implementation skills |
 | `skills/builtin/frontend/` | 8 | 8 + `index.ts` | Frontend framework/pattern skills |
 | `skills/builtin/market-data/` | 10 | 10 + `index.ts` | Market-data pipeline skills |
-| `skills/builtin/security/` | 10 | 10 + `index.ts` | Security review/audit skills |
+| `skills/builtin/security/` | 9 | 9 + `index.ts` | Security review/audit skills |
 | `skills/builtin/zeromq/` | 7 | 7 + `index.ts` | ZeroMQ messaging skills |
-| **Total** | **72** | **77 non-index + 10 `index.ts` (87 `.ts` in `builtin/`; 107 `.ts` in `skills/` incl. `loader/`)** | |
+| **Total** | **71** | **76 non-index + 10 `index.ts` (86 `.ts` in `builtin/`; 106 `.ts` in `skills/` incl. `loader/`)** | |
 
 Each category dir has an `index.ts` that re-exports its skill objects (e.g. `export { bddBackendSkill, BDD_BACKEND_SKILL_NAME } from "./bdd-backend"`). The root `skills/index.ts` re-exports everything for type-level access only — runtime template loading goes through `createBuiltinSkills()`, never through direct imports.
 
@@ -73,15 +73,15 @@ Schema: `BrowserAutomationProviderSchema` in `src/config/schema/browser-automati
 
 ### 2. Lazy non-browser skills (`createLazyTemplateSkill`)
 
-All other skills resolve through `createLazyTemplateSkill(name, factory)` in `lazy-skill-helper.ts`:
+All other skills resolve through `createLazyTemplateSkill(name, skillFactory, cacheKey?)` in `lazy-skill-helper.ts`:
 
 - **Pattern:** `Object.defineProperty` self-destructing getter on `.template`
-- **Cache:** module-level `Map<string, string>` keyed by skill name
+- **Cache:** module-level `Map<string, CachedSkill>` keyed by the skill name, or `name::dodFingerprint` for DoD-dependent skills (`quality-gate`, `bdd-*`) so a changed process config re-resolves their template
 - **Behavior:** first `.template` access invokes the factory, caches result, replaces getter with a data property; subsequent accesses use the data property (no getter overhead)
 - **`description` is also deferred** — calling the factory eagerly to populate it would defeat laziness
 - **Transparent:** zero API break, no config flag, no behavioral difference
 
-The `skillFactories: Record<string, () => BuiltinSkill>` table holds static factories returning the already-imported skill objects; template text still resolves through the lazy getter, so construction stays allocation-only. Content dirs are data only — no `require()` seam.
+The single skill registry is `skillFactories: Record<string, (processConfig?) => BuiltinSkill>`: it holds lazy `require()` factories returning the skill objects (loaded on first template access via the lazy getter), and its DoD-dependent entries (`quality-gate`, `bdd-*`) are factories receiving `processConfig`, flagged by an internal name lookup inside `createBuiltinSkills` rather than a separate registry. Construction stays allocation-only.
 
 ### 3. `disabledSkills` filter
 
@@ -89,8 +89,11 @@ The `skillFactories: Record<string, () => BuiltinSkill>` table holds static fact
 interface CreateBuiltinSkillsOptions {
   browserProvider?: BrowserAutomationProvider;
   disabledSkills?: Set<string>;
+  process?: ProcessConfigInput | null;
 }
 ```
+
+`createBuiltinSkills` is called at plugin setup with the active process config (`pluginConfig.process` in `src/plugin/tool/skill-context.ts`). Precedence for `process`: an explicit `process` argument wins; explicit `null` means the built-in schema defaults in `src/config/schema/process.ts`; omitting `process` (`undefined`) falls back to the active process config set at plugin setup (`getActiveProcessConfig()`), and only resolves to schema defaults when no active config is set.
 
 Disabled skills are filtered **AFTER** creation at the array level (`allSkills.filter((skill) => !disabledSkills.has(skill.name))`). Skill objects are not lazy-wrapped differently based on disabled state — they are just filtered out. Config surface: `disabled_skills: z.array(BuiltinSkillNameSchema)` in `src/config/schema/matrixx-config.ts` (names from `BuiltinSkillNameSchema` in `src/config/schema/agent-names.ts`):
 
@@ -169,17 +172,17 @@ All skills are loaded from `src/skills/builtin/<category>/` via `createBuiltinSk
 
 1. **Create the skill file in its category dir:** `src/skills/builtin/<category>/<name>.ts`, exporting a `Skill` object: `export const mySkill: Skill = { name, description, template, ... }`. Pick the existing category that fits (bdd / core / dsl / frontend / market-data / security / zeromq).
 2. **Re-export the category index and the root barrel:** add `export { mySkill, MY_SKILL_NAME } from "./my-name"` to `src/skills/builtin/<category>/index.ts`, and add the matching re-export line to the root `src/skills/builtin/index.ts` (type-level access).
-3. **Add the import + factory entry in `src/skills/loader/factories.ts`:** add a static import (`import { mySkill } from "./builtin/<category>/my-name"`) plus a `skillFactories` entry (`"my-name": () => mySkill`). Content dirs are data only — no `require()` seam. Registration onto the domain goes through `registerSkillTransform` in `./skills.transform.ts`.
+3. **Add a lazy factory entry in `src/skills/loader/factories.ts`:** add a `skillFactories` entry using a lazy `require()` factory (`"my-name": () => require("../builtin/<category>/my-name").mySkill`); no static skill imports. DoD-dependent skills use `(processConfig) => require("../builtin/<category>/my-name").createXSkill(processConfig)`. Registration onto the domain goes through `registerSkillTransform` in `./skills.transform.ts`.
 4. **Add the skill name to the schema:** add `"my-name"` to `BuiltinSkillNameSchema` in `src/config/schema/agent-names.ts` so `disabled_skills` accepts it (and rebuild the schema if the build embeds it).
 5. **Verify:** run typecheck (`bun run typecheck`) and the full suite (`bun run test`). The factory pattern plus the lazy wrapper handles hydration — no other change is needed.
 
 ## HOW TO REMOVE A BUILT-IN SKILL
 
-Remove the static import and the `skillFactories` entry in `src/skills/loader/factories.ts`. Note: users with `disabled_skills: ["my-skill"]` will see a benign "not found" message.
+Remove the `skillFactories` entry in `src/skills/loader/factories.ts`. When the skill name is also removed from `BuiltinSkillNameSchema`, add a `null` entry for it in `src/shared/migration/retired-names.ts` (`RETIRED_SKILL_NAMES`) so existing configs migrate softly with a log instead of failing validation. Note: users with `disabled_skills: ["my-skill"]` will see a benign "not found" message.
 
 ## KNOWN HOTSPOTS
 
-- `src/skills/builtin/core/git-master.ts` — large skill with many workflow procedures
+- `src/skills/builtin/core/git-master/` — multi-file skill (5 files) with many workflow procedures
 - `src/skills/builtin/core/rp-research.ts` — references the research skill
 - `src/skills/loader/factories.ts` `skillFactories` table — must stay in sync with `builtin/<category>/*.ts` exports
 - `src/skills/builtin/core/playwright.ts` — dual export (`playwrightSkill` + `agentBrowserSkill`); only the `browserProvider`-selected one loads

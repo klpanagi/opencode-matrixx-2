@@ -50,7 +50,7 @@ Every top-level key, grouped by where it is documented below:
 | Agents and categories | `agents_file`, `agents` (deprecated), `categories` (deprecated), `agent_definitions`, `morpheus_agent` |
 | Disabling | `disabled_mcps`, `disabled_agents`, `disabled_skills`, `disabled_hooks`, `disabled_commands`, `disabled_tools` |
 | Tasks | `tasks`, `task` (legacy), `morpheus` (legacy), `background_task`, `plans` |
-| Quality | `tdd_enforcer`, `softwareDevEnforcement`, `comment_checker`, `effort`, `matrix_loop`, `babysitting`, `runtime_fallback` |
+| Quality | `tdd_enforcer`, `softwareDevEnforcement`, `process`, `comment_checker`, `effort`, `matrix_loop`, `babysitting`, `runtime_fallback` |
 | Skills and knowledge | `skills`, `skill_packs`, `knowledge` |
 | Context and memory | `context_mode`, `dcp`, `headroom`, `rtk`, `memory` |
 | Security | `security` |
@@ -221,10 +221,15 @@ Task files are managed with the `task_*` tools and plan files with the `plan_*` 
 |-----|------|---------|-------------|
 | `tdd_enforcer.enabled` | `boolean` | `true` | Fail-closed: TDD enforcement (tests alongside source, BDD comments, fail-implement-pass) is on by default. Set `false` to opt out. |
 | `softwareDevEnforcement.enabled` | `boolean` | `true` | Master switch for the software-dev template enforcement. |
-| `softwareDevEnforcement.orchestrators` | `string[]` | `["morpheus", "keymaker", "niobe", "oracle"]` | Agents that receive the full template. |
+| `softwareDevEnforcement.orchestrators` | `string[]` | `["morpheus", "niobe"]` | Agents that receive the full template. |
 | `softwareDevEnforcement.executorsSubset` | `string[]` | `["tdd-enforcer", "git-master"]` | Mouse subset for code-writing delegations. Must never contain `software-dev`. |
-| `softwareDevEnforcement.enforceOnContinuations` | `boolean` | `true` | Re-check enforcement on continuation turns. |
 | `softwareDevEnforcement.mode` | `"failClosed" \| "autoAppend"` | `"failClosed"` | `failClosed` throws and auto-appends; `autoAppend` appends only. |
+| `process.definition_of_done.commands` | `string[]` (min 1) | `["bun run test"]` | Definition-of-done command list. Empty arrays are rejected by the schema. |
+| `process.definition_of_done.require_lsp_clean` | `boolean` | `true` | Require clean `lsp_diagnostics` (0 errors) before completion. |
+| `process.strict_gates.seraph` | `boolean` | `true` | Seraph always runs before planning. |
+| `process.strict_gates.smith` | `boolean` | `true` | Smith always runs after the plan. |
+| `process.verification_ledger.enabled` | `boolean` | `false` | Opt-in verification ledger. |
+| `process.verify_gate.required` | `boolean` | `false` | Opt-in verify gate. |
 | `comment_checker.custom_prompt` | `string` | - | Replaces the default comment-scan warning body. `{{comments}}` is substituted with the detected-comments XML. Scanning runs in-process via ast-grep; no external binary. |
 | `effort.enabled` | `boolean` | `true` | Per-session effort accounting (weighted compute/action/epistemic/coordination score plus token cost). |
 | `effort.report` | `("toast" \| "log" \| "parent" \| "off")[]` | `["parent"]` | Where the report is delivered. |
@@ -504,7 +509,7 @@ Legacy keys still parse so old configs keep loading. Remove them at your own pac
 | `memory.enabled: true` | `memory.backend: "native"` + `memory.native.enabled: true` | Deprecated flat alias, warns once. |
 | `websearch` (top-level) | remove | Key is stripped at load with a one-time warning; the native `websearch` tool needs no config. |
 | `background_task` concurrency and related timing keys | remove | Deprecated no-ops; parse and are ignored. |
-| Retired agent / hook names | current names | Auto-migrated by `src/shared/migration/` at load; 11 removed hook names map to no-ops. |
+| Retired agent / hook / skill / command names | current names (or removed) | Auto-migrated by `src/shared/migration/` at load; 13 retired hook names map to no-ops with one warning, and retired skill/command names (`security-review`, `quality-assurance`) are stripped with a log (`RETIRED_SKILL_NAMES` / `RETIRED_COMMAND_NAMES`). |
 
 ## Related
 

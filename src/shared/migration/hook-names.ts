@@ -1,3 +1,5 @@
+import { migrateRetiredNames } from "./retired-names"
+
 // Migration map: legacy hook names → current names (for disabled_hooks auto-upgrade)
 // Deprecated alias — remove in v2.7 (BREAKING: anthropic- → generic rename)
 export const LEGACY_HOOK_NAME_MAP: Record<string, string> = {
@@ -33,25 +35,7 @@ export const HOOK_NAME_MAP: Record<string, string | null> = {
 }
 
 export function migrateHookNames(
-  hooks: string[]
+  hooks: string[],
 ): { migrated: string[]; changed: boolean; removed: string[] } {
-  const migrated: string[] = []
-  const removed: string[] = []
-  let changed = false
-
-  for (const hook of hooks) {
-    const mapping = HOOK_NAME_MAP[hook]
-    if (mapping === null) {
-      removed.push(hook)
-      changed = true
-      continue
-    }
-    const newHook = mapping ?? hook
-    if (newHook !== hook) {
-      changed = true
-    }
-    migrated.push(newHook)
-  }
-
-  return { migrated, changed, removed }
+  return migrateRetiredNames(hooks, HOOK_NAME_MAP)
 }

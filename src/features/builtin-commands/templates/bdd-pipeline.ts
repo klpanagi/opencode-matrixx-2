@@ -1,16 +1,13 @@
+import type { ProcessConfigInput } from "../../../config/schema/process"
 import {
-  DEFAULT_DOD_COMMANDS,
   DOD_DESCRIPTION,
-  resolveDefinitionOfDone,
+  resolveDodTemplateSnippet,
 } from "../../process-contract"
 
-const DOD = resolveDefinitionOfDone()
-const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
-const DOD_LSP_GATE = DOD.requireLspClean
-  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
-  : "- lsp_diagnostics advisory on the generated files."
+export function createBddPipelineTemplate(processConfig?: ProcessConfigInput | null): string {
+  const { command: dodCommand, lspGate } = resolveDodTemplateSnippet(processConfig)
 
-export const BDD_PIPELINE_TEMPLATE = `# /bdd-pipeline
+  return `# /bdd-pipeline
 
 Full BDD pipeline: parse one or more .feature files, generate a Contract, run
 the 3 parallel subagents (tests, frontend, backend), and write a per-feature
@@ -52,9 +49,9 @@ Examples:
    ANALYSIS.md yourself — the tool does all of that.
 
 4. Verify the generated output against the shared definition-of-done gate:
-   - Shared gate command: \`${DOD_COMMAND}\`
+   - Shared gate command: \`${dodCommand}\`
    - ${DOD_DESCRIPTION}
-   ${DOD_LSP_GATE}
+   ${lspGate}
 
 5. Git scope depends on the target project:
 
@@ -68,3 +65,6 @@ Examples:
      never force-push. The pipeline performs no git automation itself; a
      human or outer flow ships the branch → PR → merge.
 `
+}
+
+export const BDD_PIPELINE_TEMPLATE = createBddPipelineTemplate()

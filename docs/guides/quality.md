@@ -35,7 +35,7 @@ A process mode selects the stages that apply and declares its entry and exit art
 | `redpill` | all 7: intake → plan → execute → verify → review → secure → ship | request | PR + overlay state |
 | `matrix-loop` | all 7: intake → plan → execute → verify → review → secure → ship | plan | loop verdict + PR |
 
-The shared definition of done is `bun run test` plus clean `lsp_diagnostics` (0 errors), resolved from `process.definition_of_done` in `src/config/schema/process.ts`. Strict planning gates (`process.strict_gates.seraph` and `process.strict_gates.smith`) default to `true`.
+The shared definition of done is `bun run test` plus clean `lsp_diagnostics` (0 errors), resolved from `process.definition_of_done` in `src/config/schema/process.ts`. `process.definition_of_done.commands` must be non-empty: an empty array is rejected by the schema, and the default is `["bun run test"]`. Strict planning gates (`process.strict_gates.seraph` and `process.strict_gates.smith`) default to `true`.
 
 ---
 

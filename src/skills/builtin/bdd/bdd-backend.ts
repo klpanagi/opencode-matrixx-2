@@ -1,25 +1,24 @@
+import type { ProcessConfigInput } from "../../../config/schema/process"
 import {
-  DEFAULT_DOD_COMMANDS,
   DOD_DESCRIPTION,
-  resolveDefinitionOfDone,
+  resolveDodTemplateSnippet,
 } from "../../../features/process-contract"
 import type { BuiltinSkill } from "../../loader/types"
-
-const DOD = resolveDefinitionOfDone()
-const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
-const DOD_LSP_GATE = DOD.requireLspClean
-  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
-  : "- lsp_diagnostics advisory on the generated files."
 
 export const BDD_BACKEND_SKILL_NAME = "bdd-backend"
 
 const BDD_BACKEND_SKILL_DESCRIPTION =
   "Use when generating API services from BDD contracts, building typed backend endpoints, or implementing Zod-validated API routes — generates typed API services (Zod schemas, service functions, test files) from BDD Contract JSON annotations. Related: bdd-contract, bdd-tests."
 
-export const bddBackendSkill: BuiltinSkill = {
-  name: BDD_BACKEND_SKILL_NAME,
-  description: BDD_BACKEND_SKILL_DESCRIPTION,
-  template: `# BDD Backend Generation
+export function createBddBackendSkill(
+  processConfig?: ProcessConfigInput | null,
+): BuiltinSkill {
+  const { command: dodCommand, lspGate } = resolveDodTemplateSnippet(processConfig)
+
+  return {
+    name: BDD_BACKEND_SKILL_NAME,
+    description: BDD_BACKEND_SKILL_DESCRIPTION,
+    template: `# BDD Backend Generation
 
 ## Overview
 Generate typed API services from BDD Contract JSON annotations.
@@ -63,9 +62,9 @@ If a test fails, read the failure, fix the service (or the test if the test is w
 
 ## Verification (Definition of Done)
 After generation, verify the output against the shared definition-of-done gate:
-- Shared gate command: \`${DOD_COMMAND}\`
+- Shared gate command: \`${dodCommand}\`
 - ${DOD_DESCRIPTION}
-${DOD_LSP_GATE}
+${lspGate}
 
 ## Batch Mode
 When the input is a directory or glob of .contract.json files:
@@ -90,4 +89,7 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
 **Generated demo projects** (output under a demo/out directory): NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control for demo projects. You may only create/edit the generated files in the target output directory.
 
 **Matrixx repository contributions**: follow repo law — branch from \`dev\`, open a PR targeting \`dev\` (never \`master\`), and merge with a merge commit ONLY (squash merge is disabled and forbidden). Never \`--no-verify\` and never force-push. This skill performs no git automation itself; a human or outer flow ships the branch → PR → merge.`,
+  }
 }
+
+export const bddBackendSkill: BuiltinSkill = createBddBackendSkill()

@@ -15,13 +15,15 @@ const skillCache = new Map<string, CachedSkill>()
  * `description` is hydrated on every template access so the cache being
  * populated by an earlier test does not leave subsequent instances empty.
  *
- * @param name - Skill name (used as cache key)
+ * @param name - Skill name (used for metadata/labels)
  * @param skillFactory - Factory returning a full BuiltinSkill
+ * @param cacheKey - Cache key (defaults to the skill name)
  * @returns BuiltinSkill with deferred template resolution
  */
 export function createLazyTemplateSkill(
   name: string,
   skillFactory: () => BuiltinSkill,
+  cacheKey: string = name,
 ): BuiltinSkill {
   const skill: BuiltinSkill = {
     name,
@@ -35,11 +37,11 @@ export function createLazyTemplateSkill(
     enumerable: true,
     configurable: true,
     get(this: BuiltinSkill) {
-      let cached = skillCache.get(name)
+      let cached = skillCache.get(cacheKey)
       if (!cached) {
         const actual = skillFactory()
         cached = { template: actual.template, description: actual.description }
-        skillCache.set(name, cached)
+        skillCache.set(cacheKey, cached)
       }
       // Always hydrate description from cache (idempotent)
       Object.defineProperty(this, "description", {

@@ -31,7 +31,7 @@ describe("skill loader module shape (P5)", () => {
   test("declares one lazy require loader per skill", () => {
     //#given the skillFactories table
     //#when counting per-name loaders
-    const loaders = source.match(/\(\)\s*=>\s*require\("\.\.\/builtin\//g) ?? []
+    const loaders = source.match(/\((?:processConfig)?\)\s*=>\s*require\("\.\.\/builtin\//g) ?? []
 
     //#then every documented builtin skill has an on-demand loader
     expect(loaders.length).toBeGreaterThanOrEqual(68)
@@ -87,5 +87,15 @@ describe("createBuiltinSkills lazy module loading", () => {
     //#then it is filtered out after lazy construction
     expect(skills.map((s) => s.name)).not.toContain("git-master")
     expect(skills).toHaveLength(68)
+  })
+
+  test("registers each DoD skill exactly once", () => {
+    //#given the default builtin skill list
+    const names = createBuiltinSkills().map((s) => s.name)
+
+    //#then no DoD skill appears twice in the registry
+    for (const name of ["quality-gate", "bdd-backend", "bdd-contract", "bdd-frontend", "bdd-tests"]) {
+      expect(names.filter((candidate) => candidate === name)).toHaveLength(1)
+    }
   })
 })

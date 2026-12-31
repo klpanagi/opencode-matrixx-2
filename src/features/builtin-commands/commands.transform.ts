@@ -7,18 +7,24 @@
  * repeated runs over the same disabled set replay identically.
  */
 
+import type { ProcessConfigInput } from "../../config/schema/process"
+import { resolveActiveProcessConfig } from "../../features/process-contract"
 import type { CommandDefinition } from "../command-loader"
-import { BUILTIN_COMMAND_DEFINITIONS } from "./commands"
+import { createBuiltinCommandDefinitions } from "./commands"
 import type { BuiltinCommandName, BuiltinCommands } from "./types"
 
 /** Pure: builtin command entries for a given disabled set. */
 export function buildBuiltinCommandEntries(
   disabledCommands?: BuiltinCommandName[],
+  processConfig?: ProcessConfigInput | null,
 ): BuiltinCommands {
+  const resolvedProcessConfig = resolveActiveProcessConfig(processConfig)
   const disabled = new Set(disabledCommands ?? [])
   const commands: BuiltinCommands = {}
 
-  for (const [name, definition] of Object.entries(BUILTIN_COMMAND_DEFINITIONS)) {
+  for (const [name, definition] of Object.entries(
+    createBuiltinCommandDefinitions(resolvedProcessConfig),
+  )) {
     if (!disabled.has(name as BuiltinCommandName)) {
       const { argumentHint: _argumentHint, ...openCodeCompatible } = definition
       commands[name] = { ...openCodeCompatible, name } as CommandDefinition

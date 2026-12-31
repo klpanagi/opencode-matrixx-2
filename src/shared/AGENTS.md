@@ -17,7 +17,7 @@ shared/
 ├── compaction/                   # Compaction log, model resolver, context limits (8 files)
 ├── config/                       # Data paths, deep-merge, opencode dirs, version (10 files)
 ├── io/                           # File utils, frontmatter, shell-env, zip, ports (9 files)
-├── migration/                    # Hook-name migration — single file hook-names.ts (legacy agent/hook/model names → current or null); NOT a legacy subdir
+├── migration/                    # Hook-name migration — two files: hook-names.ts (legacy agent/hook/model names → current or null) + retired-names.ts (retired skill/command names); NOT a legacy subdir
 ├── model/                        # Model resolution pipeline, requirements, retry (8 files)
 ├── opencode/                     # HTTP API, server auth, plugin detector (6 files)
 ├── policy/                       # Context-mode enforcement, DCP, RTK, injection (10 files)
@@ -35,7 +35,7 @@ shared/
  scope rule: new cross-cutting code goes in the matching scoped dir
  (`agent/`, `comment-scan/`, `compaction/`, `config/`, `io/`, `model/`, `opencode/`,
  `policy/`, `runtime/`, `session/`, `subagent/`, `text/`, `tool/`); the 4 legacy subdirs
- (`command-executor/`, `git-worktree/`, `software-dev-gating/`, `tmux/`, plus loose `command-executor.ts`) stay where they are for import stability. `migration/` is a normal single-file dir (`hook-names.ts`).
+ (`command-executor/`, `git-worktree/`, `software-dev-gating/`, `tmux/`, plus loose `command-executor.ts`) stay where they are for import stability. `migration/` is a normal two-file dir (`hook-names.ts` for legacy agent/hook/model names, `retired-names.ts` with the shared `migrateRetiredNames` for retired skill/command names).
 
 ## MOST IMPORTED
 

@@ -1,16 +1,13 @@
+import type { ProcessConfigInput } from "../../../config/schema/process"
 import {
-  DEFAULT_DOD_COMMANDS,
   DOD_DESCRIPTION,
-  resolveDefinitionOfDone,
+  resolveDodTemplateSnippet,
 } from "../../process-contract"
 
-const DOD = resolveDefinitionOfDone()
-const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
-const DOD_LSP_GATE = DOD.requireLspClean
-  ? "- lsp_diagnostics clean (0 errors) required on files in scope (shared definition-of-done LSP gate); record the raw output as corroborating evidence for the diagnostics dimension."
-  : "- lsp_diagnostics (read-only) for files in scope as corroborating evidence."
+export function createQualityAuditTemplate(processConfig?: ProcessConfigInput | null): string {
+  const { command: dodCommand, auditLspGate } = resolveDodTemplateSnippet(processConfig)
 
-export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic quality audit (v1 advisory-only).
+  return `You are running a read-only deterministic quality audit (v1 advisory-only).
 
 ## Usage
 
@@ -45,7 +42,7 @@ export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic
 
 2. **Gather the deterministic read-only inputs.** All gathering is read-only;
    run nothing that mutates source. Collect, in this order:
-   - Shared definition-of-done verification gate: \`${DOD_COMMAND}\`.
+   - Shared definition-of-done verification gate: \`${dodCommand}\`.
      ${DOD_DESCRIPTION}
    - Per-dimension evidence for the threshold table: typecheck, lint (src-only),
      and tests (the shared definition-of-done command above with mock-heavy
@@ -58,7 +55,7 @@ export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic
      market-symbol-validator for market-symbol code,
      staleness-gap-checker for market-data feed samples.
      Skip inapplicable validators as N/A (see threshold table).
-   ${DOD_LSP_GATE}
+   ${auditLspGate}
    Record each tool's raw exit code and output as evidence.
 
 3. **Compute the DETERMINISTIC grade from exit codes only.** The grade is a pure
@@ -127,3 +124,6 @@ export const QUALITY_AUDIT_TEMPLATE = `You are running a read-only deterministic
 <user-request>
 $ARGUMENTS
 </user-request>`
+}
+
+export const QUALITY_AUDIT_TEMPLATE = createQualityAuditTemplate()

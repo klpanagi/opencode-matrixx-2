@@ -1,8 +1,8 @@
+import type { ProcessConfigInput } from "../../../config/schema/process"
 import {
-  DEFAULT_DOD_COMMANDS,
   DOD_DESCRIPTION,
-  resolveDefinitionOfDone,
-  } from "../../../features/process-contract"
+  resolveDodTemplateSnippet,
+} from "../../../features/process-contract"
 import type { BuiltinSkill } from "../../loader/types"
 
 const QUALITY_GATE_SKILL_NAME = "quality-gate"
@@ -10,17 +10,19 @@ const QUALITY_GATE_SKILL_NAME = "quality-gate"
 const QUALITY_GATE_SKILL_DESCRIPTION =
   "Use when verifying code quality after changes — lint (Biome), typecheck, test execution, and build verification with mandatory evidence. Related: tdd-enforcer, review-work, software-dev."
 
-const DOD = resolveDefinitionOfDone()
-const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
-const DOD_LSP_REQUIREMENT = DOD.requireLspClean
-  ? "LSP gate: require clean `lsp_diagnostics` (0 errors on the project and every changed file) before reporting done."
-  : ""
-const DOD_LSP_EVIDENCE = DOD.requireLspClean ? "✅ lsp_diagnostics — 0 errors" : ""
+export function createQualityGateSkill(
+  processConfig?: ProcessConfigInput | null,
+): BuiltinSkill {
+  const {
+    command: dodCommand,
+    lspRequirement,
+    lspEvidence,
+  } = resolveDodTemplateSnippet(processConfig)
 
-export const qualityGateSkill: BuiltinSkill = {
-  name: QUALITY_GATE_SKILL_NAME,
-  description: QUALITY_GATE_SKILL_DESCRIPTION,
-  template: `# Quality Gate — Mandatory Verification After Code Changes
+  return {
+    name: QUALITY_GATE_SKILL_NAME,
+    description: QUALITY_GATE_SKILL_DESCRIPTION,
+    template: `# Quality Gate — Mandatory Verification After Code Changes
 
 ## THE RULE
 
@@ -44,14 +46,14 @@ Never verify a subset and claim the whole change is green.
 
 Run the full CI suite as the single gate:
 \`\`\`bash
-${DOD_COMMAND}   # full CI: lint + typecheck + isolated tests + build
+${dodCommand}   # full CI: lint + typecheck + isolated tests + build
 \`\`\`
 This one command runs the full definition-of-done pipeline:
 
 ${DOD_DESCRIPTION}
-${DOD_LSP_REQUIREMENT}
+${lspRequirement}
 
-While fixing you may rerun a single check (\`bun run lint\`, \`bun run lint:fix\`, \`bun run typecheck\`, \`${DOD_COMMAND}\`, \`bun run build\`), but the gate itself is the full command. Formatting is handled by OpenCode's native formatter pipeline; fix lint warnings as they appear. Do not stop at the first green — run everything before judging.
+While fixing you may rerun a single check (\`bun run lint\`, \`bun run lint:fix\`, \`bun run typecheck\`, \`${dodCommand}\`, \`bun run build\`), but the gate itself is the full command. Formatting is handled by OpenCode's native formatter pipeline; fix lint warnings as they appear. Do not stop at the first green — run everything before judging.
 
 ### Step 3: READ — read the output, do not skim it
 
@@ -69,9 +71,9 @@ Report evidence for each check:
 \`\`\`
 ✅ bun run lint — 0 issues
 ✅ bun run typecheck — no errors
-✅ ${DOD_COMMAND} — N passed, 0 failed
+✅ ${dodCommand} — N passed, 0 failed
 ✅ bun run build — success
-${DOD_LSP_EVIDENCE}
+${lspEvidence}
 \`\`\`
 
 If ANY check fails: STOP. Do not report done. Fix the failure, then re-run the whole gate from Step 2 (RUN).
@@ -154,4 +156,7 @@ blocks nothing automatically. Non-blocking by design.
 | Skip build because "tests pass" | Build validates exports and declarations |
 | Report done without running verification | Never trust — always verify |
 `,
+  }
 }
+
+export const qualityGateSkill: BuiltinSkill = createQualityGateSkill()

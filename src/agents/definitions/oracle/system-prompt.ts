@@ -1,3 +1,7 @@
+import {
+  type ProcessConfigInput,
+  resolveProcessConfig,
+} from "../../../config/schema/process"
 import type { PermissionRule } from "../../../shared/agent/permission-compat"
 import { rule } from "../../../shared/agent/permission-compat"
 import { ORACLE_BEHAVIORAL_SUMMARY } from "./behavioral-summary"
@@ -16,13 +20,24 @@ import { ORACLE_PLAN_TEMPLATE } from "./plan-template"
  */
 export function createOracleSystemPrompt(config?: {
   plans?: { smith_max_review_rounds?: number }
+  process?: ProcessConfigInput | null
 }): string {
-  return `${ORACLE_IDENTITY_CONSTRAINTS}
+  const base = `${ORACLE_IDENTITY_CONSTRAINTS}
 ${ORACLE_INTERVIEW_MODE}
 ${ORACLE_PLAN_GENERATION}
 ${createOracleHighAccuracyMode(resolveSmithMaxReviewRounds(config))}
 ${ORACLE_PLAN_TEMPLATE}
 ${ORACLE_BEHAVIORAL_SUMMARY}`
+
+  const { seraph, smith } = resolveProcessConfig(config?.process).strict_gates
+  if (seraph && smith) return base
+
+  return `${base}
+
+## RESOLVED PROCESS STRICT GATES
+process.strict_gates.seraph = ${seraph}
+process.strict_gates.smith = ${smith}
+When process.strict_gates.seraph is false, skip the Seraph pre-planning consult. When process.strict_gates.smith is false, skip the Smith plan review. Gates marked true remain mandatory.`
 }
 
 export const ORACLE_SYSTEM_PROMPT = createOracleSystemPrompt()

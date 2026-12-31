@@ -215,7 +215,7 @@ Without `enabled: true`, the skill stops immediately and tells you how to turn i
 
 | Path | Contents |
 |------|----------|
-| `src/skills/builtin/<category>/` | The 71 built-in skill modules, one file per skill |
+| `src/skills/builtin/<category>/` | The 71 built-in skills across 76 modules (multi-file skills live in subdirectories; `playwright.ts` exports two skills) |
 | `src/skills/builtin/index.ts` | Type-level re-exports |
 | `src/skills/loader/factories.ts` | `createBuiltinSkills()`, lazy loading, and disabled-skill filtering |
 | `src/config/schema/skills.ts` | `SkillsConfigSchema` and the per-skill definition |
