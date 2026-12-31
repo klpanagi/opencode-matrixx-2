@@ -574,5 +574,30 @@ describe("start-work hook", () => {
       expect(output.parts[0].text).not.toContain("RESUMING")
       expect(output.parts[0].text).not.toContain("Previous Work Complete")
     })
+    test("writes verification summary and advances to execute stage", async () => {
+      //#given a fresh plan selected via user-request
+      const plansDir = join(testDir, ".matrixx", "plans")
+      mkdirSync(plansDir, { recursive: true })
+      const planPath = join(plansDir, "exec-plan.md")
+      writeFileSync(planPath, "# Exec Plan\n- [ ] Task 1")
+      const hook = createStartWorkHook(createMockMatrixxContext())
+      const output = {
+        parts: [
+          {
+            type: "text",
+            text: "<session-context>\n<user-request>exec-plan</user-request>\n</session-context>",
+          },
+        ],
+      }
+      //#when start-work runs
+      await hook["chat.message"]({ sessionID: "session-exec" }, output)
+      //#then mission state carries verification and the execute stage
+      const state = readMissionState(testDir)
+      expect(state?.plan_name).toBe("exec-plan")
+      expect(state?.stage).toBe("execute")
+      expect(state?.verification?.verified).toBe(false)
+      expect(typeof state?.verification?.checkedAt).toBe("string")
+    })
+
   })
 })

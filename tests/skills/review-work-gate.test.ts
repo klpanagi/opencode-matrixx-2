@@ -88,6 +88,16 @@ describe("review-work 6-agent panel seats + final-only review (no per-task gate)
     expect(template).not.toMatch(/\| Oracle \|/)
   })
 
+  test("mouse-the-one seats carry tdd-enforcer for the TDD gate", () => {
+    //#given template
+    const template = reviewWorkSkill.template
+    //#when seat launch blocks are scanned
+    //#then every mouse-the-one seat requests tdd-enforcer and the disabled caveat is documented
+    expect(template).toContain('load_skills=["playwright", "dev-browser", "tdd-enforcer"]')
+    expect(template).toContain('load_skills=["git-master", "tdd-enforcer"]')
+    expect(template).toContain('load_skills=["remove-ai-slops", "tdd-enforcer"]')
+    expect(template).toMatch(/tdd_enforcer[^\n]*(disabled|off)|when TDD enforcement is disabled/i)
+  })
   test("software-dev REVIEW row consistent with 6-agent panel", () => {
     //#given template
     const template = softwareDevSkill.template

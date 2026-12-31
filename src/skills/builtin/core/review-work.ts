@@ -75,6 +75,7 @@ Launch ALL 6 in a single turn. No sequential launches. No waiting between them. 
 **Give every reviewer full context in the prompt.** Reviewers can read files and run read-only commands, but including DIFF + FILE_CONTENTS + all context directly in the prompt saves tool round-trips and keeps the review independent.
 
 **mouse-the-one agents are autonomous** - they can read files, run commands, and use tools. Give them goals and pointers, not raw content dumps. **Merovingian reviewers are read-only** - they can read files and run read-only commands, so include DIFF + FILE_CONTENTS + context directly in their prompts.
+**TDD gate**: mouse-the-one is a code-writing category, so when TDD enforcement is enabled the subagent TDD gate requires \`"tdd-enforcer"\` in \`load_skills\`. Seats 2, 5, and 6 therefore include it; omit \`"tdd-enforcer"\` only when \`tdd_enforcer\` is disabled, because a disabled skill fails skill resolution.
 
 ---
 
@@ -146,7 +147,7 @@ OUTPUT FORMAT:
 \`\`\`
 subagent(
   agent="mouse-the-one",
-  load_skills=["playwright", "dev-browser"],
+  load_skills=["playwright", "dev-browser", "tdd-enforcer"],
   description="QA by actually running and using the application",
   prompt="""
 <review_type>QA - HANDS-ON APP EXECUTION</review_type>
@@ -294,7 +295,7 @@ OUTPUT FORMAT:
 \`\`\`
 subagent(
   agent="mouse-the-one",
-  load_skills=["git-master"],
+  load_skills=["git-master", "tdd-enforcer"],
   description="Mine all accessible contexts for missed requirements or background knowledge",
   prompt="""
 <review_type>CONTEXT MINING - MISSED REQUIREMENTS & BACKGROUND</review_type>
@@ -361,7 +362,7 @@ OUTPUT FORMAT:
 \`\`\`
 subagent(
   agent="mouse-the-one",
-  load_skills=["remove-ai-slops"],
+  load_skills=["remove-ai-slops", "tdd-enforcer"],
   description="Detect AI-generated code smells in changes",
   prompt="""
 <review_type>AI SLOP DETECTION (supplementary)</review_type>

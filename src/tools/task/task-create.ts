@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { MatrixxConfig } from "../../config/schema";
+import { resolveActivePlanName } from "../../features/mission-state/active-plan-link";
 import {
   acquireLockWithRetry,
   getTaskDir,
@@ -164,7 +165,14 @@ async function handleCreate(
       throw new TaskLockUnavailableError(taskDir)
     }
 
-    const inputs = parsed.mode === "batch" ? parsed.items : [parsed.input]
+    const activePlanName = resolveActivePlanName(directory)
+    const stampPlanLink = (input: TaskCreateInput): TaskCreateInput => {
+      if (!activePlanName) return input
+      const existing = input.metadata?.planName
+      if (typeof existing === "string" && existing.length > 0) return input
+      return { ...input, metadata: { ...(input.metadata ?? {}), planName: activePlanName } }
+    }
+    const inputs = (parsed.mode === "batch" ? parsed.items : [parsed.input]).map(stampPlanLink)
     const errors: TaskCreateItemError[] = parsed.mode === "batch" ? [...parsed.errors] : []
     const tasks: CreatedTaskSummary[] = []
     const created: TaskObject[] = []

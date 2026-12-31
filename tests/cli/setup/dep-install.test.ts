@@ -1,7 +1,15 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type SpawnRunner, runDepInstall, selectInstallable, verifyInstall } from "../../../src/cli/setup/dep-install";
+import {
+  isProjectLocalBinaryPath,
+  type SpawnRunner,
+  runDepInstall,
+  selectInstallable,
+  verifyInstall,
+} from "../../../src/cli/setup/dep-install";
 import type { InstallSpec } from "../../../src/cli/setup/install-specs";
 
 const baseSpec: InstallSpec = {
@@ -171,6 +179,68 @@ describe("verifyInstall", () => {
   });
 });
 
+describe("verifyInstall ignores project-local binaries", () => {
+  test("isProjectLocalBinaryPath detects node_modules/.bin segments", () => {
+    //#given absolute and relative project-local binary paths
+    //#when classified
+    //#then both are project-local while a global bin path is not
+    expect(isProjectLocalBinaryPath("/repo/node_modules/.bin/ast-grep")).toBe(true)
+    expect(isProjectLocalBinaryPath("node_modules/.bin/ast-grep")).toBe(true)
+    expect(isProjectLocalBinaryPath("/usr/local/bin/ast-grep")).toBe(false)
+  })
+  test("treats a binary only present in node_modules/.bin as not installed", () => {
+    //#given a fake project-local bin on PATH
+    const root = mkdtempSync(join(tmpdir(), "matrixx-setup-local-"))
+    const binDir = join(root, "node_modules", ".bin")
+    mkdirSync(binDir, { recursive: true })
+    const binary = join(binDir, "matrixx-fake-ast-grep")
+    writeFileSync(binary, "#!/bin/sh\nexit 0\n")
+    chmodSync(binary, 0o755)
+    const originalPath = process.env.PATH
+    try {
+      process.env.PATH = `${binDir}:${originalPath ?? ""}`
+      //#when verified
+      const ok = verifyInstall({
+        dep: "x",
+        argv: [],
+        network: false,
+        timeoutMs: 1,
+        verify: ["matrixx-fake-ast-grep", "--version"],
+      })
+      //#then it is not accepted as a global install
+      expect(ok).toBe(false)
+    } finally {
+      process.env.PATH = originalPath
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+  test("accepts a binary found on PATH outside node_modules/.bin", () => {
+    //#given a fake global bin directory on PATH
+    const root = mkdtempSync(join(tmpdir(), "matrixx-setup-global-"))
+    const binDir = join(root, "bin")
+    mkdirSync(binDir, { recursive: true })
+    const binary = join(binDir, "matrixx-fake-global-grep")
+    writeFileSync(binary, "#!/bin/sh\nexit 0\n")
+    chmodSync(binary, 0o755)
+    const originalPath = process.env.PATH
+    try {
+      process.env.PATH = `${binDir}:${originalPath ?? ""}`
+      //#when verified
+      const ok = verifyInstall({
+        dep: "x",
+        argv: [],
+        network: false,
+        timeoutMs: 1,
+        verify: ["matrixx-fake-global-grep", "--version"],
+      })
+      //#then it is accepted
+      expect(ok).toBe(true)
+    } finally {
+      process.env.PATH = originalPath
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
 describe("selectInstallable already-satisfied guard", () => {
   test("skips a spec whose verifyPath already exists, so no spawn happens", () => {
     //#given a spec that verifies an existing package file

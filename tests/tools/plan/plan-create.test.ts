@@ -174,3 +174,34 @@ describe("plan_create validation + size cap", () => {
     expect(res.error).toBeUndefined()
   })
 })
+
+describe("plan_create start commit", () => {
+  test("records gitHead sha from the repository HEAD", async () => {
+    //#given a temporary git repository with one commit
+    const repo = join(tmpdir(), `plan-create-git-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    mkdirSync(join(repo, ".matrixx/plans"), { recursive: true })
+    Bun.spawnSync(["git", "init", "-q"], { cwd: repo })
+    Bun.spawnSync(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"], {
+      cwd: repo,
+    })
+    const sha = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: repo }).stdout.toString().trim()
+    try {
+      const createTool = createPlanCreateTool()
+      //#when the plan is created
+      const res = JSON.parse(
+        await createTool.execute(
+          { filePath: ".matrixx/plans/git-plan.md", content: buildConformantPlan() },
+          testContext(repo),
+        ),
+      )
+      //#then the metadata records the start commit sha
+      expect(res.success).toBe(true)
+      const stored = parseMetadataComment(
+        readFileSync(join(repo, ".matrixx/plans/git-plan.md"), "utf-8"),
+      )
+      expect(stored?.gitHead?.sha).toBe(sha)
+    } finally {
+      rmSync(repo, { recursive: true, force: true })
+    }
+  })
+})

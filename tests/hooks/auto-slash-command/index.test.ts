@@ -335,3 +335,20 @@ describe("createAutoSlashCommandHook", () => {
     })
   })
 })
+
+describe("createAutoSlashCommandHook token substitution", () => {
+  it("passes the session id into the expanded template", async () => {
+    //#given a start-work slash message
+    const hook = createAutoSlashCommandHook()
+    const input = createMockInput("ses_hook_evidence", "msg-start-work-token-test")
+    const output = createMockOutput("/start-work my-plan")
+    //#when the hook expands the command
+    await hook["chat.message"](input, output)
+    //#then the session id and arguments are substituted
+    const text = output.parts[0].text ?? ""
+    expect(text).toContain("my-plan")
+    expect(text).toContain("ses_hook_evidence")
+    expect(text).not.toContain("$ARGUMENTS")
+    expect(text).not.toContain("$SESSION_ID")
+  })
+})

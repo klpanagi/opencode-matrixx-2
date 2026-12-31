@@ -23,6 +23,7 @@ import type {
 } from "../tool/context"
 import { createEventDispatcher } from "../tool/event-dispatch"
 import type { Hooks } from "../tool/legacy-hooks"
+import { updateSubagentInputSchema } from "../tool/subagent-input-schema"
 
 /**
  * Loose handler shapes the V2 registration below relies on.
@@ -166,6 +167,7 @@ async function registerDomainTools(input: RegisterDomainsInput & { bridge: Domai
           if (override.parameters !== undefined) tool.input = override.parameters
         })
       }
+      updateSubagentInputSchema(editor)
     }),
   )
 

@@ -126,7 +126,11 @@ All ${progress.total} tasks are done. Create a new plan with: /plan "your task"`
             if (existingState) {
               clearMissionState(stateRoot)
             }
-            const newState = createMissionState(matchedPlan, sessionId, "niobe")
+            const newState = createMissionState(matchedPlan, sessionId, {
+              agent: "niobe",
+              stage: "execute",
+              verification: { verified: false, checkedAt: timestamp },
+            })
             writeMissionState(stateRoot, newState)
             
             contextInfo = `
@@ -239,7 +243,11 @@ Review stale candidates for archival; triage-empty plans need checkboxes or manu
         } else if (incompletePlans.length === 1) {
           const planPath = incompletePlans[0]
           const progress = getPlanProgress(planPath)
-          const newState = createMissionState(planPath, sessionId, "niobe")
+          const newState = createMissionState(planPath, sessionId, {
+            agent: "niobe",
+            stage: "execute",
+            verification: { verified: false, checkedAt: timestamp },
+          })
           writeMissionState(stateRoot, newState)
 
           contextInfo += `

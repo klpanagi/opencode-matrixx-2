@@ -70,7 +70,11 @@ export function createAutoSlashCommandHook(options?: AutoSlashCommandHookOptions
         args: parsed.args,
       })
 
-      const result = await executeSlashCommand(parsed, executorOptions)
+      const result = await executeSlashCommand(parsed, {
+        ...executorOptions,
+        sessionID: input.sessionID,
+        timestamp: new Date().toISOString(),
+      })
 
       const idx = findSlashCommandPartIndex(output.parts)
       if (idx < 0) {
@@ -116,7 +120,11 @@ export function createAutoSlashCommandHook(options?: AutoSlashCommandHookOptions
         raw: `/${input.command}${input.arguments ? ` ${input.arguments}` : ""}`,
       }
 
-      const result = await executeSlashCommand(parsed, executorOptions)
+      const result = await executeSlashCommand(parsed, {
+        ...executorOptions,
+        sessionID: input.sessionID,
+        timestamp: new Date().toISOString(),
+      })
 
       if (!result.success || !result.replacementText) {
         log(`[auto-slash-command] command.execute.before - command not found in our executor`, {

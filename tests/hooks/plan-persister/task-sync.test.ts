@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { writeMissionState } from "../../../src/features/mission-state/storage"
+import { parseMetadataComment, upsertMetadataComment } from "../../../src/features/mission-state/plan-storage"
 import type { MissionState } from "../../../src/features/mission-state/types"
 import type { TaskObject } from "../../../src/tools/task/types"
 import { collectLinkedTodos, isTaskLinkedToMission, isTerminalTaskStatus } from "../../../src/hooks/plan-persister/task-link"
@@ -195,5 +196,30 @@ describe("task-link decisions", () => {
     expect(isTerminalTaskStatus("deleted")).toBe(true)
     expect(isTerminalTaskStatus("pending")).toBe(false)
     expect(isTerminalTaskStatus("in_progress")).toBe(false)
+  })
+})
+
+describe("plan sync start commit preservation", () => {
+  test("keeps the plan's original gitHead when syncing later tasks", async () => {
+    //#given a plan whose metadata already records a start commit
+    const { dir, planPath, mission } = setupScratch()
+    const original = readFileSync(planPath, "utf-8")
+    const seeded = upsertMetadataComment(original, {
+      id: "scratch",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      sessionId: SESSION,
+      todoTotal: 2,
+      todoCompleted: 0,
+      gitHead: { sha: "startsha123", branch: "main" },
+    })
+    writeFileSync(planPath, seeded, "utf-8")
+    const task = makeTask(dir)
+    //#when a later sync runs
+    const result = await maybeSyncTaskToPlans({ directory: dir, task, config: {} })
+    //#then the start commit survives the sync
+    expect(result.ok).toBe(true)
+    const stored = parseMetadataComment(readFileSync(planPath, "utf-8"))
+    expect(stored?.gitHead?.sha).toBe("startsha123")
+    expect(mission.plan_name).toBe("scratch")
   })
 })
