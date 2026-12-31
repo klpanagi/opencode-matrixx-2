@@ -4832,25 +4832,18 @@
           "type": "object",
           "properties": {
             "commands": {
-              "default": [
-                "bun run test"
-              ],
-              "description": "Single definition-of-done command list (default: [\"bun run test\"])",
+              "minItems": 1,
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "Single definition-of-done command list (default: [\"bun run test\"])"
             },
             "require_lsp_clean": {
-              "default": true,
-              "description": "Require clean lsp_diagnostics before completion (default: true)",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Require clean lsp_diagnostics before completion (default: true)"
             }
           },
-          "required": [
-            "commands",
-            "require_lsp_clean"
-          ],
           "additionalProperties": false
         },
         "verification_ledger": {
@@ -4858,14 +4851,10 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": false,
-              "description": "Enable the verification ledger (default: false, opt-in; owned by verification-layer P1)",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Enable the verification ledger (default: false, opt-in; owned by verification-layer P1)"
             }
           },
-          "required": [
-            "enabled"
-          ],
           "additionalProperties": false
         },
         "verify_gate": {
@@ -4873,14 +4862,10 @@
           "type": "object",
           "properties": {
             "required": {
-              "default": false,
-              "description": "Require the verify gate (default: false, opt-in; owned by verification-layer P1)",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Require the verify gate (default: false, opt-in; owned by verification-layer P1)"
             }
           },
-          "required": [
-            "required"
-          ],
           "additionalProperties": false
         },
         "strict_gates": {
@@ -4888,29 +4873,17 @@
           "type": "object",
           "properties": {
             "seraph": {
-              "default": true,
-              "description": "Seraph always runs before planning (default: true)",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Seraph always runs before planning (default: true)"
             },
             "smith": {
-              "default": true,
-              "description": "Smith always runs after the plan (default: true)",
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Smith always runs after the plan (default: true)"
             }
           },
-          "required": [
-            "seraph",
-            "smith"
-          ],
           "additionalProperties": false
         }
       },
-      "required": [
-        "definition_of_done",
-        "verification_ledger",
-        "verify_gate",
-        "strict_gates"
-      ],
       "additionalProperties": false
     },
     "post_read_injector": {

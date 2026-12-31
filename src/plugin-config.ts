@@ -24,20 +24,49 @@ import {
   parseJsonc,
 } from "./shared";
 import { migrateHookNames } from "./shared/migration/hook-names";
+import {
+  migrateCommandNames,
+  migrateSkillNames,
+} from "./shared/migration/retired-names";
 
-function sanitizeDisabledHooks(
-  raw: Record<string, unknown>,
-): Record<string, unknown> {
-  const hooks = raw.disabled_hooks;
-  if (!Array.isArray(hooks)) return raw;
-  const result = migrateHookNames(hooks.filter((h): h is string => typeof h === "string"));
-  if (!result.changed) return raw;
-  if (result.removed.length > 0) {
-    log("Removed retired hooks from disabled_hooks:", result.removed);
-  }
-  return { ...raw, disabled_hooks: result.migrated };
+interface DisabledNameSpec {
+  field: "disabled_hooks" | "disabled_skills" | "disabled_commands"
+  label: string
+  migrate: (names: string[]) => { migrated: string[]; changed: boolean; removed: string[] }
 }
 
+const DISABLED_NAME_SPECS: readonly DisabledNameSpec[] = [
+  { field: "disabled_hooks", label: "hooks", migrate: migrateHookNames },
+  { field: "disabled_skills", label: "skills", migrate: migrateSkillNames },
+  { field: "disabled_commands", label: "commands", migrate: migrateCommandNames },
+]
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string")
+}
+
+function sanitizeDisabledField(
+  raw: Record<string, unknown>,
+  spec: DisabledNameSpec,
+): Record<string, unknown> {
+  const value = raw[spec.field]
+  if (!isStringArray(value)) return raw
+  const result = spec.migrate(value)
+  if (!result.changed) return raw
+  if (result.removed.length > 0) {
+    log(`Removed retired ${spec.label} from ${spec.field}:`, result.removed)
+  }
+  return { ...raw, [spec.field]: result.migrated }
+}
+
+function sanitizeDisabledNames(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  return DISABLED_NAME_SPECS.reduce(
+    (current, spec) => sanitizeDisabledField(current, spec),
+    raw,
+  )
+}
 
 let hasWarnedAboutLegacyWebsearchKey = false;
 
@@ -71,7 +100,7 @@ export function resetLegacyWebsearchWarningForTesting(): void {
 export function parseConfigPartially(
   rawConfig: Record<string, unknown>
 ): MatrixxConfig | null {
-  const sanitized = stripLegacyWebsearchKey(sanitizeDisabledHooks(rawConfig));
+  const sanitized = stripLegacyWebsearchKey(sanitizeDisabledNames(rawConfig));
   const fullResult = MatrixxConfigSchema.safeParse(sanitized);
   if (fullResult.success) {
     return fullResult.data;
@@ -133,7 +162,7 @@ function loadConfigFromPath(
   try {
     if (fs.existsSync(configPath)) {
       const content = fs.readFileSync(configPath, "utf-8");
-      const rawConfig = stripLegacyWebsearchKey(sanitizeDisabledHooks(parseJsonc<Record<string, unknown>>(content)));
+      const rawConfig = stripLegacyWebsearchKey(sanitizeDisabledNames(parseJsonc<Record<string, unknown>>(content)));
 
 
       const result = MatrixxConfigSchema.safeParse(rawConfig);
@@ -251,6 +280,7 @@ export function mergeConfigs(
     ...override,
     agents: deepMerge(base.agents, override.agents),
     categories: deepMerge(base.categories, override.categories),
+    process: deepMerge(base.process, override.process),
     model_presets: mergedPresets,
     disabled_agents: [...disabledAgentsSet],
     disabled_mcps: [...disabledMcpsSet],

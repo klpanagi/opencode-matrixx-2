@@ -70,7 +70,7 @@ describe("process config schema", () => {
     expect(resolved.verify_gate.required).toBe(true)
   })
 
-  test("ProcessConfigSchema.parse resolves nested defaults", () => {
+  test("ProcessConfigSchema.parse does not materialize nested defaults", () => {
     //#given
     const raw = {}
 
@@ -78,12 +78,10 @@ describe("process config schema", () => {
     const result = ProcessConfigSchema.parse(raw)
 
     //#then
-    expect(result.definition_of_done.commands).toEqual(["bun run test"])
-    expect(result.definition_of_done.require_lsp_clean).toBe(true)
-    expect(result.verification_ledger.enabled).toBe(false)
-    expect(result.verify_gate.required).toBe(false)
-    expect(result.strict_gates.seraph).toBe(true)
-    expect(result.strict_gates.smith).toBe(true)
+    expect(result.definition_of_done).toBeUndefined()
+    expect(result.verification_ledger).toBeUndefined()
+    expect(result.verify_gate).toBeUndefined()
+    expect(result.strict_gates).toBeUndefined()
   })
 
   test("MatrixxConfigSchema accepts an absent process block", () => {
@@ -109,11 +107,26 @@ describe("process config schema", () => {
     //#when
     const result = MatrixxConfigSchema.parse(raw)
 
-    //#then
-    expect(result.process?.definition_of_done.require_lsp_clean).toBe(false)
-    expect(result.process?.definition_of_done.commands).toEqual(["bun run test"])
-    expect(result.process?.strict_gates).toEqual({ seraph: false, smith: true })
-    expect(result.process?.verification_ledger.enabled).toBe(false)
+    //#then only explicit leaves are kept and unprovided blocks stay absent
+    expect(result.process?.definition_of_done?.require_lsp_clean).toBe(false)
+    expect(result.process?.definition_of_done?.commands).toBeUndefined()
+    expect(result.process?.strict_gates).toEqual({ seraph: false })
+    expect(result.process?.verification_ledger).toBeUndefined()
+  })
+
+  test("MatrixxConfigSchema keeps partial strict_gates free of default materialization", () => {
+    //#given a partial strict_gates block setting only smith
+    const raw = {
+      process: {
+        strict_gates: { smith: false },
+      },
+    }
+
+    //#when the full config schema parses it
+    const result = MatrixxConfigSchema.parse(raw)
+
+    //#then smith is preserved and seraph is not materialized
+    expect(result.process?.strict_gates).toEqual({ smith: false })
   })
 
   test("rejects invalid types with a ZodError", () => {
@@ -139,5 +152,22 @@ describe("process config schema", () => {
 
     //#then
     expect(result.success).toBe(false)
+  })
+
+  test("rejects an empty definition_of_done commands list", () => {
+    //#given a process config with an empty commands array
+    const raw = { process: { definition_of_done: { commands: [] } } }
+
+    //#when the full config schema parses it
+    const result = MatrixxConfigSchema.safeParse(raw)
+
+    //#then it is rejected at the commands path
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      const issue = result.error.issues.find(
+        (i) => i.path.join(".") === "process.definition_of_done.commands",
+      )
+      expect(issue).toBeDefined()
+    }
   })
 })

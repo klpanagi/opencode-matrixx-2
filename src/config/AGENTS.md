@@ -9,7 +9,7 @@ Zod schema definitions for plugin configuration. Schema component files composin
 config/
 ├── schema/                    # ~40 schema component files
 │   ├── matrixx-config.ts         # Root schema composition
-│   ├── agent-names.ts         # BuiltinAgentNameSchema (21 names: 13 core + 8 mouse-*), BuiltinSkillNameSchema (72 skills)
+│   ├── agent-names.ts         # BuiltinAgentNameSchema (21 names: 13 core + 8 mouse-*), BuiltinSkillNameSchema (71 skills)
 │   ├── agent-overrides.ts     # AgentOverrideConfigSchema (model, variant, temp, thinking...)
 │   ├── agent-definitions.ts
 │   ├── assembly.ts
@@ -17,7 +17,7 @@ config/
 │   ├── background-task.ts     # BackgroundTaskConfigSchema
 │   ├── browser-automation.ts  # BrowserAutomationConfigSchema
 │   ├── categories.ts          # 8 categories: construct, source, rabbit-hole, glitch, bullet-time, blue-pill, the-one, transmission
-│   ├── commands.ts            # BuiltinCommandNameSchema (26 commands)
+│   ├── commands.ts            # BuiltinCommandNameSchema (25 commands)
 │   ├── comment-checker.ts     # CommentCheckerConfigSchema
 │   ├── context-mode.ts
 │   ├── dcp.ts
@@ -38,6 +38,7 @@ config/
 │   ├── morpheus-agent.ts      # MorpheusAgentConfigSchema
 │   ├── notification.ts        # NotificationConfigSchema
 │   ├── plans.ts
+│   ├── process.ts              # ProcessConfigSchema (definition_of_done, verification_ledger, verify_gate, strict_gates)
 │   ├── rtk.ts
 │   ├── runtime-fallback.ts
 │   ├── security.ts
@@ -58,11 +59,11 @@ config/
 
 ## ROOT SCHEMA
 
-`MatrixxConfigSchema` composes: `$schema`, `global_model`, `model_presets`, `tasks` (unconditional; `enabled` is retained-deprecated and ignored), `default_run_agent`, `auto_update`, `disabled_{mcps,agents,skills,hooks,commands,tools}`, `agents` (13 core + 8 mouse-*), `categories` (8), `skills`, `knowledge`, `tdd_enforcer`, `softwareDevEnforcement`, `assembly`, `security`, `tool_gating`, `matrixx_self_config`, `memory`, `headroom`, `context_mode`, `rtk`, `morpheus`, `morpheus_agent`, `matrix_loop`, `background_task`, `babysitting`, `notification`, `plans`, `browser_automation_engine`, `tmux`, `dcp`, `modelRequirements`, `complexityDowngrades`, `_migrations`
+`MatrixxConfigSchema` composes: `$schema`, `global_model`, `model_presets`, `tasks` (unconditional; `enabled` is retained-deprecated and ignored), `default_run_agent`, `auto_update`, `disabled_{mcps,agents,skills,hooks,commands,tools}`, `agents` (13 core + 8 mouse-*), `categories` (8), `skills`, `knowledge`, `tdd_enforcer`, `softwareDevEnforcement`, `assembly`, `security`, `tool_gating`, `matrixx_self_config`, `memory`, `headroom`, `context_mode`, `rtk`, `morpheus`, `morpheus_agent`, `matrix_loop`, `background_task`, `babysitting`, `notification`, `plans`, `process`, `browser_automation_engine`, `tmux`, `dcp`, `modelRequirements`, `complexityDowngrades`, `_migrations`
 
 ## CONFIGURATION HIERARCHY
 
-Project (`.opencode/matrixx.json` or `.opencode/matrixx.jsonc`) → User (`~/.config/opencode/matrixx.json` or `matrixx.jsonc`; `resolveConfigPath` in `plugin-config.ts` detects both extensions, the CLI setup wizard writes `matrixx.jsonc`) → Defaults — both JSONC (`src/shared/text/jsonc-parser.ts`, comments + trailing commas). Old agent and hook names auto-migrate via `shared/migration/`; the 13 retired hook names map to `null` there (`HOOK_NAME_MAP` in `src/shared/migration/hook-names.ts`) so existing `disabled_hooks` lists keep loading. `new_task_system_enabled` and `experimental.task_system` still parse but are ignored, with a one-time deprecation warning.
+Project (`.opencode/matrixx.json` or `.opencode/matrixx.jsonc`) → User (`~/.config/opencode/matrixx.json` or `matrixx.jsonc`; `resolveConfigPath` in `plugin-config.ts` detects both extensions, the CLI setup wizard writes `matrixx.jsonc`) → Defaults — both JSONC (`src/shared/text/jsonc-parser.ts`, comments + trailing commas). Old agent, hook, skill, and command names auto-migrate via `shared/migration/`; the 13 retired hook names map to `null` there (`HOOK_NAME_MAP` in `src/shared/migration/hook-names.ts`) so existing `disabled_hooks` lists keep loading, and retired skill/command names (`security-review`, `quality-assurance`) are stripped with a log via `shared/migration/retired-names.ts` (`RETIRED_SKILL_NAMES` / `RETIRED_COMMAND_NAMES`). `new_task_system_enabled` and `experimental.task_system` still parse but are ignored, with a one-time deprecation warning.
 
 ## AGENT OVERRIDE FIELDS
 
@@ -70,4 +71,4 @@ Project (`.opencode/matrixx.json` or `.opencode/matrixx.jsonc`) → User (`~/.co
 
 ## AFTER SCHEMA CHANGES
 
-Run `bun run build:schema` to regenerate `dist/matrixx.schema.json`
+Run `bun run build:schema` to regenerate both `dist/matrixx.schema.json` and the tracked `assets/matrixx.schema.json`
