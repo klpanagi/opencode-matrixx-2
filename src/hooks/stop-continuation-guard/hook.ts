@@ -60,12 +60,12 @@ export function createStopContinuationGuardHook(
 ): StopContinuationGuard {
   const stateRoot = options?.directory ?? stateRootFromPluginContext(ctx)
   const nowMonotonic = options?.nowMonotonic ?? getMonotonicNow
-  let lastStopMonotonic: number | undefined
+  const lastStopBySession = new Map<string, number>()
 
   const requestStopOnMission = (sessionID: string): void => {
     const next = updateMissionState(stateRoot, requestMissionStop)
     if (next) {
-      lastStopMonotonic = nowMonotonic()
+      lastStopBySession.set(sessionID, nowMonotonic())
       log(`[${HOOK_NAME}] Continuation stopped for session`, { sessionID })
     } else {
       log(`[${HOOK_NAME}] No active mission to stop`, { sessionID })
@@ -74,7 +74,11 @@ export function createStopContinuationGuardHook(
 
   const clearStopOnMission = (reason: string, sessionID?: string): void => {
     const cleared = updateMissionState(stateRoot, clearMissionStop)
-    lastStopMonotonic = undefined
+    if (sessionID === undefined) {
+      lastStopBySession.clear()
+    } else {
+      lastStopBySession.delete(sessionID)
+    }
     if (cleared) {
       log(`[${HOOK_NAME}] Continuation guard cleared (${reason})`, { sessionID })
     }
@@ -135,6 +139,7 @@ export function createStopContinuationGuardHook(
     if (!mission?.stop_requested) {
       return { blocked: false, reason: "not-stopped" }
     }
+    const lastStopMonotonic = lastStopBySession.get(sessionID)
     const ageMs =
       lastStopMonotonic !== undefined
         ? nowMonotonic() - lastStopMonotonic
@@ -162,7 +167,7 @@ export function createStopContinuationGuardHook(
 
   const clear = (sessionID: string): void => {
     clearMissionStopRequest(stateRoot)
-    lastStopMonotonic = undefined
+    lastStopBySession.delete(sessionID)
     log(`[${HOOK_NAME}] Continuation guard cleared for session`, { sessionID })
   }
 
@@ -187,7 +192,7 @@ export function createStopContinuationGuardHook(
     const mission = readMissionState(stateRoot)
     if (mission?.stop_requested) {
       clearMissionStopRequest(stateRoot)
-      lastStopMonotonic = undefined
+      lastStopBySession.delete(sessionID)
       log(`[${HOOK_NAME}] Cleared stop state on new user message`, { sessionID })
     }
   }

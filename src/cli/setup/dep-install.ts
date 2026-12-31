@@ -92,7 +92,10 @@ export function isProjectLocalBinaryPath(path: string): boolean {
   return false;
 }
 export function verifyInstall(spec: InstallSpec): boolean {
-  if (spec.verifyPath) return existsSync(spec.verifyPath);
+  if (spec.verifyPath) {
+    if (isProjectLocalBinaryPath(spec.verifyPath)) return false;
+    return existsSync(spec.verifyPath);
+  }
   if (!spec.verify || spec.verify.length === 0) return true;
   const binary = spec.verify[0];
   if (!binary) return false;

@@ -1,9 +1,9 @@
 /// <reference types="bun-types" />
 import { describe, test, expect } from "bun:test"
+import { isPlanComplete } from "../../../src/features/mission-state/completion"
 import {
   PLAN_STATUS_ORDER,
   isPlanStatusTransitionAllowed,
-  isPlanComplete,
 } from "../../../src/features/plan-contract/schema"
 
 describe("plan status forward-only transitions", () => {

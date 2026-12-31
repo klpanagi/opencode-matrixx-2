@@ -10,7 +10,7 @@
 import { statSync } from "node:fs"
 import type { MatrixxConfig } from "../../config/schema"
 import { getPlanName, getPlanProgress, readPlanFile } from "../../features/mission-state"
-import { formatCompletionWarning, resolvePlanCompletion } from "../../features/mission-state/completion"
+import { formatCompletionWarning, isPlanContentComplete, resolvePlanCompletion } from "../../features/mission-state/completion"
 import { parsePlanFrontMatter } from "../../features/plan-contract"
 import { DEFAULT_STALE_AFTER_HOURS } from "../../features/task-session-scope/staleness"
 import { resolveTasksConfig } from "../../shared/config/task-system-gating"
@@ -114,7 +114,8 @@ export function classifyPlans(plans: string[], opts: ClassifyPlansOptions = {}):
   for (const planPath of plans) {
     if (isArchivedPlan(planPath)) continue
     const progress = getPlanProgress(planPath)
-    if (progress.isComplete && !progress.needsTriage) {
+    const content = readPlanFile(planPath)
+    if (content !== null && isPlanContentComplete(content)) {
       result.completed.push(planPath)
       continue
     }

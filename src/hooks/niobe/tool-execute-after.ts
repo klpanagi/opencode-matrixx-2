@@ -1,4 +1,4 @@
-import { appendSessionId, getPlanProgress, readMissionState } from "../../features/mission-state"
+import { appendSessionId, getPlanProgress, isPlanFileComplete, readMissionState } from "../../features/mission-state"
 import { collectGitDiffStats } from "../../shared/git-worktree/collect-git-diff-stats"
 import { formatFileChanges } from "../../shared/git-worktree/format-file-changes"
 import { isTaskTool } from "../../shared/io/shell-tool-name"
@@ -69,8 +69,7 @@ export function createToolExecuteAfterHandler(input: {
       const missionState = readMissionState(stateRoot)
       if (missionState) {
         const progress = getPlanProgress(missionState.active_plan)
-
-        if (progress.isComplete) {
+        if (isPlanFileComplete(missionState.active_plan)) {
           // Plan is complete — skip mission reminder injection
           // The session.idle handler will clean up mission state
           return

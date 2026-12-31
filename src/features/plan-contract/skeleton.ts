@@ -163,13 +163,13 @@ Parallel Speedup: ~40% faster than sequential
 | 3 | 4 | final integration task |`
 
 const REVIEW_FOCUS_BODY = `### Reviewer Checklist
-[What the per-task lightweight gate and final review must verify]
+[What the final review panel must verify — there is no per-task review gate]
 
 ### Blocker Criteria
 [Conditions that fail review — same criteria Smith enforces]
 
 ### Evidence Required
-[What each task must attach for its gate to pass]`
+[What the completed work must attach as evidence]`
 
 const COMMIT_STRATEGY_BODY = `| After Task | Message | Files | Verification |
 |------------|---------|-------|--------------|

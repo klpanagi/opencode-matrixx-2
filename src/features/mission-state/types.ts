@@ -15,6 +15,17 @@ export interface MissionVerification {
   checkedAt?: string
 }
 
+/** Matrix-loop runtime metadata persisted on the mission (mode "matrix-loop"). */
+export interface MissionLoopRuntime {
+  max_iterations: number
+  completion_promise: string
+  started_at: string
+  prompt: string
+  session_id?: string
+  redpill?: boolean
+  verification_failed_count?: number
+  pending_feedback?: string
+}
 export interface MissionState {
   /** Absolute path to the active plan file */
   active_plan: string
@@ -38,6 +49,8 @@ export interface MissionState {
   stop_requested: boolean
   /** Optional verification summary; absent by default */
   verification?: MissionVerification
+  /** Matrix-loop runtime metadata; present only for mode "matrix-loop" */
+  loop_runtime?: MissionLoopRuntime
   /** ISO timestamp of the last state mutation */
   updated_at: string
 }

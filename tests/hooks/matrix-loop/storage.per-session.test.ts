@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { readMissionState, requestMissionStop, writeMissionState } from "../../../src/features/mission-state"
 import { createMatrixLoopHook } from "../../../src/hooks/matrix-loop/matrix-loop-hook"
 import {
+	_resetMatrixLoopRuntimeForTesting,
 	clearState,
 	incrementIteration,
 	incrementIterationSync,
@@ -164,5 +165,32 @@ describe("matrix-loop storage on mission state", () => {
 		expect(readState(testDir)).toBeNull()
 		expect(incrementIterationSync(testDir)).toBeNull()
 		expect(readMissionState(testDir)?.stop_requested).toBe(true)
+	})
+	test("loop runtime survives a restart through mission state", () => {
+		//#given an active loop with runtime metadata written to mission state
+		expect(
+			writeState(
+				testDir,
+				makeState({
+					iteration: 2,
+					prompt: "restart prompt",
+					session_id: "ses_restart",
+					max_iterations: 7,
+					redpill: true,
+				}),
+			),
+		).toBe(true)
+		//#when the in-memory runtime cache is dropped (process restart)
+		_resetMatrixLoopRuntimeForTesting()
+		//#then the loop rehydrates from mission.json and keeps advancing
+		const rehydrated = readState(testDir)
+		expect(rehydrated?.prompt).toBe("restart prompt")
+		expect(rehydrated?.session_id).toBe("ses_restart")
+		expect(rehydrated?.max_iterations).toBe(7)
+		expect(rehydrated?.redpill).toBe(true)
+		expect(rehydrated?.iteration).toBe(2)
+		const next = incrementIterationSync(testDir)
+		expect(next?.iteration).toBe(3)
+		expect(readMissionState(testDir)?.loop_counter).toBe(3)
 	})
 })

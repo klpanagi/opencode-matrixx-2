@@ -6,6 +6,7 @@ import {
   findOraclePlans,
   getPlanName,
   getPlanProgress,
+  isPlanFileComplete,
   readMissionState,
   readPlanFile,
   rotateMissionIfComplete,
@@ -116,7 +117,7 @@ export function createStartWorkHook(ctx: MatrixxContext) {
 
 The requested plan "${getPlanName(matchedPlan)}" has no task checkboxes (${progress.completed}/${progress.total}).
 Triage-empty plans need checkboxes or manual review before work can start.`
-          } else if (progress.isComplete) {
+          } else if (isPlanFileComplete(matchedPlan)) {
             contextInfo = `
 ## Plan Already Complete
 
@@ -185,7 +186,7 @@ No incomplete plans available. Create a new plan with: /plan "your task"`
 **Progress**: ${progress.completed}/${progress.total} tasks
 
 Triage-empty plans need checkboxes or manual review before work can continue.`
-        } else if (!progress.isComplete) {
+        } else if (!isPlanFileComplete(existingState.active_plan)) {
           appendSessionId(stateRoot, sessionId)
           contextInfo = `
 ## Active Work Session Found
@@ -209,7 +210,7 @@ Looking for new plans...`
         }
       }
 
-      if ((!existingState && !explicitPlanName) || (existingState && !explicitPlanName && getPlanProgress(existingState.active_plan).isComplete)) {
+      if ((!existingState && !explicitPlanName) || (existingState && !explicitPlanName && isPlanFileComplete(existingState.active_plan))) {
         const plans = findOraclePlans(stateRoot)
         const { actionable: incompletePlans, staleCandidates, triage } = classifyPlans(plans)
         

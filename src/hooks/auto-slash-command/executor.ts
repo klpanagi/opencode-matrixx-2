@@ -107,11 +107,15 @@ export interface ExecutorOptions {
   directory?: string
 }
 export function substituteCommandTokens(text: string, args: string, options?: ExecutorOptions): string {
-  let out = text.replace(/\$ARGUMENTS/g, args)
+  // Function replacements: user-controlled args must never be interpreted as
+  // replacement patterns ($&, $', $`, $1 ... would splice template text in).
+  let out = text.replace(/\$ARGUMENTS/g, () => args)
   if (options?.sessionID !== undefined) {
-    out = out.replace(/\$SESSION_ID/g, options.sessionID)
+    const sessionID = options.sessionID
+    out = out.replace(/\$SESSION_ID/g, () => sessionID)
   }
-  out = out.replace(/\$TIMESTAMP/g, options?.timestamp ?? new Date().toISOString())
+  const timestamp = options?.timestamp ?? new Date().toISOString()
+  out = out.replace(/\$TIMESTAMP/g, () => timestamp)
   return out
 }
 

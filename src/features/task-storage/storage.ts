@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs"
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs"
 import { basename, dirname, isAbsolute, join } from "node:path"
 import type { z } from "zod"
 import type { MatrixxConfig } from "../../config/schema"
@@ -440,6 +440,13 @@ export function refreshLock(dirPath: string, ownerId: string): LockResult {
  * Claims a stale lock by renaming it to a uuid-suffixed path. Rename is atomic,
  * so exactly one contender wins; a loser sees ENOENT and must re-race the
  * acquire rather than delete a lock another process may now own.
+ *
+ * After winning the rename the claimed file is re-validated: a contender that
+ * snapshotted the stale lock can be delayed long enough for another process to
+ * reclaim it and publish a fresh lock. Renaming blindly would steal that fresh
+ * lock and let both processes report "acquired" (two holders). A fresh claim is
+ * restored with an atomic link (never clobbering a newer lock) and the caller
+ * backs off.
  */
 function claimStaleLock(lockPath: string): boolean {
   const claimPath = `${lockPath}.stale.${randomUUID()}`
@@ -449,12 +456,45 @@ function claimStaleLock(lockPath: string): boolean {
     if (isErrno(error, "ENOENT")) return false
     throw error
   }
+  let claimed: LockInfo | null = null
+  try {
+    claimed = parseLockInfo(readFileSync(claimPath, "utf-8"))
+  } catch (error) {
+    log("[task-storage] stale lock claim unreadable", { path: claimPath, error: String(error) })
+  }
+  if (claimed !== null && !isStaleInfo(claimed)) {
+    restoreClaimedLock(claimPath, lockPath)
+    return false
+  }
   try {
     unlinkLockFile(claimPath)
   } catch (error) {
     log("[task-storage] stale lock claim cleanup failed", { path: claimPath, error: String(error) })
   }
   return true
+}
+
+/**
+ * Put a freshly-claimed (not stale) lock back where it was taken from.
+ * `link` is atomic and fails with EEXIST when a newer lock already occupies
+ * the path; in that case the claim is dropped (logged) instead of overwriting
+ * the newer owner.
+ */
+function restoreClaimedLock(claimPath: string, lockPath: string): void {
+  try {
+    linkSync(claimPath, lockPath)
+  } catch (error) {
+    if (isErrno(error, "EEXIST")) {
+      log("[task-storage] stale claim restore skipped: newer lock present", { path: lockPath })
+    } else {
+      log("[task-storage] stale claim restore failed", { path: lockPath, error: String(error) })
+    }
+  }
+  try {
+    unlinkLockFile(claimPath)
+  } catch (error) {
+    log("[task-storage] stale lock claim cleanup failed", { path: claimPath, error: String(error) })
+  }
 }
 
 export function acquireLock(dirPath: string): LockHandle {
@@ -493,8 +533,9 @@ export function acquireLock(dirPath: string): LockHandle {
         // Atomic claim: only one contender wins the rename. The loser's ENOENT
         // means someone else reclaimed first, so it re-races the acquire instead
         // of deleting a lock it does not own.
-        claimStaleLock(lockPath)
-        acquired = tryAcquire((fresh?.generation ?? -1) + 1)
+        if (claimStaleLock(lockPath)) {
+          acquired = tryAcquire((fresh?.generation ?? -1) + 1)
+        }
       }
     }
   }

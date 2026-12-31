@@ -154,6 +154,15 @@ describe("process config schema", () => {
     expect(result.success).toBe(false)
   })
 
+  test("rejects blank definition_of_done command entries", () => {
+    //#given a commands list containing an empty or whitespace-only entry
+    const empty = ProcessConfigSchema.safeParse({ definition_of_done: { commands: ["bun run test", ""] } })
+    const blank = MatrixxConfigSchema.safeParse({ process: { definition_of_done: { commands: ["   "] } } })
+    //#when the schemas validate
+    //#then both are rejected
+    expect(empty.success).toBe(false)
+    expect(blank.success).toBe(false)
+  })
   test("rejects an empty definition_of_done commands list", () => {
     //#given a process config with an empty commands array
     const raw = { process: { definition_of_done: { commands: [] } } }

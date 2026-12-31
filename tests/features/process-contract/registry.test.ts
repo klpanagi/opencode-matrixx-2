@@ -1,11 +1,9 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
 import {
-  COMMAND_MODE_MAP,
   GATE_IDS,
   type GateId,
   type GateOverride,
-  getProcessMode,
   MODE_REGISTRY,
   orderedSubset,
   PROCESS_MODE_IDS,
@@ -137,7 +135,7 @@ describe("MODE_REGISTRY", () => {
 
     //#when reading each mode's stages
     for (const [id, stages] of Object.entries(expected)) {
-      const mode = getProcessMode(id as (typeof PROCESS_MODE_IDS)[number])
+      const mode = MODE_REGISTRY[id as (typeof PROCESS_MODE_IDS)[number]]
 
       //#then it matches the documented subset
       expect([...mode.stages]).toEqual([...stages])
@@ -199,26 +197,12 @@ describe("MODE_REGISTRY", () => {
 
     //#when reading each mode
     for (const [id, artifacts] of Object.entries(expected)) {
-      const mode = getProcessMode(id as (typeof PROCESS_MODE_IDS)[number])
+      const mode = MODE_REGISTRY[id as (typeof PROCESS_MODE_IDS)[number]]
 
       //#then its entry and exit artifacts match
       expect(mode.entryArtifact).toBe(artifacts.entryArtifact)
       expect(mode.exitArtifact).toBe(artifacts.exitArtifact)
     }
-  })
-})
-
-describe("getProcessMode", () => {
-  test("returns the registry entry for a typed mode id", () => {
-    //#given a known mode id
-    const id = "research" as const
-
-    //#when looking it up
-    const mode = getProcessMode(id)
-
-    //#then the exact registry entry is returned
-    expect(mode).toBe(MODE_REGISTRY.research)
-    expect(mode.id).toBe("research")
   })
 })
 
@@ -255,60 +239,5 @@ describe("orderedSubset", () => {
 
     //#then it matches PROCESS_STAGES
     expect(result).toEqual([...PROCESS_STAGES])
-  })
-})
-
-describe("COMMAND_MODE_MAP", () => {
-  test("maps mode-initiating builtin commands to process modes", () => {
-    //#given the expected command-to-mode mapping from the registry table
-    const expected = {
-      "start-work": "full",
-      "matrix-loop": "matrix-loop",
-      "rp-loop": "matrix-loop",
-      refactor: "refactor",
-      "bug-hunt": "bug-hunt",
-      "bug-fix": "bug-fix",
-      "bdd-pipeline": "bdd",
-      "security-audit": "security-audit",
-      "quality-audit": "quality-audit",
-      research: "research",
-      redpill: "redpill",
-    } as const
-
-    //#when reading COMMAND_MODE_MAP
-    const actual = COMMAND_MODE_MAP
-
-    //#then it matches the documented mapping
-    expect(actual).toEqual(expected)
-  })
-
-  test("omits loop controls and the retired quality command from the map", () => {
-    //#given non-mode-initiating commands
-    const retired = ["quality", "assurance"].join("-")
-    const omitted = [
-      "stop-continuation",
-      "cancel-loop",
-      "end-redpill",
-      "completion-review",
-      retired,
-    ]
-
-    //#when checking the command map
-    for (const command of omitted) {
-      //#then each is absent
-      expect(Object.keys(COMMAND_MODE_MAP)).not.toContain(command)
-    }
-  })
-
-  test("every mapped command targets a declared process mode", () => {
-    //#given all values in COMMAND_MODE_MAP
-    const modeIds: readonly string[] = PROCESS_MODE_IDS
-
-    //#when reading each target
-    for (const modeId of Object.values(COMMAND_MODE_MAP)) {
-      //#then the target exists in the mode id list and registry
-      expect(modeIds).toContain(modeId)
-      expect(Object.keys(MODE_REGISTRY)).toContain(modeId)
-    }
   })
 })
