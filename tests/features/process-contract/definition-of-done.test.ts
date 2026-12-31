@@ -7,6 +7,7 @@ import {
   DEFAULT_REQUIRE_LSP_CLEAN,
   DOD_DESCRIPTION,
   resolveDefinitionOfDone,
+  resolveDodTemplateSnippet,
 } from "../../../src/features/process-contract"
 import { qualityGateSkill } from "../../../src/skills/builtin/core/quality-gate"
 
@@ -91,6 +92,68 @@ describe("process-contract definition of done", () => {
   })
 })
 
+describe("resolveDodTemplateSnippet", () => {
+  test("resolves the default snippet with LSP gate enabled", () => {
+    //#given no process config
+    //#when resolving the template snippet
+    const snippet = resolveDodTemplateSnippet()
+
+    //#then every field matches the default templates
+    expect(snippet).toEqual({
+      command: "bun run test",
+      requireLspClean: true,
+      lspGate: "- lsp_diagnostics clean (0 errors) required on the generated files.",
+      lspRequirement:
+        "LSP gate: require clean `lsp_diagnostics` (0 errors on the project and every changed file) before reporting done.",
+      lspEvidence: "✅ lsp_diagnostics — 0 errors",
+      auditLspGate:
+        "- lsp_diagnostics clean (0 errors) required on files in scope (shared definition-of-done LSP gate); record the raw output as corroborating evidence for the diagnostics dimension.",
+    })
+  })
+
+  test("joins multiple commands with && and preserves the default LSP variant", () => {
+    //#given a process config with multiple commands
+    const process = { definition_of_done: { commands: ["bun run lint", "bun run test"] } }
+
+    //#when resolving the template snippet
+    const snippet = resolveDodTemplateSnippet(process)
+
+    //#then commands are joined and LSP stays required
+    expect(snippet.command).toBe("bun run lint && bun run test")
+    expect(snippet.requireLspClean).toBe(true)
+    expect(snippet.lspGate).toBe(
+      "- lsp_diagnostics clean (0 errors) required on the generated files.",
+    )
+  })
+
+  test("disables every LSP requirement and switches to advisory wording when require_lsp_clean is false", () => {
+    //#given a process config disabling the clean-LSP requirement
+    const process = { definition_of_done: { require_lsp_clean: false } }
+
+    //#when resolving the template snippet
+    const snippet = resolveDodTemplateSnippet(process)
+
+    //#then requirement/evidence are empty and both gates are advisory
+    expect(snippet.requireLspClean).toBe(false)
+    expect(snippet.lspRequirement).toBe("")
+    expect(snippet.lspEvidence).toBe("")
+    expect(snippet.lspGate).toBe("- lsp_diagnostics advisory on the generated files.")
+    expect(snippet.auditLspGate).toBe(
+      "- lsp_diagnostics (read-only) for files in scope as corroborating evidence.",
+    )
+  })
+
+  test("treats explicit null as built-in defaults", () => {
+    //#given an explicit null process config
+    //#when resolving the template snippet
+    const snippet = resolveDodTemplateSnippet(null)
+
+    //#then the default values are returned
+    expect(snippet.command).toBe("bun run test")
+    expect(snippet.requireLspClean).toBe(true)
+  })
+})
+
 describe("DOD_DESCRIPTION", () => {
   test("describes the full run-ci.sh pipeline", () => {
     //#given the shared pipeline description
@@ -167,9 +230,8 @@ describe("quality-gate skill shared DoD reuse", () => {
 
     //#then it imports the shared DoD from process-contract and carries no literal
     expect(source).toContain("features/process-contract")
-    expect(source).toContain("DEFAULT_DOD_COMMANDS")
     expect(source).toContain("DOD_DESCRIPTION")
-    expect(source).toContain("resolveDefinitionOfDone")
+    expect(source).toContain("resolveDodTemplateSnippet")
     expect(literalOccurrences).toBe(0)
   })
 })

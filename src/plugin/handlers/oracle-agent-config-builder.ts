@@ -3,6 +3,7 @@ import { mergeAgentConfig } from "../../agents/registry/agent-overrides"
 import { type AgentConfig, parseModelRef } from "../../agents/shared/agent-config"
 import type { AgentOverrideConfig } from "../../agents/shared/types"
 import type { BrowserAutomationProvider, CategoryConfig, ModelRequirements } from "../../config/schema"
+import type { ProcessConfigInput } from "../../config/schema/process"
 import {
   fetchAvailableModels,
   readConnectedProvidersCache,
@@ -18,7 +19,10 @@ export async function buildOracleAgentConfig(params: {
   currentModel: string | undefined
   globalOverrideModel?: string
   modelRequirements?: ModelRequirements
-  pluginConfig?: { plans?: { smith_max_review_rounds?: number } }
+  pluginConfig?: {
+    plans?: { smith_max_review_rounds?: number }
+    process?: ProcessConfigInput | null
+  }
   directory?: string
   browserProvider?: BrowserAutomationProvider
   disabledSkills?: Set<string>

@@ -19,6 +19,7 @@
  */
 
 import type { HookName, MatrixxConfig, TmuxConfig } from "../config"
+import { setActiveProcessConfig } from "../features/process-contract"
 import { getBuiltinMcpToolNames } from "../mcps"
 import { loadPluginConfig } from "../plugin-config"
 import { log } from "../shared"
@@ -66,6 +67,7 @@ export async function setupDomains(ctx: MatrixxContext): Promise<{
   startTmuxCheck()
 
   const pluginConfig = await loadPluginConfig(pctx.directory, pctx)
+  setActiveProcessConfig(pluginConfig.process)
   setContextModeForPrompts(pluginConfig.context_mode)
 
   // Auto-activate DCP profile on startup if default_profile is configured

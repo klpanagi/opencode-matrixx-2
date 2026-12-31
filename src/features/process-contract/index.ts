@@ -2,6 +2,12 @@
  * Process Contract — barrel
  */
 export {
+  getActiveProcessConfig,
+  resetActiveProcessConfig,
+  resolveActiveProcessConfig,
+  setActiveProcessConfig,
+} from "./active-process"
+export {
   GATE_IDS,
   type GateId,
   PROCESS_MODE_IDS,
@@ -16,5 +22,6 @@ export {
   type ResolvedDefinitionOfDone,
   resolveDefinitionOfDone,
 } from "./definition-of-done"
+export { type DodTemplateSnippet, resolveDodTemplateSnippet } from "./dod-template-snippet"
 export { COMMAND_MODE_MAP, getProcessMode, MODE_REGISTRY, orderedSubset } from "./registry"
 export type { GateOverride, GateOverrideAction, ProcessMode } from "./types"

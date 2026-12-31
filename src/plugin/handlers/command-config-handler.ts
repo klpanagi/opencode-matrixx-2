@@ -8,7 +8,10 @@ export async function applyCommandConfig(params: {
   ctx: { directory: string };
   pluginComponents: PluginComponents;
 }): Promise<void> {
-  const builtinCommands = buildBuiltinCommandEntries(params.pluginConfig.disabled_commands);
+  const builtinCommands = buildBuiltinCommandEntries(
+    params.pluginConfig.disabled_commands,
+    params.pluginConfig.process,
+  );
   const systemCommands = (params.config.command as Record<string, unknown>) ?? {};
 
   params.config.command = {

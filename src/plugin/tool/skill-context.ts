@@ -33,6 +33,7 @@ export async function createSkillContext(args: {
   const builtinSkills = createBuiltinSkills({
     browserProvider,
     disabledSkills,
+    process: pluginConfig.process,
   })
 
   const availableSkills: AvailableSkill[] = builtinSkills.map((skill) => ({

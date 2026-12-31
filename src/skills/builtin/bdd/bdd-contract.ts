@@ -1,25 +1,24 @@
+import type { ProcessConfigInput } from "../../../config/schema/process"
 import {
-  DEFAULT_DOD_COMMANDS,
   DOD_DESCRIPTION,
-  resolveDefinitionOfDone,
+  resolveDodTemplateSnippet,
 } from "../../../features/process-contract"
 import type { BuiltinSkill } from "../../loader/types"
-
-const DOD = resolveDefinitionOfDone()
-const DOD_COMMAND = DEFAULT_DOD_COMMANDS.join(" && ")
-const DOD_LSP_GATE = DOD.requireLspClean
-  ? "- lsp_diagnostics clean (0 errors) required on the generated files."
-  : "- lsp_diagnostics advisory on the generated files."
 
 export const BDD_CONTRACT_SKILL_NAME = "bdd-contract"
 
 const BDD_CONTRACT_SKILL_DESCRIPTION =
   "Use when creating BDD contracts from feature files, enriching Gherkin scenarios with annotations, or validating contract JSON — transforms Gherkin .feature files into structured Contract JSON with LLM-inferred annotations (api/ui/state/assumptions). Related: bdd-backend, bdd-frontend, bdd-tests."
 
-export const bddContractSkill: BuiltinSkill = {
-  name: BDD_CONTRACT_SKILL_NAME,
-  description: BDD_CONTRACT_SKILL_DESCRIPTION,
-  template: `# BDD Contract Creation
+export function createBddContractSkill(
+  processConfig?: ProcessConfigInput | null,
+): BuiltinSkill {
+  const { command: dodCommand, lspGate } = resolveDodTemplateSnippet(processConfig)
+
+  return {
+    name: BDD_CONTRACT_SKILL_NAME,
+    description: BDD_CONTRACT_SKILL_DESCRIPTION,
+    template: `# BDD Contract Creation
 
 ## Overview
 Transform Gherkin .feature files into structured Contract JSON with LLM-inferred annotations. The .feature file must be 100% pure Gherkin — NO '# @annotation' comments. The LLM enrichment phase infers all api/ui/state/assumptions annotations from feature content via LLM reasoning, and the output MUST conform to the strict ContractSchema.
@@ -94,12 +93,15 @@ Co-located test files are for generated demo projects only. When contributing to
 
 ## Verification (Definition of Done)
 After contract generation, verify the output against the shared definition-of-done gate:
-- Shared gate command: \`${DOD_COMMAND}\`
+- Shared gate command: \`${dodCommand}\`
 - ${DOD_DESCRIPTION}
-${DOD_LSP_GATE}
+${lspGate}
 
 ## Git Actions (HARD RULE)
 **Generated demo projects** (output under a demo/out directory): NEVER run \`git commit\`, \`git add\`, \`git push\`, \`git rebase\`, \`git reset\`, \`git tag\`, or any other git command in this skill context. The pipeline runner is responsible for version control for demo projects. You may only create/edit the generated contract JSON.
 
 **Matrixx repository contributions**: follow repo law — branch from \`dev\`, open a PR targeting \`dev\` (never \`master\`), and merge with a merge commit ONLY (squash merge is disabled and forbidden). Never \`--no-verify\` and never force-push. This skill performs no git automation itself; a human or outer flow ships the branch → PR → merge.`,
+  }
 }
+
+export const bddContractSkill: BuiltinSkill = createBddContractSkill()
