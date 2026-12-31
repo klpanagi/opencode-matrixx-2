@@ -15,7 +15,9 @@
  */
 
 import { PLAN_STATUS_ORDER } from "../plan-contract/constants"
-import { countPlanProgressFromContent } from "./storage"
+import { parsePlanFrontMatter } from "../plan-contract/front-matter"
+import { readPlanFile } from "./plan-file-read"
+import { countPlanProgressFromContent } from "./plan-progress"
 import type { PlanProgress } from "./types"
 
 /** Inputs to the completion AND-gate (checkbox counts + front-matter status). */
@@ -109,6 +111,36 @@ export function resolvePlanCompletion(
   return { checkbox, status, verdict: disagrees ? "mismatch-warn" : "incomplete" }
 }
 
+/**
+ * Status-aware completion for plan content.
+ *
+ * A plan WITH front-matter must satisfy the canonical AND-gate (`status ===
+ * "completed"` AND every numbered checkbox checked). Legacy plans without
+ * front-matter carry no status, so the checkbox-only `isComplete` stands.
+ * A front-matter fence that fails to parse never completes. Zero-task plans
+ * are never complete (`isPlanComplete` returns false for total <= 0).
+ */
+export function isPlanContentComplete(content: string): boolean {
+  const checkbox = countPlanProgressFromContent(content)
+  if (!/^---\r?\n/.test(content)) {
+    return checkbox.isComplete
+  }
+  const frontMatter = parsePlanFrontMatter(content)
+  if (frontMatter === null) {
+    return false
+  }
+  return isPlanComplete({
+    total: checkbox.total,
+    completed: checkbox.completed,
+    status: normalizeStatus(frontMatter.status) ?? "",
+  })
+}
+/** Read a plan file from disk and apply {@link isPlanContentComplete}. */
+export function isPlanFileComplete(planPath: string): boolean {
+  const content = readPlanFile(planPath)
+  if (content === null) return false
+  return isPlanContentComplete(content)
+}
 /**
  * Human-readable advisory for a `mismatch-warn` verdict.
  *

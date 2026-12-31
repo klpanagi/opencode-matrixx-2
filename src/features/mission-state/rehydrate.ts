@@ -7,6 +7,7 @@
 
 import { existsSync } from "node:fs"
 import { createSystemDirective } from "../../shared/text/system-directive"
+import { isPlanContentComplete } from "./completion"
 import { parseMetadataComment, readPlanFile } from "./plan-storage"
 import { getPlanProgress, readMissionState } from "./storage"
 import type { RehydrationContext } from "./types"
@@ -57,8 +58,9 @@ export function buildRehydrationContext(directory: string): RehydrationContext |
   const content = readPlanFile(planPath)
   if (!content) return null
 
+  if (isPlanContentComplete(content)) return null
   const progress = getPlanProgress(planPath)
-  if (progress.isComplete || progress.needsTriage === true) return null
+  if (progress.needsTriage === true) return null
 
   const meta = parseMetadataComment(content)
 

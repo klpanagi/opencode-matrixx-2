@@ -84,6 +84,19 @@ describe("executeSlashCommand token substitution", () => {
     expect(text).not.toContain("$SESSION_ID")
     expect(text).not.toContain("$TIMESTAMP")
   })
+  it("treats user args as literal text, never as replacement patterns", async () => {
+    //#given args containing String.replace replacement patterns
+    const args = "price $& $' $` $1 $$"
+    const result = await executeSlashCommand(
+      { command: "start-work", args, raw: `/start-work ${args}` },
+      { sessionID: "ses_test_456", timestamp: "2026-12-30T00:00:00.000Z" },
+    )
+    //#when the template is expanded
+    const text = result.replacementText ?? ""
+    //#then the literal args survive intact (no template splicing)
+    expect(result.success).toBe(true)
+    expect(text).toContain(args)
+  })
 })
 
 describe("executeSlashCommand security-audit scope validation", () => {

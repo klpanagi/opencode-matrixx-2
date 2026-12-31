@@ -1,6 +1,7 @@
 import {
   clearMissionState,
   getPlanProgress,
+  isPlanFileComplete,
   readMissionState,
   shouldContinueMission,
 } from "../../features/mission-state"
@@ -238,12 +239,13 @@ export function createNiobeEventHandler(input: {
       }
 
       const progress = getPlanProgress(missionState.active_plan)
-      if (progress.isComplete) {
+      const planComplete = isPlanFileComplete(missionState.active_plan)
+      if (planComplete) {
         log(`[${HOOK_NAME}] Mission complete`, { sessionID, plan: missionState.plan_name })
         clearMissionState(stateRoot)
         return
       }
-      if (!shouldContinueMission(missionState, progress.isComplete)) {
+      if (!shouldContinueMission(missionState, planComplete)) {
         log(`[${HOOK_NAME}] Skipped: mission stop requested`, { sessionID })
         return
       }
@@ -256,9 +258,8 @@ export function createNiobeEventHandler(input: {
           return { claimed: false as const, valid: false as const, now }
         }
         const freshMission = readMissionState(stateRoot)
-        const freshProgress = freshMission ? getPlanProgress(freshMission.active_plan) : null
         const freshBgRunning = false
-        const planComplete = freshProgress?.isComplete ?? true
+        const planComplete = freshMission ? isPlanFileComplete(freshMission.active_plan) : true
         const continueMission =
           freshMission !== null && shouldContinueMission(freshMission, planComplete)
         const valid =

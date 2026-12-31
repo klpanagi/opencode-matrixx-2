@@ -1,7 +1,14 @@
 import { z } from "zod"
 
 const commandsSchema = z
-  .array(z.string())
+  .array(
+    z
+      .string()
+      .min(1)
+      .refine((command) => command.trim().length > 0, {
+        message: "definition-of-done commands must not be empty or whitespace",
+      }),
+  )
   .min(1)
   .describe('Single definition-of-done command list (default: ["bun run test"])')
 const requireLspCleanSchema = z

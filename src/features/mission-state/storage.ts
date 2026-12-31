@@ -6,22 +6,22 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
+import { isPlanFileComplete } from "./completion"
 import {
   MISSION_DIR,
   MISSION_FILE,
-  NUMBERED_CHECKED_RE,
-  NUMBERED_UNCHECKED_RE,
   ORACLE_PLANS_DIR,
   PLANS_ARCHIVE_DIR_NAME,
-  TOP_CHECKED_RE,
-  TOP_UNCHECKED_RE,
 } from "./constants"
+import { countPlanProgressFromContent } from "./plan-progress"
 import {
   deriveMissionId,
   resolveMissionMode,
   resolveMissionStage,
 } from "./state-machine"
 import type { MissionState, PlanProgress } from "./types"
+
+export { countPlanProgressFromContent } from "./plan-progress"
 
 function getMissionFilePath(directory: string): string {
   return join(directory, MISSION_DIR, MISSION_FILE)
@@ -104,7 +104,7 @@ export function rotateMissionIfComplete(directory: string): {
   if (!state) {
     return { rotated: false, state: null }
   }
-  if (getPlanProgress(state.active_plan).isComplete) {
+  if (isPlanFileComplete(state.active_plan)) {
     clearMissionState(directory)
     return { rotated: true, state: null }
   }
@@ -181,47 +181,6 @@ export function findOraclePlans(directory: string): string[] {
       .map(({ path }) => path)
   } catch {
     return []
-  }
-}
-
-/**
- * Count checkbox progress from plan content.
- *
- * Single content-level implementation behind getPlanProgress: numbered
- * task lines (Oracle format) win when present, otherwise all top-level
- * checkboxes count. Indented boxes never count. Do NOT inline checkbox
- * regexes elsewhere — import the Task 2 constants instead.
- *
- * This counter has no front-matter status, so `isComplete` is checkbox-only
- * completeness: at least one task AND all checked (`total > 0 && completed
- * === total`). The canonical `isPlanComplete` adds the status gate. Zero-task
- * plans are never complete (RUL-3) and carry `needsTriage: true`.
- */
-export function countPlanProgressFromContent(content: string): PlanProgress {
-  // Match markdown checkboxes: - [ ] or - [x] or - [X]
-  const uncheckedMatches = content.match(TOP_UNCHECKED_RE) || []
-  const checkedMatches = content.match(TOP_CHECKED_RE) || []
-
-  // Prefer numbered task lines (Oracle plan format: "- [ ] 1. Task").
-  // Meta/verification checkboxes (Definition-of-Done, Final Checklist) are
-  // NOT numbered and must not count toward completion — otherwise a
-  // functionally-complete plan never reports isComplete=true. Fall back to
-  // all top-level checkboxes when the plan has no numbered tasks
-  // (hand-written plans).
-  const numberedUnchecked = content.match(NUMBERED_UNCHECKED_RE) || []
-  const numberedChecked = content.match(NUMBERED_CHECKED_RE) || []
-
-  const useNumbered = numberedUnchecked.length + numberedChecked.length > 0
-  const total = useNumbered
-    ? numberedUnchecked.length + numberedChecked.length
-    : uncheckedMatches.length + checkedMatches.length
-  const completed = useNumbered ? numberedChecked.length : checkedMatches.length
-
-  return {
-    total,
-    completed,
-    isComplete: total > 0 && completed === total,
-    needsTriage: total === 0,
   }
 }
 

@@ -5,6 +5,7 @@
  * and the Zod schema for the structured plan view.
  */
 
+export { isPlanComplete, type PlanCompletionGateInput } from "../mission-state/completion"
 export {
   collectNamedRegions,
   findAppendixStart,
@@ -43,7 +44,7 @@ export {
   parsePlanContract,
   parsePlanTasks,
 } from "./parse"
-export { isPlanComplete, isPlanStatusTransitionAllowed, PLAN_STATUS_ORDER, type PlanCompletionGateInput, type PlanContract, PlanContractSchema, type PlanStatusTransitionOptions } from "./schema"
+export { isPlanStatusTransitionAllowed, PLAN_STATUS_ORDER, type PlanContract, PlanContractSchema, type PlanStatusTransitionOptions } from "./schema"
 export {
   buildSectionRegistry,
   CONSENSUS_H3_SEEDS,

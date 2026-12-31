@@ -123,9 +123,3 @@ export function isPlanStatusTransitionAllowed(
   return options?.forceCompletion === true
 }
 
-/**
- * Canonical completion predicate. Defined in
- * `mission-state/completion.ts` (single implementation; re-exported here so
- * existing `plan-contract` imports stay valid).
- */
-export { isPlanComplete, type PlanCompletionGateInput } from "../mission-state/completion"

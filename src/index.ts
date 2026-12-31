@@ -30,6 +30,7 @@ async function setup(ctx: MatrixxContext): Promise<Cleanup> {
     await bridge.dispose()
     await import("./plugin/tool/event").then((module) => module.resetAllSessionState())
     await import("./features/context-injection/injector").then((module) => module._resetContextCollectorForTesting())
+    await import("./features/process-contract/active-process").then((module) => module.resetActiveProcessConfig())
     log("[matrixx] disposed")
   }
 }

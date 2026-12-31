@@ -4,7 +4,6 @@
  * MODE_REGISTRY is the sole declaration of process modes. Every workflow
  * resolves to one of these modes on the shared seven-stage ladder.
  */
-import type { BuiltinCommandName } from "../builtin-commands"
 import { PROCESS_STAGES, type ProcessModeId, type ProcessStage } from "./constants"
 import type { GateOverride, ProcessMode } from "./types"
 
@@ -112,22 +111,3 @@ export const MODE_REGISTRY = {
   },
 } as const satisfies Record<ProcessModeId, ProcessMode>
 
-/** Look up a process mode by id. */
-export function getProcessMode(id: ProcessModeId): ProcessMode {
-  return MODE_REGISTRY[id]
-}
-
-/** Builtin commands that initiate a process mode. */
-export const COMMAND_MODE_MAP = {
-  "start-work": "full",
-  "matrix-loop": "matrix-loop",
-  "rp-loop": "matrix-loop",
-  refactor: "refactor",
-  "bug-hunt": "bug-hunt",
-  "bug-fix": "bug-fix",
-  "bdd-pipeline": "bdd",
-  "security-audit": "security-audit",
-  "quality-audit": "quality-audit",
-  research: "research",
-  redpill: "redpill",
-} as const satisfies Partial<Record<BuiltinCommandName, ProcessModeId>>

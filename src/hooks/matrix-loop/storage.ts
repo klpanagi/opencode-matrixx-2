@@ -3,6 +3,7 @@ import {
 	clearMissionStop,
 	createMissionState,
 	incrementLoop,
+	type MissionLoopRuntime,
 	type MissionState,
 	readMissionState,
 	requestMissionStop,
@@ -26,8 +27,57 @@ interface LoopRuntime {
 	pending_feedback?: string
 }
 
+function toMissionLoopRuntime(runtime: LoopRuntime): MissionLoopRuntime {
+	return {
+		max_iterations: runtime.max_iterations,
+		completion_promise: runtime.completion_promise,
+		started_at: runtime.started_at,
+		prompt: runtime.prompt,
+		...(runtime.session_id !== undefined ? { session_id: runtime.session_id } : {}),
+		...(runtime.redpill !== undefined ? { redpill: runtime.redpill } : {}),
+		...(runtime.verification_failed_count !== undefined
+			? { verification_failed_count: runtime.verification_failed_count }
+			: {}),
+		...(runtime.pending_feedback !== undefined
+			? { pending_feedback: runtime.pending_feedback }
+			: {}),
+	}
+}
+function readRuntimeFromMission(mission: MissionState): LoopRuntime | null {
+	const raw: unknown = mission.loop_runtime
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return null
+	}
+	const candidate = raw as Record<string, unknown>
+	if (
+		typeof candidate.max_iterations !== "number" ||
+		typeof candidate.completion_promise !== "string" ||
+		typeof candidate.started_at !== "string" ||
+		typeof candidate.prompt !== "string"
+	) {
+		return null
+	}
+	return {
+		max_iterations: candidate.max_iterations,
+		completion_promise: candidate.completion_promise,
+		started_at: candidate.started_at,
+		prompt: candidate.prompt,
+		...(typeof candidate.session_id === "string" ? { session_id: candidate.session_id } : {}),
+		...(typeof candidate.redpill === "boolean" ? { redpill: candidate.redpill } : {}),
+		...(typeof candidate.verification_failed_count === "number"
+			? { verification_failed_count: candidate.verification_failed_count }
+			: {}),
+		...(typeof candidate.pending_feedback === "string"
+			? { pending_feedback: candidate.pending_feedback }
+			: {}),
+	}
+}
 const runtimeByDirectory = new Map<string, LoopRuntime>()
 const stateOperationChains = new Map<string, Promise<unknown>>()
+/** Test hook: drop the in-memory runtime cache to simulate a process restart. */
+export function _resetMatrixLoopRuntimeForTesting(): void {
+	runtimeByDirectory.clear()
+}
 
 function toLoopState(mission: MissionState, runtime: LoopRuntime): MatrixLoopState {
 	return {
@@ -82,6 +132,7 @@ function buildMission(directory: string, state: MatrixLoopState): MissionState {
 		mode: "matrix-loop",
 		loop_counter: state.iteration,
 		session_ids: sessionIds,
+		loop_runtime: toMissionLoopRuntime(state),
 	}
 	const withStop = state.active ? clearMissionStop(withLoop) : requestMissionStop(withLoop)
 	return touchMission(withStop)
@@ -98,10 +149,11 @@ export function readState(directory: string): MatrixLoopState | null {
 	if (!shouldContinueMission(mission, false)) {
 		return null
 	}
-	const runtime = runtimeByDirectory.get(directory)
+	const runtime = runtimeByDirectory.get(directory) ?? readRuntimeFromMission(mission)
 	if (!runtime) {
 		return null
 	}
+	runtimeByDirectory.set(directory, runtime)
 	return toLoopState(mission, runtime)
 }
 
@@ -139,6 +191,13 @@ export function clearLoopFeedback(directory: string): void {
 		return
 	}
 	delete runtime.pending_feedback
+	const mission = readMissionState(directory)
+	if (mission?.mode === "matrix-loop") {
+		writeMissionState(directory, {
+			...mission,
+			loop_runtime: toMissionLoopRuntime(runtime),
+		})
+	}
 }
 
 function incrementState(directory: string): MatrixLoopState | null {

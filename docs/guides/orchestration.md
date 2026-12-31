@@ -146,6 +146,8 @@ Work runs on a 7-stage process ladder (`PROCESS_STAGES` in `src/features/process
 
 Modes can override gates (for example `quality-audit` skips plan review and security unless security-related, and `research` skips the review panel and security). The shared definition of done is `bun run test` plus clean `lsp_diagnostics` (0 errors); the command list comes from `process.definition_of_done.commands` (default `["bun run test"]`) and is resolved through the active process config.
 
+**Enforcement boundary.** Gate overrides (`skip` / `skip-unless` / `advisory`) and the Oracle always-Seraph / always-Smith plan gates are prompt-level contracts, not runtime code evaluators: `process.strict_gates` only toggles the planning gates `seraph` and `smith` (see `src/config/schema/process.ts`), and a `skip-unless` condition is honored by the agent following the mode's stage instructions. The TDD gate verifies that a task declares `tdd-enforcer` in `load_skills`; it does not inspect whether test files were written before implementation.
+
 ## Execution Modes: Keymaker vs Morpheus + redpill
 
 | Aspect | Keymaker | Morpheus + `rp` / `redpill` |

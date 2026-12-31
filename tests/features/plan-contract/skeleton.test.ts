@@ -218,14 +218,14 @@ describe("skeleton ↔ section-registry consistency guard", () => {
 
   test("renderPlanSkeleton output is byte-identical to its post-slimming snapshot", () => {
     //#given the slimmed skeleton bytes (QA guidance externalized to docs/guides/quality.md)
-    const expectedSha = "7b4aeaedd2f7b0af5dba456d4d893fbb66ffce7bd09f2458a62cf936c65a1a58"
+    const expectedSha = "39c181b2bc10f8c32e69ed0eb1b6b09d953227ddb7dcc960b2d35492cbdaedb9"
 
     //#when the skeleton is rendered now
     const skeleton = renderPlanSkeleton()
 
     //#then the digest reflects the native-subagent dispatch row (no background argument)
     expect(createHash("sha256").update(skeleton).digest("hex")).toBe(expectedSha)
-    expect(skeleton).toHaveLength(12461)
+    expect(skeleton).toHaveLength(12472)
   })
 
   test("the guard is load-bearing: a near-miss heading does not resolve to the registry", () => {

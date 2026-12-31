@@ -23,5 +23,5 @@ export {
   resolveDefinitionOfDone,
 } from "./definition-of-done"
 export { type DodTemplateSnippet, resolveDodTemplateSnippet } from "./dod-template-snippet"
-export { COMMAND_MODE_MAP, getProcessMode, MODE_REGISTRY, orderedSubset } from "./registry"
+export { MODE_REGISTRY, orderedSubset } from "./registry"
 export type { GateOverride, GateOverrideAction, ProcessMode } from "./types"

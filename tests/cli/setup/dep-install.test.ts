@@ -214,6 +214,28 @@ describe("verifyInstall ignores project-local binaries", () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+  test("treats a verifyPath inside node_modules/.bin as not installed", () => {
+    //#given an existing project-local bin verifyPath
+    const root = mkdtempSync(join(tmpdir(), "matrixx-setup-local-path-"))
+    const binDir = join(root, "node_modules", ".bin")
+    mkdirSync(binDir, { recursive: true })
+    const binary = join(binDir, "matrixx-fake-bin")
+    writeFileSync(binary, "#!/bin/sh\nexit 0\n")
+    try {
+      //#when verified by path
+      const ok = verifyInstall({
+        dep: "x",
+        argv: [],
+        network: false,
+        timeoutMs: 1,
+        verifyPath: binary,
+      })
+      //#then the project-local path is not accepted
+      expect(ok).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
   test("accepts a binary found on PATH outside node_modules/.bin", () => {
     //#given a fake global bin directory on PATH
     const root = mkdtempSync(join(tmpdir(), "matrixx-setup-global-"))
