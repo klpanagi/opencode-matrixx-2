@@ -144,7 +144,7 @@ Work runs on a 7-stage process ladder (`PROCESS_STAGES` in `src/features/process
 | `redpill` | all 7 | request → PR + overlay state |
 | `matrix-loop` | all 7 | plan → loop verdict + PR |
 
-Modes can override gates (for example `quality-audit` skips plan review and security unless security-related, and `research` skips the review panel and security). The shared definition of done is `bun run test` plus clean `lsp_diagnostics` (0 errors).
+Modes can override gates (for example `quality-audit` skips plan review and security unless security-related, and `research` skips the review panel and security). The shared definition of done is `bun run test` plus clean `lsp_diagnostics` (0 errors); the command list comes from `process.definition_of_done.commands` (default `["bun run test"]`) and is resolved through the active process config.
 
 ## Execution Modes: Keymaker vs Morpheus + redpill
 
