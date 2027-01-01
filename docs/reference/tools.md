@@ -2,14 +2,14 @@
 
 > **Audience:** User
 
-Matrixx registers about 60 tools from 34 directories under `src/tools/`. The catalog assembles them in `src/plugin/tool/tool-catalog.ts`, and a pure policy layer in `src/plugin/tool/tool-policy.ts` decides which conditional tools load for your project. Most tools are always available. A few load only when the project or your config makes them relevant, and any tool can be turned off by name with `disabled_tools`.
+Matrixx registers about 60 tools from 35 directories under `src/tools/`. The catalog assembles them in `src/plugin/tool/tool-catalog.ts`, and a pure policy layer in `src/plugin/tool/tool-policy.ts` decides which conditional tools load for your project. Most tools are always available. A few load only when the project or your config makes them relevant, and any tool can be turned off by name with `disabled_tools`.
 
 Two groups behave differently from what you might expect:
 
 1. The removed-tool guards are deliberate error stubs. Calling one returns a message that points to the native replacement.
 2. The plan and task tools are the only sanctioned way to touch `.matrixx/` state. The `task-edit-guard` hook blocks raw bash edits to `.matrixx/plans/*.md` and `.matrixx/tasks/T-*.json`.
 
-> **Count note:** 34 directories expose roughly 60 tools, because some directories register several tools (`task/` registers five, `plan/` six, `lsp/` six) and others register one. The registry is `src/plugin/tool/tool-catalog.ts`; the per-directory map is `src/tools/AGENTS.md`.
+> **Count note:** 35 directories expose roughly 60 tools, because some directories register several tools (`task/` registers five, `plan/` six, `lsp/` six) and others register one. The registry is `src/plugin/tool/tool-catalog.ts`; the per-directory map is `src/tools/AGENTS.md`.
 
 ## How registration works
 
@@ -17,7 +17,7 @@ Two groups behave differently from what you might expect:
 |---|---|
 | Always on | Registered in every session, every project |
 | Auto-gated | Registered when a bounded startup scan finds a matching file (`*.feature`, `*.pdf`, media, document extensions) |
-| Opt-in | Registered only when you set the matching `tool_gating` key |
+| Opt-in | Registered only when you set the matching opt-in key: a `tool_gating` switch, or `code_graph.enabled` for the code graph (which ignores `tool_gating`) |
 | Config-gated | Registered when a related feature is configured (`knowledge.hubs`, `assembly.enabled`, `experimental.hashline_edit`) |
 
 The auto-gating scan is bounded and side-effect free: it descends at most 4 directory levels, visits at most 2000 entries, and skips `node_modules`, `.git`, `dist`, `build`, `.next`, `coverage`, `__pycache__`, and `.venv`. It never throws. On any filesystem error the gated tool simply does not register.
@@ -43,8 +43,11 @@ The auto-gating scan is bounded and side-effect free: it descends at most 4 dire
 | `ast_grep_search` | AST-aware code search across 25 languages |
 | `ast_grep_replace` | AST-aware code rewrite, dry-run by default |
 | `comment_scan` | AST plus regex scan for comment and docstring noise; findings are advisory, not errors |
+| `code_graph` | Opt-in persistent code knowledge graph: `index` parses the workspace with tree-sitter into nodes and edges, `search` runs BM25 keyword ranking over it, `status` reports counts. Registered only when `code_graph.enabled` is true |
 
 `ast_grep_search` takes a structural `pattern` with `$VAR` (one node) and `$$$` (many nodes) captures, a `lang`, and optional `paths` and `globs`. It is not regex: alternation and character classes do nothing there. `ast_grep_replace` adds `rewrite` (a template using the captures) and `dryRun`, which defaults to true so you always see a preview first.
+
+`code_graph` is a different beast: it never touches your source, it builds a graph file at `.matrixx/code-graph/knowledge-graph.json` and queries that file. Search is BM25 keyword ranking, not semantic matching, and nothing is indexed until a call with `action: "index"`. See [Code graph](../guides/code-graph.md).
 
 ## Language Server Protocol
 
@@ -206,6 +209,7 @@ These names are registered as guard stubs. Calling one returns an error that poi
 | Tool(s) | Registered when | How to control |
 |---|---|---|
 | `assembly` | Enabled (default) **and** `assembly.providers` can satisfy `default_voters` (distinct providers unless disabled) **and** `assembly.synthesizer` is configured | Set `"assembly": { "enabled": false }`, or remove `providers`/`synthesizer` |
+| `code_graph` | `code_graph.enabled` is true (default false, pure opt-in; no file scan) | Set `"code_graph": { "enabled": true }` to register; omit it or set false to keep it off |
 | `task_create`, `task_get`, `task_list`, `task_update`, `task_cleanup` | Always registered (unconditional) | `"disabled_tools": ["task_create", "task_get", "task_list", "task_update", "task_cleanup"]` |
 | `edit` (hashline) | `experimental.hashline_edit` is true (default false). Replaces the host's built-in Edit tool with hash-based `LINE#ID` editing | Set the key to true |
 | `bdd_create_contract`, `bdd_parse_gherkin`, `bdd_pipeline_run`, `bdd_validate_contract` | A `*.feature` file exists under the project, or `tool_gating.bdd_tools` | Override with `tool_gating.bdd_tools` |
@@ -221,7 +225,7 @@ These names are registered as guard stubs. Calling one returns an error that poi
 
 ## Disabling tools and tuning gates
 
-Any registered tool can be removed by name with `disabled_tools`. Auto-gated and opt-in groups are controlled with `tool_gating`. Both keys validate against the Matrixx schema.
+Any registered tool can be removed by name with `disabled_tools`. Auto-gated and opt-in groups are controlled with `tool_gating`, except `code_graph`, whose only switch is `code_graph.enabled`. Both keys validate against the Matrixx schema.
 
 ```jsonc
 {

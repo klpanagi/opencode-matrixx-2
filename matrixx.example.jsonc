@@ -410,6 +410,17 @@
   // },
 
   // ─────────────────────────────────────────────────────────────────────────
+  // Native code-graph — tree-sitter knowledge-graph indexer + `code_graph` tool
+  // Opt-in: off by default. Indexes the workspace into a persisted knowledge
+  // graph and serves compact BM25 results over it.
+  // ─────────────────────────────────────────────────────────────────────────
+  // "code_graph": {
+  //   "enabled": true,                    // (default: false — opt-in)
+  //   "languages": ["typescript", "tsx", "javascript", "jsx", "python", "go", "rust", "java"],
+  //   "max_files": 2000,                  // (default: 2000, min: 1)
+  //   "output": ".matrixx/code-graph/knowledge-graph.json"  // (default)
+  // },
+  // ─────────────────────────────────────────────────────────────────────────
   // Browser automation — provider for `playwright` skill
   // ─────────────────────────────────────────────────────────────────────────
   // "browser_automation_engine": {

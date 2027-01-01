@@ -16,6 +16,7 @@
 //   const tool = createPlanCreateTool(undefined);
 //
 // Build: `bun run build:tools` → `dist/tools.js` (see package.json).
+export { createCodeGraphTool } from "./tools/code-graph"
 export { createCompletionReviewTool } from "./tools/completion-review"
 export { createPlanCreateTool } from "./tools/plan/plan-create"
 export { createPlanDeleteTool } from "./tools/plan/plan-delete"

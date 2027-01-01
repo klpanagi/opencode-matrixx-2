@@ -87,6 +87,11 @@ export function directoryHasMatch(directory: string | undefined, extensions: rea
   return false
 }
 
+/** code_graph: opt-in only via code_graph.enabled, default false. */
+export function shouldEnableCodeGraph(enabled: boolean | undefined): boolean {
+  return enabled === true
+}
+
 /** True unless the construct agent is listed in disabled_agents (case-insensitive). */
 export function isConstructAgentEnabled(disabledAgents: readonly string[] | undefined): boolean {
   if (!disabledAgents) return true

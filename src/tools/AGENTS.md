@@ -2,7 +2,7 @@
 
 ## OVERVIEW
 
-34 tool dirs (LSP ×6, AST-grep ×2, comment-scan, grep/glob/github-search, session-manager ×4, task ×5 `create/list/get/update/cleanup`, plan ×6 `create/read/update/list/delete/tasks` for `.matrixx/plans/*.md`, removed-tools (deleted-tool guard stubs), handoff, hashline-edit, interactive-bash, look-at, skill, slashcommand, assembly, knowledge-hub-confirm, preset, bdd-* ×4, pdf-extract-figures, document-to-markdown, dashboard-flux-validator, market-symbol-validator, notepad ×4, session-cleanup, silent-failure-scanner, staleness-gap-checker). Two patterns: Direct `MatrixxToolDefinition` (static) and Factory Function (context-dependent). Conditional registration via `src/plugin/tool/tool-policy.ts` — bdd/pdf-figures/documents/look_at/session-cleanup/knowledge-hub-confirm/preset only load when relevant (see `tool-policy.ts`).
+35 tool dirs (LSP ×6, AST-grep ×2, comment-scan, grep/glob/github-search, session-manager ×4, task ×5 `create/list/get/update/cleanup`, plan ×6 `create/read/update/list/delete/tasks` for `.matrixx/plans/*.md`, removed-tools (deleted-tool guard stubs), handoff, hashline-edit, interactive-bash, look-at, skill, slashcommand, assembly, knowledge-hub-confirm, preset, bdd-* ×4, pdf-extract-figures, document-to-markdown, dashboard-flux-validator, market-symbol-validator, notepad ×4, session-cleanup, silent-failure-scanner, staleness-gap-checker, code-graph). Two patterns: Direct `MatrixxToolDefinition` (static) and Factory Function (context-dependent). Conditional registration via `src/plugin/tool/tool-policy.ts` — bdd/pdf-figures/documents/look_at/session-cleanup/knowledge-hub-confirm/preset only load when relevant (see `tool-policy.ts`); `code_graph` registers only when `code_graph.enabled` is true.
 
 ## STRUCTURE
 ```
@@ -39,6 +39,7 @@ tools/
 ├── subagent-control/  # Subagent cancel/wait control
 ├── removed-tools/     # Guard stubs for removed delegation tools (`task`, `background_*`)
 ├── uiux/             # 3 ui-ux-pro-max pack tools: uiux_search, uiux_design_system, uiux_validate (gated: core pack installed)
+├── code-graph/       # code_graph: index/search/status over a persisted code knowledge graph (gated: code_graph.enabled)
 └── slashcommand/     # Slash command dispatch
 ```
 
@@ -72,6 +73,7 @@ tools/
 | `skill` | Skill | Factory | Execute skill with MCP capabilities |
 | `slashcommand` | Command | Factory | Slash command dispatch |
 | `uiux_search` / `uiux_design_system` / `uiux_validate` | Skill pack | Factory | Wrap the installed `ui-ux-pro-max` pack scripts (gated: core pack installed and `tool_gating.uiux_tools` not false; see `docs/guides/skill-packs.md`) |
+| `code_graph` | Code intelligence | Factory | Actions `index` / `search` / `status` over a persisted knowledge graph at `.matrixx/code-graph/knowledge-graph.json`; tree-sitter parse + BM25 search; never auto-indexes (gated: `code_graph.enabled`; see `docs/guides/code-graph.md`) |
 
 ## TASK TOOLS
 

@@ -26,6 +26,7 @@ features/
 ├── session-state/              # Subagent session state tracking (3 files)
 ├── task-session-scope/         # Task session scoping + ancestry
 ├── tool-metadata-store/        # Tool execution metadata caching (3 files)
+├── code-graph/                 # Opt-in code knowledge graph: indexer, query (BM25), storage, tree-sitter parser, vendored engine (gated: code_graph.enabled; see docs/guides/code-graph.md)
 └── redpill-state/            # Redpill loop state
 ```
 

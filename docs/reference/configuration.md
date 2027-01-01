@@ -54,7 +54,7 @@ Every top-level key, grouped by where it is documented below:
 | Skills and knowledge | `skills`, `skill_packs`, `knowledge` |
 | Context and memory | `context_mode`, `dcp`, `headroom`, `rtk`, `memory` |
 | Security | `security` |
-| Tools and MCPs | `assembly`, `tool_gating` |
+| Tools and MCPs | `assembly`, `tool_gating`, `code_graph` |
 | UI, browser, tmux | `notification`, `browser_automation_engine`, `tmux`, `auto_update` |
 | Other | `experimental`, `matrixx_self_config`, `$schema`, `_migrations`, `new_task_system_enabled` (deprecated no-op) |
 
@@ -420,6 +420,10 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
 | `tool_gating.preset_tools` | `boolean` | `false` | Register the `preset` tool; the `/preset` command remains the supported path. |
 | `tool_gating.session_cleanup` | `boolean` | - | Destructive and rarely needed: opt in with `true`, then call with `apply=true`. |
 | `tool_gating.uiux_tools` | `boolean` | auto | Register `uiux_*` pack tools when the core pack is installed. |
+| `code_graph.enabled` | `boolean` | `false` | Register the `code_graph` tool (persistent code knowledge graph: tree-sitter index, BM25 keyword search, status). Pure opt-in; nothing indexes until an `index` call. |
+| `code_graph.languages` | `array` | all shipped | Restrict indexing to a subset of `typescript`, `tsx`, `javascript`, `jsx`, `python`, `go`, `rust`, `java`. |
+| `code_graph.max_files` | `number` | `2000` | Upper bound on files parsed per index run; larger workspaces report the graph as truncated. |
+| `code_graph.output` | `string` | `.matrixx/code-graph/knowledge-graph.json` | Output path for the persisted graph, relative to the project root. |
 
 ```jsonc
 {
@@ -437,6 +441,8 @@ One MCP server ships built-in: `context7` (library docs). Web search, GitHub cod
   }
 }
 ```
+
+The `code_graph` feature has its own guide with tool actions, output behavior, and the shipped-language list: see [Code graph](../guides/code-graph.md).
 
 ## UI, browser and tmux
 

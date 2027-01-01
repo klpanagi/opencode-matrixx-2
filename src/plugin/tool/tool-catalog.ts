@@ -2,6 +2,10 @@ import type {
   AvailableCategory,
 } from "../../agents/shared/dynamic-agent-prompt-builder"
 import type { MatrixxConfig } from "../../config"
+import {
+  CODE_GRAPH_DEFAULT_MAX_FILES,
+  CODE_GRAPH_DEFAULT_OUTPUT_PATH,
+} from "../../features/code-graph/constants"
 import { loadKnowledgeHubs } from "../../features/knowledge-hub/loader"
 import { resolvePlanCap } from "../../features/mission-state/constants"
 import { isTaskSystemEnabled } from "../../shared/config/task-system-gating"
@@ -25,6 +29,7 @@ import {
   createBddParseGherkinTool,
   createBddPipelineTool,
   createBddValidateContractTool,
+  createCodeGraphTool,
   createCommentScanTool,
   createCompletionReviewTool,
   createDashboardFluxValidatorTool,
@@ -75,6 +80,7 @@ import type { SkillContext } from "./skill-context"
 import {
   isConstructAgentEnabled,
   shouldEnableBddTools,
+  shouldEnableCodeGraph,
   shouldEnableDocuments,
   shouldEnableKnowledgeHubConfirm,
   shouldEnableLookAt,
@@ -138,6 +144,19 @@ export function createToolCatalog(args: {
     toolGating?.session_cleanup,
   )
     ? { session_cleanup: createSessionCleanupTool(ctx) }
+    : {}
+
+  const codeGraphEnabled = shouldEnableCodeGraph(pluginConfig.code_graph?.enabled)
+  const codeGraphRecord: Record<string, MatrixxToolDefinition> = codeGraphEnabled
+    ? {
+        code_graph: createCodeGraphTool(ctx, {
+          loadConfig: () => ({
+            outputPath: pluginConfig.code_graph?.output ?? CODE_GRAPH_DEFAULT_OUTPUT_PATH,
+            maxFiles: pluginConfig.code_graph?.max_files ?? CODE_GRAPH_DEFAULT_MAX_FILES,
+            languages: pluginConfig.code_graph?.languages,
+          }),
+        }),
+      }
     : {}
 
   const skillPacksConfig = pluginConfig.skill_packs
@@ -288,6 +307,7 @@ export function createToolCatalog(args: {
     ...documentsRecord,
     ...presetRecord,
     ...sessionCleanupRecord,
+    ...codeGraphRecord,
     ...uiuxToolsRecord,
     ...removedToolGuards,
     subagent_control: createSubagentControl(ctx),
