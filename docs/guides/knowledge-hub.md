@@ -116,7 +116,7 @@ The payload is one directive line followed by tagged blocks:
 
 ## Search nudge (web-first backstop)
 
-`knowledge-hub-search-nudge` (`tool.execute.before`) warns, never blocks, whenever an agent reaches for `websearch` or `webfetch`: it sets `output.message` naming the registered hub(s) with the shared router directive (absolute `root=`-based routing) on one line, under 300 characters and without secrets. It stays silent when no hubs are configured (fail-open) or for unrelated tools. The `context`-hook delivery already puts the router in context; this nudge is the backstop for agents that habitually reach for the web first.
+`knowledge-hub-search-nudge` (`tool.execute.before`) warns, never blocks, whenever an agent reaches for `websearch`: it sets `output.message` naming the registered hub(s) with the shared router directive (absolute `root=`-based routing) on one line, under 300 characters and without secrets. It stays silent when no hubs are configured (fail-open) or for unrelated tools. Since OpenCode v2.7 there is no standalone `webfetch` tool: plain web fetches run through Code Mode `fetch()`, which is not a named tool call, so the nudge has nothing to watch on that path. The `context`-hook delivery already puts the router in context; this nudge is the backstop for agents that habitually reach for the web first.
 
 ## Write guard
 

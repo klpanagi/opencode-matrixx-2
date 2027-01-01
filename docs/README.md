@@ -16,7 +16,7 @@ Counts below are the canonical numbers for this release. Other pages link here i
 | Skills | 71 across 7 categories | [Skills](reference/skills.md) |
 | Slash commands | 25 | [Commands](reference/commands.md) |
 | Tool directories | 35 (~60 exposed tools) | [Tools](reference/tools.md) |
-| Lifecycle hooks | 59 live (71 parseable with deprecated names) | [Hooks](reference/hooks.md) |
+| Lifecycle hooks | 58 live (71 parseable with deprecated names) | [Hooks](reference/hooks.md) |
 | Built-in MCPs | 1 (`context7`) | [MCPs](reference/mcps.md) |
 | Configuration keys | ~45 top-level | [Configuration](reference/configuration.md) |
 

@@ -2,11 +2,11 @@
 
 > **Audience:** User
 
-Hooks are lifecycle observers. Matrixx wires 59 live hooks into your OpenCode session: they guard tool calls, inject context, watch the context window, persist plans, and recover from errors. Most run silently; you notice them only when they block a call, add a nudge, or slow a write down.
+Hooks are lifecycle observers. Matrixx wires 58 live hooks into your OpenCode session: they guard tool calls, inject context, watch the context window, persist plans, and recover from errors. Most run silently; you notice them only when they block a call, add a nudge, or slow a write down.
 
 A hook is not a command. Commands (see [Commands](commands.md)) run when you type a slash command; hooks run on their own triggers, on every matching tool call or session event.
 
-The config schema (`HookNameSchema` in `src/config/schema/hooks.ts`) accepts 71 parseable names: the 59 live hooks, 11 deprecated no-op names kept so old configs still load, and 1 alias. To disable any of them, list it under `disabled_hooks` in `matrixx.jsonc` and restart OpenCode:
+The config schema (`HookNameSchema` in `src/config/schema/hooks.ts`) accepts 71 parseable names: the 58 live hooks, 12 deprecated no-op names kept so old configs still load, and 1 alias. To disable any of them, list it under `disabled_hooks` in `matrixx.jsonc` and restart OpenCode:
 
 ```jsonc
 {
@@ -72,7 +72,6 @@ The before-pipeline runs in three waves: read-only registration, blocking guards
 | `oracle-md-only` | Keeps planner sessions from writing anything but markdown |
 | `document-reader-guard` | Blocks generic reads of binary documents and points to `document_to_markdown` |
 | `docs-lookup-guard` | Warns non-operator agents when a docs lookup comes back empty |
-| `webfetch-redirect-guard` | Flags redirected webfetches so you can confirm the destination |
 | `tool-pair-validator` | Validates tool-call pairing in the message stream |
 | `non-interactive-env` | Prefixes bash commands with a non-interactive environment |
 | `bash-file-read-guard` | Rewrites bash file reads into a nudge toward the `Read` tool |
@@ -212,9 +211,12 @@ The names below still parse in `disabled_hooks` so old configs keep loading, but
 | `delegate-task-retry` |
 | `subagent-block` |
 | `unstable-agent-babysitter` (deprecated) |
+| `webfetch-redirect-guard` |
 | `anthropic-context-window-limit-recovery` |
 
 The last row is not a no-op: `anthropic-context-window-limit-recovery` is an alias that maps to `context-window-limit-recovery`. Prefer the current name in new configs.
+
+`webfetch-redirect-guard` is retired since v2.7: OpenCode removed the standalone `webfetch` tool, so there are no redirected webfetches left to guard. The name still parses so old configs keep loading; the entry is stripped with a warning.
 
 ## Performance notes
 

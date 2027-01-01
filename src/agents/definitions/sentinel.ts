@@ -145,7 +145,7 @@ export function createSentinelAgent(model: string): AgentConfig {
     // legacy and native delegation; task_* tracking allow is derived via
     // deriveTaskPermissions (task-permissions.ts:62-64).
     // NEVER grant edit.
-    permissions: denyActions(["edit", "task", "subagent"]),
+    permissions: denyActions(["edit", "task", "subagent", "execute", "opencode_api"]),
     system: SENTINEL_SYSTEM_PROMPT,
   }
 

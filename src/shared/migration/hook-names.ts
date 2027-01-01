@@ -32,6 +32,8 @@ export const HOOK_NAME_MAP: Record<string, string | null> = {
   "delegate-task-retry": null,
   // Never implemented; retained as a parseable no-op.
   "subagent-block": null,
+  // Retired in v2.7: OpenCode v2.7 removes the standalone webfetch tool. `null` = strip with one warn.
+  "webfetch-redirect-guard": null,
 }
 
 export function migrateHookNames(

@@ -6,7 +6,6 @@ export const JSON_ERROR_TOOL_EXCLUDE_LIST = [
   "read",
   "glob",
   "grep",
-  "webfetch",
   "look_at",
   "github_search",
   "websearch",

@@ -71,3 +71,49 @@ describe("pilot per-agent tool allowlists (TODO-2)", () => {
     expect((agentResult.morpheus as Record<string, unknown>).tools).toBeUndefined()
   })
 })
+
+describe("v2.7.0 allowlist defaults", () => {
+  test("operator enables execute and drops webfetch", () => {
+    //#given the operator allowlist defaults
+    const defaults = DEFAULT_TOOL_ALLOWLIST.operator
+
+    //#when checking web access entries
+    //#then execute and websearch are enabled and webfetch is absent
+    expect(defaults.execute).toBe(true)
+    expect(defaults.websearch).toBe(true)
+    expect("webfetch" in defaults).toBe(false)
+  })
+
+  test("trinity disables execute explicitly", () => {
+    //#given the trinity allowlist defaults
+    const defaults = DEFAULT_TOOL_ALLOWLIST.trinity
+
+    //#when checking the execute entry
+    //#then it is explicitly false and webfetch is absent
+    expect(defaults.execute).toBe(false)
+    expect("webfetch" in defaults).toBe(false)
+  })
+
+  test("oracle defaults are unchanged and omit execute", () => {
+    //#given the oracle allowlist defaults
+    const defaults = DEFAULT_TOOL_ALLOWLIST.oracle
+
+    //#when checking the execute entry
+    //#then it is absent like before
+    expect("execute" in defaults).toBe(false)
+  })
+
+  test("disabled_tools forces execute false for operator", () => {
+    //#given an operator agent result and disabled execute
+    const agentResult: Record<string, unknown> = { operator: {} }
+
+    //#when the allowlist applies
+    applyAgentToolAllowlist({
+      agentResult,
+      pluginConfig: { disabled_tools: ["execute"] },
+    })
+
+    //#then disabled_tools wins last
+    expect(toolsOf(agentResult, "operator").execute).toBe(false)
+  })
+})

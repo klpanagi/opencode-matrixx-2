@@ -37,6 +37,14 @@ describe("json-error-recovery shell alias (V2)", () => {
     expect(out).not.toContain("IMMEDIATE ACTION REQUIRED")
   })
 
+  test("webfetch is no longer excluded (dead tool name removed)", async () => {
+    //#given: a webfetch JSON error
+    //#when: the recovery hook runs
+    const out = await run("webfetch", JSON_ERR)
+    //#then: the reminder is appended
+    expect(out).toContain("IMMEDIATE ACTION REQUIRED")
+  })
+
   test("non-excluded tools still get the reminder", async () => {
     //#given: a task JSON error
     //#when: the recovery hook runs

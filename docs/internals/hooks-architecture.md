@@ -82,11 +82,11 @@ Three things happen here:
 
 | Group | Count | Behavior |
 |---|---|---|
-| Live names | 59 | Normal gating via `disabled_hooks` |
+| Live names | 58 | Normal gating via `disabled_hooks` |
 | Alias | 1 | `anthropic-context-window-limit-recovery` transforms to `context-window-limit-recovery` |
-| Retained no-ops | 11 | Parse for old configs, never dispatch: `todo-continuation-enforcer`, `compaction-todo-preserver`, `tasks-todowrite-disabler`, `task-notepad`, `task-continuation-enforcer`, `preemptive-compaction`, `background-notification`, `background-task-blocker`, `delegate-task-retry`, `subagent-block`, `unstable-agent-babysitter` (all deprecated) |
+| Retained no-ops | 12 | Parse for old configs, never dispatch: `todo-continuation-enforcer`, `compaction-todo-preserver`, `tasks-todowrite-disabler`, `task-notepad`, `task-continuation-enforcer`, `preemptive-compaction`, `background-notification`, `background-task-blocker`, `delegate-task-retry`, `subagent-block`, `unstable-agent-babysitter`, `webfetch-redirect-guard` (all deprecated) |
 
-Deprecated entries are stripped by `HOOK_NAME_MAP` in `src/shared/migration/hook-names.ts`. That map sends 13 retired names to `null` (the 11 schema no-ops plus two deleted hooks, `failure-counter` and `hashline-edit-diff-enhancer`) and rewrites the alias, so existing `disabled_hooks` lists keep loading. Entries for deleted names are dropped silently by `migrateHookNames`.
+Deprecated entries are stripped by `HOOK_NAME_MAP` in `src/shared/migration/hook-names.ts`. That map sends 14 retired names to `null` (the 12 schema no-ops plus two deleted hooks, `failure-counter` and `hashline-edit-diff-enhancer`) and rewrites the alias, so existing `disabled_hooks` lists keep loading. Entries for deleted names are dropped silently by `migrateHookNames`.
 
 One live name has no factory: `startup-toast` is a boolean flag read as `showStartupToast` by `auto-update-checker` (`src/plugin/hooks/create-session-hooks.ts:106`).
 
@@ -122,20 +122,18 @@ Order constraints that look arbitrary are not:
 
 ## `tool.execute.after`: mostly sequential
 
-Source: `src/plugin/tool/tool-execute-after.ts`. 20 dispatch sites over 20 unique hooks:
+Source: `src/plugin/tool/tool-execute-after.ts`. 19 dispatch sites over 19 unique hooks:
 
 ```text
-toolOutputTruncator (always first)
-+ Promise.all([
-    qualityGate  (Biome, parallel)
-    remaining 18, sequential:
-      webfetchRedirectGuard -> contextWindowMonitor -> commentChecker
-      -> directoryAgentsInjector -> rulesInjector -> emptyTaskResponseDetector
-      -> agentUsageReminder -> categorySkillReminder -> interactiveBashSession
-      -> editErrorRecovery -> niobeHook -> taskResumeInfo -> taskNotepadWriter
-      -> hashlineReadEnhancer -> jsonErrorRecovery -> readImageResizer
-      -> silentFailureGuard -> sessionMemory
-  ])
+toolOutputTruncator (always first, isolated)
+qualityGate (isolated; Biome)
+then the chain in source order, consecutive observers grouped into waves:
+  contextWindowMonitor | commentChecker | directoryAgentsInjector | rulesInjector
+  emptyTaskResponseDetector
+  agentUsageReminder | categorySkillReminder | interactiveBashSession | editErrorRecovery
+  niobeHook -> taskResumeInfo -> taskNotepadWriter -> hashlineReadEnhancer
+  jsonErrorRecovery | readImageResizer | silentFailureGuard
+  sessionMemory
 ```
 
 Cost asymmetry between the two tool events is deliberate:

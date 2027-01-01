@@ -16,7 +16,6 @@ import { createToolExecuteAfterHandler } from "../../../src/plugin/tool/tool-exe
 
 // Sequential chain order from before T4 — the isolation table must not reorder it.
 const REMAINING_HOOKS = [
-  "webfetchRedirectGuard",
   "contextWindowMonitor",
   "commentChecker",
   "directoryAgentsInjector",

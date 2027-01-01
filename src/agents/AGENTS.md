@@ -79,15 +79,18 @@ An agent receives `task_*` iff `MODE ∈ {primary, all}` and its work is multi-s
 
 | Agent | Mode | Denied | Allowed |
 |-------|------|--------|---------|
-| Merovingian | subagent | edit, task, subagent | Read-only consultation (static permissions) |
-| Operator | subagent | edit, task, subagent | Research tools only |
-| Trinity | subagent | edit, task, subagent | Search tools only |
+| Merovingian | subagent | edit, task, subagent, execute, opencode_api | Read-only consultation (static permissions) |
+| Operator | subagent | edit, task, subagent, opencode_api | execute, webfetch (Code Mode web), research tools |
+| Seraph | subagent | edit, task, subagent, opencode_api | execute, webfetch (Code Mode web), pre-planning analysis |
+| Trinity | subagent | edit, task, subagent, execute, opencode_api | Search tools only |
+| Oracle | all | edit, opencode_api | execute, webfetch, plan_create/plan_update (plan writes) |
+| Smith | subagent | edit, task, subagent (`execute` via tool-config override; definition byte-frozen) | Read-only pre-execution review |
 | Construct | subagent | all except `read`, `document_to_markdown`, `subagent` | Vision-only |
 | Mouse | subagent | task, subagent (`task_*` permitted) | `task_*` — owns its delegated task records |
-| Niobe | primary | — (task permitted) | `task_*`, teammate — orchestration only |
-| Sentinel | all | edit, task, subagent (`task_*` tracking allowed) | Read-only security auditing |
-| Cipher | all | — | `task_*`, teammate — delegates per target language |
-| Keymaker | primary | — | `task_*`, teammate |
+| Niobe | primary | — (task permitted) | `task_*`, teammate, opencode_api — orchestration only |
+| Sentinel | all | edit, task, subagent, execute, opencode_api (`task_*` tracking allowed) | Read-only security auditing |
+| Cipher | all | — (opencode_api baseline denied) | `task_*`, teammate — delegates per target language |
+| Keymaker | primary | — (opencode_api allowed) | `task_*`, teammate |
 
 ## THINKING / REASONING
 
