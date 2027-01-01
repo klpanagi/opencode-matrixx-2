@@ -1,0 +1,604 @@
+{
+  "schemaVersion": 1,
+  "lastAnalyzedAt": "2027-01-01T00:00:00.000Z",
+  "graph": {
+    "version": "1.0",
+    "kind": "codebase",
+    "project": {
+      "name": "fixture-code-graph",
+      "languages": [
+        "typescript",
+        "tsx"
+      ],
+      "frameworks": [],
+      "description": "Deterministic code-graph fixture for query engine tests.",
+      "analyzedAt": "2027-01-01T00:00:00.000Z",
+      "gitCommitHash": "0000000000000000000000000000000000000000"
+    },
+    "nodes": [
+      {
+        "id": "fn-login-service",
+        "type": "function",
+        "name": "loginService",
+        "filePath": "src/auth/login-service.ts",
+        "lineRange": [
+          10,
+          24
+        ],
+        "summary": "Authenticates a user with email and password.",
+        "tags": [
+          "auth",
+          "login"
+        ],
+        "complexity": "moderate"
+      },
+      {
+        "id": "fn-login-service-helper",
+        "type": "function",
+        "name": "loginServiceHelper",
+        "filePath": "src/auth/login-service.ts",
+        "lineRange": [
+          30,
+          44
+        ],
+        "summary": "Retries loginService when a transient failure occurs.",
+        "tags": [
+          "auth"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "class-session-manager",
+        "type": "class",
+        "name": "SessionManager",
+        "filePath": "src/auth/session-manager.ts",
+        "lineRange": [
+          1,
+          80
+        ],
+        "summary": "Stores active login sessions in memory.",
+        "tags": [
+          "auth",
+          "session"
+        ],
+        "complexity": "complex"
+      },
+      {
+        "id": "fn-refresh-token",
+        "type": "function",
+        "name": "refreshSessionToken",
+        "filePath": "src/auth/refresh-token.ts",
+        "lineRange": [
+          5,
+          20
+        ],
+        "summary": "Issues a fresh session token after login expiry.",
+        "tags": [
+          "auth"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-hash-password",
+        "type": "function",
+        "name": "hashPassword",
+        "filePath": "src/auth/password.ts",
+        "lineRange": [
+          1,
+          12
+        ],
+        "summary": "Hashes passwords before persistence.",
+        "tags": [
+          "auth",
+          "security"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-billing-login-ledger",
+        "type": "function",
+        "name": "loginLedger",
+        "filePath": "src/billing/login-ledger.ts",
+        "lineRange": [
+          5,
+          18
+        ],
+        "summary": "Records login events for billing audits.",
+        "tags": [
+          "billing"
+        ],
+        "complexity": "moderate"
+      },
+      {
+        "id": "fn-verbose-documentation-builder",
+        "type": "function",
+        "name": "verboseDocumentationBuilder",
+        "filePath": "src/docs/verbose.ts",
+        "lineRange": [
+          1,
+          200
+        ],
+        "summary": "Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol. Generates verbose documentation for every exported symbol.",
+        "tags": [
+          "docs"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-01",
+        "type": "function",
+        "name": "processHandler01",
+        "filePath": "src/handlers/handler-01.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 01.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-02",
+        "type": "function",
+        "name": "processHandler02",
+        "filePath": "src/handlers/handler-02.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 02.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-03",
+        "type": "function",
+        "name": "processHandler03",
+        "filePath": "src/handlers/handler-03.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 03.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-04",
+        "type": "function",
+        "name": "processHandler04",
+        "filePath": "src/handlers/handler-04.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 04.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-05",
+        "type": "function",
+        "name": "processHandler05",
+        "filePath": "src/handlers/handler-05.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 05.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-06",
+        "type": "function",
+        "name": "processHandler06",
+        "filePath": "src/handlers/handler-06.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 06.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-07",
+        "type": "function",
+        "name": "processHandler07",
+        "filePath": "src/handlers/handler-07.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 07.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-08",
+        "type": "function",
+        "name": "processHandler08",
+        "filePath": "src/handlers/handler-08.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 08.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-09",
+        "type": "function",
+        "name": "processHandler09",
+        "filePath": "src/handlers/handler-09.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 09.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-10",
+        "type": "function",
+        "name": "processHandler10",
+        "filePath": "src/handlers/handler-10.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 10.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-11",
+        "type": "function",
+        "name": "processHandler11",
+        "filePath": "src/handlers/handler-11.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 11.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-12",
+        "type": "function",
+        "name": "processHandler12",
+        "filePath": "src/handlers/handler-12.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 12.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-13",
+        "type": "function",
+        "name": "processHandler13",
+        "filePath": "src/handlers/handler-13.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 13.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-14",
+        "type": "function",
+        "name": "processHandler14",
+        "filePath": "src/handlers/handler-14.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 14.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-15",
+        "type": "function",
+        "name": "processHandler15",
+        "filePath": "src/handlers/handler-15.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 15.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-16",
+        "type": "function",
+        "name": "processHandler16",
+        "filePath": "src/handlers/handler-16.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 16.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-17",
+        "type": "function",
+        "name": "processHandler17",
+        "filePath": "src/handlers/handler-17.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 17.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-18",
+        "type": "function",
+        "name": "processHandler18",
+        "filePath": "src/handlers/handler-18.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 18.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-19",
+        "type": "function",
+        "name": "processHandler19",
+        "filePath": "src/handlers/handler-19.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 19.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-20",
+        "type": "function",
+        "name": "processHandler20",
+        "filePath": "src/handlers/handler-20.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 20.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-21",
+        "type": "function",
+        "name": "processHandler21",
+        "filePath": "src/handlers/handler-21.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 21.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-22",
+        "type": "function",
+        "name": "processHandler22",
+        "filePath": "src/handlers/handler-22.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 22.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-23",
+        "type": "function",
+        "name": "processHandler23",
+        "filePath": "src/handlers/handler-23.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 23.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-24",
+        "type": "function",
+        "name": "processHandler24",
+        "filePath": "src/handlers/handler-24.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 24.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-25",
+        "type": "function",
+        "name": "processHandler25",
+        "filePath": "src/handlers/handler-25.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 25.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-26",
+        "type": "function",
+        "name": "processHandler26",
+        "filePath": "src/handlers/handler-26.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 26.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-27",
+        "type": "function",
+        "name": "processHandler27",
+        "filePath": "src/handlers/handler-27.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 27.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-28",
+        "type": "function",
+        "name": "processHandler28",
+        "filePath": "src/handlers/handler-28.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 28.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-29",
+        "type": "function",
+        "name": "processHandler29",
+        "filePath": "src/handlers/handler-29.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 29.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      },
+      {
+        "id": "fn-process-handler-30",
+        "type": "function",
+        "name": "processHandler30",
+        "filePath": "src/handlers/handler-30.ts",
+        "lineRange": [
+          1,
+          10
+        ],
+        "summary": "Processes handler number 30.",
+        "tags": [
+          "handler"
+        ],
+        "complexity": "simple"
+      }
+    ],
+    "edges": [
+      {
+        "source": "fn-login-service",
+        "target": "fn-hash-password",
+        "type": "calls",
+        "direction": "forward",
+        "weight": 1
+      },
+      {
+        "source": "fn-login-service",
+        "target": "class-session-manager",
+        "type": "depends_on",
+        "direction": "forward",
+        "weight": 1
+      },
+      {
+        "source": "fn-billing-login-ledger",
+        "target": "fn-login-service",
+        "type": "calls",
+        "direction": "forward",
+        "weight": 1
+      }
+    ],
+    "layers": [],
+    "tour": []
+  }
+}
