@@ -337,4 +337,36 @@ describe("non-interactive-env hook shell alias (V2)", () => {
     expect(cmd).toContain("GIT_EDITOR=:")
     expect(cmd).toContain("; git commit -m 'test'")
   })
-})
+
+  test("#given shell git command with persistent arg #when hook executes #then persistent preserved and command env-prefixed", async () => {
+    const hook = createNonInteractiveEnvHook({} as Parameters<typeof createNonInteractiveEnvHook>[0])
+    const output: { args: Record<string, unknown>; message?: string } = {
+      args: { command: "git status", persistent: true },
+    }
+
+    await hook["tool.execute.before"](
+      { tool: "shell", sessionID: "test", callID: "1" },
+      output
+    )
+
+    expect(output.args.persistent).toBe(true)
+    const cmd = output.args.command as string
+    expect(cmd).toStartWith("export ")
+    expect(cmd).toContain("; git status")
+  })
+
+  test("#given shell non-git command with persistent arg #when hook executes #then persistent preserved and command unchanged", async () => {
+    const hook = createNonInteractiveEnvHook({} as Parameters<typeof createNonInteractiveEnvHook>[0])
+    const output: { args: Record<string, unknown>; message?: string } = {
+      args: { command: "ls -la", persistent: true },
+    }
+
+    await hook["tool.execute.before"](
+      { tool: "shell", sessionID: "test", callID: "1" },
+      output
+    )
+
+    expect(output.args.persistent).toBe(true)
+    expect(output.args.command).toBe("ls -la")
+  })
+  })

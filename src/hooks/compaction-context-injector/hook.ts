@@ -31,6 +31,8 @@ When summarizing this session, you MUST include the following sections in your s
 - **Acceptance Status**: Current state of review process
 
 This section is CRITICAL for reviewer agents to maintain continuity.
+
+Host compaction checkpoints may already include <subagents> and <background-work> sections; do not duplicate or re-list those sections in your summary, and summarize only sections 1-4 above.
 `
 
 export interface CompactionMemoryOptions {

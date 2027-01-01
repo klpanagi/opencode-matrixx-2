@@ -114,4 +114,47 @@ describe("createCompactionContextInjector", () => {
       expect(prompt).not.toContain("Active/Recent Delegated Sessions")
     })
   })
+
+  describe("Host compaction sections dedupe", () => {
+    it("instructs not to duplicate host <subagents> and <background-work> sections", async () => {
+      //#given
+      const injector = createCompactionContextInjector()
+
+      //#when
+      const prompt = injector()
+
+      //#then
+      expect(prompt).toContain("<subagents>")
+      expect(prompt).toContain("<background-work>")
+      expect(prompt).toContain("do not duplicate")
+      const sections = prompt.match(/^## \d\./gm) ?? []
+      expect(sections).toHaveLength(4)
+    })
+
+    it("does not add duplicate section headers for host sections", async () => {
+      //#given
+      const injector = createCompactionContextInjector()
+
+      //#when
+      const prompt = injector()
+
+      //#then
+      expect(prompt).not.toMatch(/^#{1,3}\s*<subagents>/m)
+      expect(prompt).not.toMatch(/^#{1,3}\s*<background-work>/m)
+      expect(prompt.match(/<subagents>/g) ?? []).toHaveLength(1)
+      expect(prompt.match(/<background-work>/g) ?? []).toHaveLength(1)
+    })
+
+    it("still appends the memory snippet when enabled", async () => {
+      //#given
+      const injector = createCompactionContextInjector({ enabled: true, snippet: "remember this" })
+
+      //#when
+      const prompt = injector()
+
+      //#then
+      expect(prompt).toContain("### Session Memory")
+      expect(prompt).toContain("remember this")
+    })
+  })
 })
