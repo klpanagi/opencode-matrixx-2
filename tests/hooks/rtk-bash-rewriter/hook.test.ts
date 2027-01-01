@@ -627,3 +627,32 @@ describe("createRtkBashRewriterHook in-process rewrite (T7)", () => {
     expect(call.output.args.command).toBe("git status")
   })
 })
+
+describe("createRtkBashRewriterHook persistent arg preservation", () => {
+  const ctx = {} as Parameters<typeof createRtkBashRewriterHook>[0]
+  const config = { rtk: { enabled: true } } as MatrixxConfig
+  test("preserves persistent:true when the command is rewritten", async () => {
+    //#given: rtk binary present and spawn reports a rewrite
+    const deps = rtkDeps({ capability: "unknown", spawn: () => fakeProcess(3, "rtk git status") })
+    const hook = createRtkBashRewriterHook(ctx, config, deps)
+    const input = { tool: "shell", sessionID: "test", callID: "1" }
+    const output = { args: { command: "git status", persistent: true } }
+    //#when
+    await hook["tool.execute.before"](input, output)
+    //#then
+    expect(output.args.command).toBe("rtk git status")
+    expect(output.args.persistent).toBe(true)
+  })
+  test("preserves persistent:true when the command is unchanged", async () => {
+    //#given: rtk binary present and spawn reports no rewrite
+    const deps = rtkDeps({ capability: "unknown", spawn: () => fakeProcess(1, "") })
+    const hook = createRtkBashRewriterHook(ctx, config, deps)
+    const input = { tool: "shell", sessionID: "test", callID: "1" }
+    const output = { args: { command: "git status", persistent: true } }
+    //#when
+    await hook["tool.execute.before"](input, output)
+    //#then
+    expect(output.args.command).toBe("git status")
+    expect(output.args.persistent).toBe(true)
+  })
+})

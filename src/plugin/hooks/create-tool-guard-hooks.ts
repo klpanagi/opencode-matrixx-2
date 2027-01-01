@@ -20,7 +20,6 @@ import {
   createTaskEditGuardHook,
   createTaskNotepadWriterHook,
   createToolOutputTruncatorHook,
-  createWebFetchRedirectGuardHook,
   createWriteExistingFileGuardHook,
 } from "../../hooks"
 import { createSilentFailureGuardHook } from "../../hooks/silent-failure-guard"
@@ -48,7 +47,6 @@ export type ToolGuardHooks = {
   bashFileReadGuard: ReturnType<typeof createBashFileReadGuardHook> | null
   contextModeEnforcer: ReturnType<typeof createContextModeEnforcerHook> | null
   readImageResizer: ReturnType<typeof createReadImageResizerHook> | null
-  webfetchRedirectGuard: ReturnType<typeof createWebFetchRedirectGuardHook> | null
   qualityGate: ReturnType<typeof createQualityGateHook> | null
   taskEditGuard: ReturnType<typeof createTaskEditGuardHook> | null
   taskNotepadWriter: ReturnType<typeof createTaskNotepadWriterHook> | null
@@ -136,10 +134,6 @@ export function createToolGuardHooks(args: {
     ? safeHook("read-image-resizer", () => createReadImageResizerHook(ctx))
     : null
 
-  const webfetchRedirectGuard = isHookEnabled("webfetch-redirect-guard")
-    ? safeHook("webfetch-redirect-guard", () => createWebFetchRedirectGuardHook(ctx))
-    : null
-
   const qualityGate = isHookEnabled("quality-gate")
     ? safeHook("quality-gate", () => createQualityGateHook())
     : null
@@ -189,7 +183,6 @@ export function createToolGuardHooks(args: {
     bashFileReadGuard,
     contextModeEnforcer,
     readImageResizer,
-    webfetchRedirectGuard,
     qualityGate,
     taskEditGuard,
     taskNotepadWriter,

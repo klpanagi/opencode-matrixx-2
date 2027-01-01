@@ -64,35 +64,8 @@ describe("createToolOutputTruncatorHook", () => {
 
     describe("#given webfetch tool", () => {
       describe("#when output is processed", () => {
-        it("#then should use aggressive truncation limit (10k tokens)", async () => {
-          const truncateMock = mock(async (_sessionID: string, _output: string, options?: { targetMaxTokens?: number }) => ({
-            result: "truncated",
-            truncated: true,
-            targetMaxTokens: options?.targetMaxTokens,
-          }))
-          truncateSpy.mockReturnValue({
-            truncate: truncateMock,
-            getUsage: mock(async () => null),
-            truncateSync: mock(() => ({ result: "", truncated: false })),
-          })
-          hook = createToolOutputTruncatorHook({} as never)
-
-          const input = createInput("webfetch")
-          const output = createOutput("large content")
-
-          await hook["tool.execute.after"](input, output)
-
-          expect(truncateMock).toHaveBeenCalledWith(
-            "test-session",
-            "large content",
-            { targetMaxTokens: 10_000 }
-          )
-        })
-      })
-
-      describe("#when using WebFetch variant", () => {
-        it("#then should also use aggressive truncation limit", async () => {
-          const truncateMock = mock(async (_sessionID: string, _output: string, _options?: { targetMaxTokens?: number }) => ({
+        it("#then should not call truncator (dead tool name removed)", async () => {
+          const truncateMock = mock(async () => ({
             result: "truncated",
             truncated: true,
           }))
@@ -103,16 +76,13 @@ describe("createToolOutputTruncatorHook", () => {
           })
           hook = createToolOutputTruncatorHook({} as never)
 
-          const input = createInput("WebFetch")
-          const output = createOutput("large content")
+          for (const tool of ["webfetch", "WebFetch"]) {
+            const input = createInput(tool)
+            const output = createOutput("large content")
+            await hook["tool.execute.after"](input, output)
+          }
 
-          await hook["tool.execute.after"](input, output)
-
-          expect(truncateMock).toHaveBeenCalledWith(
-            "test-session",
-            "large content",
-            { targetMaxTokens: 10_000 }
-          )
+          expect(truncateMock).not.toHaveBeenCalled()
         })
       })
     })

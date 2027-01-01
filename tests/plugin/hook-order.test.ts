@@ -86,7 +86,6 @@ describe("hook registration order golden", () => {
       "bash-file-read-guard",
       "context-mode-enforcer",
       "read-image-resizer",
-      "webfetch-redirect-guard",
       "quality-gate",
       "task-edit-guard",
       "task-notepad-writer",

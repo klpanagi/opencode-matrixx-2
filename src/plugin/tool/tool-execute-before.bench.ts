@@ -286,7 +286,6 @@ describe("tool.execute.before T1.1 (3-wave parallelized)", () => {
     async () => {
       //#given all hooks invoked by the handler are present as no-op stubs
       const allHookNames = [
-        "webfetchRedirectGuard",
         ...WAVE_1,
         "secretLeakGuard",
         "envFileWriteGuard",

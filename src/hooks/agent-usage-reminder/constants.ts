@@ -11,7 +11,6 @@ export const TARGET_TOOLS = new Set([
   "safe_grep",
   "glob",
   "safe_glob",
-  "webfetch",
   "websearch",
   "github_search",
 ]);

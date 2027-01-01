@@ -63,7 +63,6 @@ export function createToolExecuteBeforeHandler(args: {
   const mouseNotepadHook = hooks.mouseNotepad?.["tool.execute.before"]
   const niobeHookHook = hooks.niobeHook?.["tool.execute.before"]
 const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
-  const webfetchRedirectGuardHook = hooks.webfetchRedirectGuard?.["tool.execute.before"]
 
   // Precompute wave-1/wave-2 descriptors once at handler creation so the
   // per-call path iterates fixed tables instead of allocating a wave-1
@@ -92,11 +91,6 @@ const rtkBashRewriterHook = hooks.rtkBashRewriter?.["tool.execute.before"]
   const wave2PromiseSlots: Array<Promise<void> | undefined> = new Array(wave2Descriptors.length)
 
   return async (input, output): Promise<void> => {
-    // webfetch-redirect-guard: MUTATOR + NETWORK (non-blocking, try/catch).
-    // Resolves output.args.url before any other hook inspects args; no other
-    // before-hook reads the webfetch URL, so running first is order-safe.
-    await webfetchRedirectGuardHook?.(input, output)
-
     // ---------------------------------------------------------------------
     // Fast-fail hooks (Task T1.1: 3-wave parallelization)
     //

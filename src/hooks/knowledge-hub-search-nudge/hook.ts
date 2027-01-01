@@ -5,7 +5,7 @@ import { log } from "../../shared/runtime/logger"
 
 const HOOK_NAME = "knowledge-hub-search-nudge"
 
-const SEARCH_TOOLS = ["websearch", "webfetch"]
+const SEARCH_TOOLS = ["websearch"]
 
 export interface KnowledgeHubSearchNudgeOptions {
   hubs?: LoadedHub[]

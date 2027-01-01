@@ -52,7 +52,7 @@ const FAST_FAIL_HOOK_NAMES = [
 
 type FastFailHookName = (typeof FAST_FAIL_HOOK_NAMES)[number]
 
-const TOOLS = ["bash", "read", "edit", "write", "webfetch"] as const
+const TOOLS = ["bash", "read", "edit", "write"] as const
 
 function buildStubHooks(spies: Record<FastFailHookName, ReturnType<typeof spyOn>>) {
   // Build a minimal but type-compatible CreatedHooks object. Hooks not in
@@ -105,7 +105,6 @@ function buildStubHooks(spies: Record<FastFailHookName, ReturnType<typeof spyOn>
     "jsonErrorRecovery",
     "todoDescriptionOverride",
     "readImageResizer",
-    "webfetchRedirectGuard",
     "contextWindowMonitor",
     "sessionRecovery",
     "sessionNotification",

@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { buildContextModeRoutingBlock } from "../../../../src/features/context-injection/routing"
+import { buildContextModeRoutingBlock, buildFallbackRoutingBlock } from "../../../../src/features/context-injection/routing"
 import { _setCtxToolsForTesting } from "../../../../src/shared/policy/context-mode-enforcement"
 
 const V1_NAMES = ["ctx_batch_execute", "ctx_execute_file", "ctx_fetch_and_index"]
@@ -45,13 +45,25 @@ describe("phase0 V2 mapping: routing block", () => {
     expect(gather).not.toContain("ctx_batch_execute")
   })
 
-  test("routing block web tier uses ctx_index then ctx_search", () => {
+  test("routing block web tier names Code Mode fetch and uses ctx_index then ctx_search", () => {
     //#given
     const block = buildContextModeRoutingBlock()
     //#when
-    const webLine = block.split("\n").find((l) => l.includes("WebFetch")) ?? ""
+    const webLine = block.split("\n").find((l) => l.includes("Code Mode fetch")) ?? ""
     //#then
     expect(webLine).toContain("ctx_index")
+    expect(webLine).toContain("ctx_search")
     expect(webLine).not.toContain("ctx_fetch_and_index")
+    expect(block).not.toContain("WebFetch")
+  })
+
+  test("fallback routing block web tier keeps small-pages guidance without bare WebFetch", () => {
+    //#given
+    const block = buildFallbackRoutingBlock()
+    //#when
+    const webLine = block.split("\n").find((l) => l.includes("Code Mode fetch")) ?? ""
+    //#then
+    expect(webLine).toContain("small pages")
+    expect(block).not.toContain("WebFetch")
   })
 })

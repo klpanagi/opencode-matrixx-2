@@ -12,7 +12,6 @@ const LEADING = ["toolOutputTruncator", "qualityGate"] as const
 // Hooks that replace `output.output` (or rewrite it from a pre-await snapshot)
 // must stay sequential, in this order.
 const MUTATORS = [
-  "webfetchRedirectGuard",
   "emptyTaskResponseDetector",
   "niobeHook",
   "taskResumeInfo",

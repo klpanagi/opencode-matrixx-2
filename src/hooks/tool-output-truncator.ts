@@ -4,7 +4,6 @@ import { createDynamicTruncator } from "../shared/compaction/dynamic-truncator"
 import { warn } from "../shared/runtime/logger"
 
 const DEFAULT_MAX_TOKENS = 50_000 // ~200k chars
-const WEBFETCH_MAX_TOKENS = 10_000 // ~40k chars - web pages need aggressive truncation
 const READ_MAX_TOKENS = 10_000 // ~40k chars - read/lsp dumps need aggressive truncation (issue #110 A7)
 
 const TRUNCATABLE_TOOLS = [
@@ -18,8 +17,6 @@ const TRUNCATABLE_TOOLS = [
   "ast_grep_search",
   "interactive_bash",
   "Interactive_bash",
-  "webfetch",
-  "WebFetch",
   "read",
   "Read",
   "lookup_type",
@@ -27,8 +24,6 @@ const TRUNCATABLE_TOOLS = [
 ]
 
 const TOOL_SPECIFIC_MAX_TOKENS: Record<string, number> = {
-  webfetch: WEBFETCH_MAX_TOKENS,
-  WebFetch: WEBFETCH_MAX_TOKENS,
   read: READ_MAX_TOKENS,
   Read: READ_MAX_TOKENS,
   lookup_type: READ_MAX_TOKENS,
