@@ -81,11 +81,21 @@
     "@cucumber/gherkin": "^34.0.0",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "context-mode": "2.1.*",
+    "ignore": "7.0.5",
     "js-yaml": "^4.3.2",
     "jsonc-parser": "^3.3.1",
+    "minisearch": "7.2.0",
     "picomatch": "^4.0.2",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-java": "0.23.5",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-rust": "0.24.0",
+    "tree-sitter-typescript": "0.23.2",
+    "typescript": "5.9.3",
     "unpdf": "^2.2.3",
     "vscode-jsonrpc": "^8.2.0",
+    "web-tree-sitter": "0.26.6",
     "zod": "^4.6.6"
   },
   "devDependencies": {
@@ -106,8 +116,7 @@
     "jsdom": "^29.1.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tsx": "^4.23.0",
-    "typescript": "^5.7.3"
+    "tsx": "^4.23.0"
   },
   "overrides": {
     "body-parser": "2.4.0",
