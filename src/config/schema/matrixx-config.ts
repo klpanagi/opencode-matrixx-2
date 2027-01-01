@@ -9,6 +9,7 @@ import { BabysittingConfigSchema } from "./babysitting"
 import { BackgroundTaskConfigSchema } from "./background-task"
 import { BrowserAutomationConfigSchema } from "./browser-automation"
 import { CategoriesConfigSchema } from "./categories"
+import { CodeGraphConfigSchema } from "./code-graph"
 import { BuiltinCommandNameSchema } from "./commands"
 import { CommentCheckerConfigSchema } from "./comment-checker"
 import { ContextModeConfigSchema } from "./context-mode"
@@ -128,6 +129,8 @@ export const MatrixxConfigSchema = z.object({
   context_mode: ContextModeConfigSchema.optional(),
   /** session-memory interop configuration (default: disabled) */
   memory: MemoryConfigSchema.optional(),
+  /** Native code-graph indexer and `code_graph` tool (default: disabled) */
+  code_graph: CodeGraphConfigSchema.optional(),
   /** RTK bash command rewriter configuration (default: disabled) */
   rtk: RtkConfigSchema.optional(),
   /** Migration history to prevent re-applying migrations (e.g., model version upgrades) */
