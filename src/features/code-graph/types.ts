@@ -1,4 +1,4 @@
-import type { GraphEdge, GraphNode } from "./vendor/types"
+import type { GraphEdge, GraphNode, KnowledgeGraph } from "./vendor/types"
 
 export type CodeGraphLanguage =
   | "typescript"
@@ -17,21 +17,18 @@ export interface CodeGraphConfig {
   outputPath: string
 }
 
-export const CODE_GRAPH_ERROR_CODES = ["GRAPH_MISSING", "OUTPUT_PATH_INVALID", "NO_FILES"] as const
+export const CODE_GRAPH_ERROR_CODES = [
+  "GRAPH_MISSING",
+  "OUTPUT_PATH_INVALID",
+  "NO_FILES",
+  "GRAPH_CORRUPT",
+  "INDEX_FAILED",
+] as const
 export type CodeGraphErrorCode = (typeof CODE_GRAPH_ERROR_CODES)[number]
 
 export interface CodeGraphError {
   code: CodeGraphErrorCode
   message: string
-}
-
-export interface IndexedFileSummary {
-  path: string
-  language: CodeGraphLanguage | null
-  nodeCount: number
-  edgeCount: number
-  ok: boolean
-  error?: string
 }
 
 export interface SkippedLanguageReport {
@@ -40,25 +37,41 @@ export interface SkippedLanguageReport {
   files: number
 }
 
-export interface CodeGraphIndexRequest {
-  force?: boolean
-  maxFiles?: number
-}
-
-export interface CodeGraphIndexResult {
-  outputPath: string
+export interface CodeGraphSourceMetadata {
+  root: string
   schemaVersion: number
-  totalFiles: number
-  indexedFiles: IndexedFileSummary[]
-  nodeCount: number
-  edgeCount: number
+  timestamp: string
+  filesIndexed: number
   skippedLanguages: SkippedLanguageReport[]
+  truncated: boolean
+  warnings: string[]
 }
 
-export interface CodeGraphSearchRequest {
-  query: string
-  limit?: number
+export type IndexedKnowledgeGraph = KnowledgeGraph & {
+  source?: CodeGraphSourceMetadata
 }
+
+export interface CodeGraphIndexSummary {
+  graphPath: string
+  filesIndexed: number
+  filesSkipped: number
+  nodes: number
+  edges: number
+  languages: string[]
+  skippedLanguages: SkippedLanguageReport[]
+  truncated: boolean
+  durationMs: number
+  warnings: string[]
+}
+
+export interface CodeGraphIndexFailure {
+  ok: false
+  error: CodeGraphError
+  durationMs: number
+  warnings: string[]
+}
+
+export type CodeGraphIndexResult = ({ ok: true } & CodeGraphIndexSummary) | CodeGraphIndexFailure
 
 export interface CodeGraphSearchHit {
   nodeId: string
@@ -67,12 +80,15 @@ export interface CodeGraphSearchHit {
   filePath?: string
   lineRange?: [number, number]
   score: number
+  snippet?: string
 }
 
 export interface CodeGraphSearchResult {
   query: string
   hits: CodeGraphSearchHit[]
   totalMatches: number
+  outputPath?: string
+  error?: CodeGraphError
 }
 
 export interface CodeGraphStatusResult {
@@ -84,6 +100,7 @@ export interface CodeGraphStatusResult {
   edgeCount?: number
   indexedFiles?: number
   languages?: string[]
+  error?: CodeGraphError
 }
 
 export type { GraphEdge, GraphNode }

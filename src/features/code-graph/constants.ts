@@ -4,6 +4,8 @@ export const CODE_GRAPH_DEFAULT_OUTPUT_PATH = ".matrixx/code-graph/knowledge-gra
 export const CODE_GRAPH_DEFAULT_SEARCH_LIMIT = 10
 export const CODE_GRAPH_MAX_SEARCH_LIMIT = 25
 export const CODE_GRAPH_DEFAULT_MAX_FILES = 2000
+export const CODE_GRAPH_MAX_FILE_BYTES = 2 * 1024 * 1024
+export const CODE_GRAPH_MAX_WARNINGS = 20
 export const CODE_GRAPH_SCHEMA_VERSION = 1
 
 export interface ShippedGrammar {

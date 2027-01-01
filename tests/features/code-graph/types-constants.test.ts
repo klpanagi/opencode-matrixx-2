@@ -7,6 +7,7 @@ import {
   CODE_GRAPH_DEFAULT_SEARCH_LIMIT,
   CODE_GRAPH_LANGUAGE_EXTENSIONS,
   CODE_GRAPH_MAX_SEARCH_LIMIT,
+  CODE_GRAPH_MAX_WARNINGS,
   CODE_GRAPH_SCHEMA_VERSION,
   CODE_GRAPH_SKIP_DIRS,
   SHIPPED_GRAMMARS,
@@ -20,23 +21,22 @@ describe("code-graph constants", () => {
       const output = CODE_GRAPH_DEFAULT_OUTPUT_PATH
 
       //#when
-      const isProjectScoped = output.startsWith(".matrixx/")
-
       //#then
       expect(output).toBe(".matrixx/code-graph/knowledge-graph.json")
-      expect(isProjectScoped).toBe(true)
+      expect(output.startsWith(".matrixx/")).toBe(true)
     })
 
-    test("default max_files matches the config schema default (2000)", () => {
+    test("default max_files and warning cap are positive integers", () => {
       //#given
       const maxFiles = CODE_GRAPH_DEFAULT_MAX_FILES
+      const maxWarnings = CODE_GRAPH_MAX_WARNINGS
 
       //#when
-      const isPositiveInt = Number.isInteger(maxFiles) && maxFiles > 0
-
       //#then
       expect(maxFiles).toBe(2000)
-      expect(isPositiveInt).toBe(true)
+      expect(Number.isInteger(maxFiles)).toBe(true)
+      expect(Number.isInteger(maxWarnings)).toBe(true)
+      expect(maxWarnings).toBeGreaterThan(0)
     })
 
     test("graph schema version is a positive integer", () => {
@@ -44,10 +44,9 @@ describe("code-graph constants", () => {
       const version = CODE_GRAPH_SCHEMA_VERSION
 
       //#when
-      const isPositiveInt = Number.isInteger(version) && version > 0
-
       //#then
-      expect(isPositiveInt).toBe(true)
+      expect(Number.isInteger(version)).toBe(true)
+      expect(version).toBeGreaterThan(0)
     })
   })
 
@@ -58,12 +57,9 @@ describe("code-graph constants", () => {
       const maxLimit = CODE_GRAPH_MAX_SEARCH_LIMIT
 
       //#when
-      const isBounded = Number.isInteger(defaultLimit) && Number.isInteger(maxLimit) && defaultLimit > 0
-
       //#then
       expect(defaultLimit).toBe(10)
       expect(maxLimit).toBe(25)
-      expect(isBounded).toBe(true)
       expect(defaultLimit).toBeLessThanOrEqual(maxLimit)
     })
   })
@@ -101,14 +97,11 @@ describe("code-graph constants", () => {
       const jsx = SHIPPED_GRAMMARS.jsx
 
       //#when
-      const tsFamilySharesPackage = ts.grammarPackage === tsx.grammarPackage
-      const wasmFilesDiffer = ts.wasmFile !== tsx.wasmFile
-
       //#then
       expect(ts.grammarPackage).toBe("tree-sitter-typescript")
+      expect(tsx.grammarPackage).toBe("tree-sitter-typescript")
       expect(tsx.wasmFile).toBe("tree-sitter-tsx.wasm")
-      expect(tsFamilySharesPackage).toBe(true)
-      expect(wasmFilesDiffer).toBe(true)
+      expect(ts.wasmFile).toBe("tree-sitter-typescript.wasm")
       expect(jsx.grammarPackage).toBe("tree-sitter-javascript")
       expect(jsx.wasmFile).toBe("tree-sitter-javascript.wasm")
     })
