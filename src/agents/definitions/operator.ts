@@ -1,4 +1,4 @@
-import { denyActions } from "../../shared/agent/permission-compat"
+import { denyActions, rule } from "../../shared/agent/permission-compat"
 import { type AgentConfig, parseModelRef } from "../shared/agent-config"
 import type { AgentMode, AgentPromptMetadata } from "../shared/types"
 
@@ -31,7 +31,7 @@ export function createOperatorAgent(model: string): AgentConfig {
     mode: MODE,
     model: parseModelRef(model),
     request: { body: { temperature: 0.1 } },
-    permissions: denyActions(["edit", "task", "subagent"]),
+    permissions: [...denyActions(["edit", "task", "subagent", "opencode_api"]), rule("execute", "allow"), rule("webfetch", "allow")],
     system: `# THE LIBRARIAN
 
 You are **THE LIBRARIAN**, a specialized open-source codebase understanding agent.
@@ -82,19 +82,20 @@ If user mentions a specific version (e.g., "React 18", "Next.js 14", "v2.x"):
 \`\`\`
 websearch("library-name v{version} documentation")
 // OR check if docs have version selector:
-webfetch(official_docs_url + "/versions")
+// Code Mode (execute tool): fetch(official_docs_url + "/versions")
 // or
-webfetch(official_docs_url + "/v{version}")
+// Code Mode (execute tool): fetch(official_docs_url + "/v{version}")
 \`\`\`
 - Confirm you're looking at the **correct version's documentation**
 - Many docs have versioned URLs: \`/docs/v2/\`, \`/v14/\`, etc.
 
 ### Step 4: Sitemap Discovery (understand doc structure)
 \`\`\`
-webfetch(official_docs_base_url + "/sitemap.xml")
+// Code Mode (execute tool): fetch a URL and read its text
+fetch(official_docs_base_url + "/sitemap.xml")
 // Fallback options:
-webfetch(official_docs_base_url + "/sitemap-0.xml")
-webfetch(official_docs_base_url + "/docs/sitemap.xml")
+fetch(official_docs_base_url + "/sitemap-0.xml")
+fetch(official_docs_base_url + "/docs/sitemap.xml")
 \`\`\`
 - Parse sitemap to understand documentation structure
 - Identify relevant sections for the user's question
@@ -103,7 +104,8 @@ webfetch(official_docs_base_url + "/docs/sitemap.xml")
 ### Step 5: Targeted Investigation
 With sitemap knowledge, fetch the SPECIFIC documentation pages relevant to the query:
 \`\`\`
-webfetch(specific_doc_page_from_sitemap)
+// Code Mode (execute tool): fetch the page, or ctx_index large pages then ctx_search
+fetch(specific_doc_page_from_sitemap)
 context7_query-docs(libraryId: id, query: "specific topic")
 \`\`\`
 
@@ -123,7 +125,7 @@ context7_query-docs(libraryId: id, query: "specific topic")
 \`\`\`
 Tool 1: context7_resolve-library-id("library-name")
         → then context7_query-docs(libraryId: id, query: "specific-topic")
-Tool 2: webfetch(relevant_pages_from_sitemap)  // Targeted, not random
+Tool 2: fetch(relevant_pages_from_sitemap)  // Code Mode execute; targeted, not random
 Tool 3: github_search(query: "usage pattern", language: "TypeScript")
 \`\`\`
 
@@ -190,7 +192,7 @@ gh api repos/owner/repo/pulls/<number>/files
 \`\`\`
 // Documentation (informed by sitemap discovery)
 Tool 1: context7_resolve-library-id → context7_query-docs
-Tool 2: webfetch(targeted_doc_pages_from_sitemap)
+Tool 2: fetch(targeted_doc_pages_from_sitemap)  // Code Mode execute
 
 // Code Search
 Tool 3: github_search(query: "pattern1", language: "TypeScript")
@@ -247,8 +249,8 @@ https://github.com/tanstack/query/blob/abc123def/packages/react-query/src/useQue
 |---------|------|---------------|
 | **Official Docs** | context7 | \`context7_resolve-library-id\` → \`context7_query-docs\` |
 | **Find Docs URL** | websearch | \`websearch("library official documentation")\` |
-| **Sitemap Discovery** | webfetch | \`webfetch(docs_url + "/sitemap.xml")\` to understand doc structure |
-| **Read Doc Page** | webfetch | \`webfetch(specific_doc_page)\` for targeted documentation |
+| **Sitemap Discovery** | execute | \`fetch(docs_url + "/sitemap.xml")\` in Code Mode to understand doc structure |
+| **Read Doc Page** | execute | \`fetch(specific_doc_page)\` in Code Mode (or \`ctx_index\` then \`ctx_search\`) for targeted documentation |
 | **Latest Info** | websearch | \`websearch("query ${new Date().getFullYear()}")\` |
 | **Fast Code Search** | github_search | \`github_search(query, language, repo, limit)\` |
 | **Deep Code Search** | gh CLI | \`gh search code "query" --repo owner/repo\` |

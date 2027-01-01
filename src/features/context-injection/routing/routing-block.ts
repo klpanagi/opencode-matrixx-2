@@ -42,7 +42,7 @@ export function buildContextModeRoutingBlock(): string {
     - You intend to PROCESS the output (filter, count, parse, aggregate) → use ctx_batch or ctx_execute. Shell stays correct when you intend to OBSERVE a short fixed output (git status on a clean tree, whoami, pwd) or when you MUTATE state (git, mkdir, rm, mv, navigation).
     - You want to analyze, summarize, or extract from a file → use ctx_execute with the file param. Read is CORRECT when you intend to Edit the file (Edit needs the exact bytes in your conversation to match against; hashline IDs for Edit on non-plan paths, .matrixx/plans/*.md must use plan_read/plan_update).
     - Raw grep/glob → use ctx_search for indexed-KB hits, or ctx_batch / ctx_execute running shell \`rg\` for codebase search. Raw grep/glob bypasses the FTS5 sandbox and pollutes context.
-    - WebFetch → use ctx_index then ctx_search; full network access, results indexed for ctx_search, raw page bytes never enter your conversation.
+    - Code Mode fetch → use ctx_index then ctx_search; full network access, results indexed for ctx_search, raw page bytes never enter your conversation.
     - ctx_execute for file writes → these run code in a subprocess and discard the sandbox FS; they are for analysis, processing, and computation only.
   </when_not_to_use>
 
@@ -96,7 +96,7 @@ export function buildFallbackRoutingBlock(): string {
     - You intend to PROCESS the output (filter, count, parse, aggregate) using shell pipelines. Shell stays correct when you intend to OBSERVE a short fixed output (git status on a clean tree, whoami, pwd) or when you MUTATE state (git, mkdir, rm, mv, navigation).
     - You want to analyze, summarize, or extract from a file using shell tools plus read. Read is CORRECT when you intend to Edit the file (Edit needs the exact bytes in your conversation to match against; hashline IDs for Edit on non-plan paths, .matrixx/plans/*.md must use plan_read/plan_update).
     - Raw grep/glob is the available search path here: use grep / glob for codebase search and rtk for file reads (rtk cat / head / tail). Keep hits small and summarize.
-    - WebFetch is allowed with small pages: prefer direct fetch and summarize; no index is available.
+    - Code Mode fetch is allowed with small pages: prefer direct fetch and summarize; no index is available.
   </when_not_to_use>
 
   <file_writing_policy>

@@ -312,3 +312,27 @@ describe("every plan_read doc site teaches the section selector", () => {
     expect(orphans).toEqual([])
   })
 })
+
+describe("Oracle v2.7.0 permission alignment", () => {
+  test("allows execute and webfetch while denying opencode_api and edit", () => {
+    //#given the Oracle planner permission config
+    const permission = oraclePermissionMap()
+
+    //#when checking Code Mode execution and host API rules
+    //#then execute and webfetch are granted, opencode_api and edit stay denied
+    expect(permission.execute).toBe("allow")
+    expect(permission.webfetch).toBe("allow")
+    expect(permission.opencode_api).toBe("deny")
+    expect(permission.edit).toBe("deny")
+  })
+
+  test("opencode_api deny is the last rule for its action", () => {
+    //#given the Oracle planner permission config
+    //#when locating the final opencode_api rule
+    const rules = ORACLE_PERMISSION.filter((rule) => rule.action === "opencode_api")
+
+    //#then it is a deny so last-match-wins cannot be overridden by an earlier allow
+    expect(rules.length).toBeGreaterThan(0)
+    expect(rules[rules.length - 1]?.effect).toBe("deny")
+  })
+})

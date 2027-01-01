@@ -34,7 +34,6 @@ type ChainStep =
  */
 function buildChain(hooks: DomainHooks): readonly HookSlot[] {
   return [
-    { name: "webfetchRedirectGuard", fn: hooks.webfetchRedirectGuard?.["tool.execute.after"] },
     {
       name: "contextWindowMonitor",
       fn: hooks.contextWindowMonitor?.["tool.execute.after"],

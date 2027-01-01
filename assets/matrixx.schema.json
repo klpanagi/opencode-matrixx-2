@@ -250,7 +250,6 @@
               "bash-file-read-guard",
               "runtime-fallback",
               "read-image-resizer",
-              "webfetch-redirect-guard",
               "tool-pair-validator",
               "quality-gate",
               "design-intent-preserver",
@@ -313,6 +312,10 @@
           {
             "type": "string",
             "const": "unstable-agent-babysitter"
+          },
+          {
+            "type": "string",
+            "const": "webfetch-redirect-guard"
           }
         ]
       }

@@ -41,7 +41,7 @@ describe("createKnowledgeHubSearchNudgeHook", () => {
     expect(output.message?.length ?? 0).toBeLessThan(300);
   });
 
-  test("nudges on webfetch", async () => {
+  test("does not nudge on webfetch (dead tool name removed)", async () => {
     //#given a hub and a webfetch call
     const hook = createKnowledgeHubSearchNudgeHook(makeCtx(), { hubs: [makeHub("kb")] });
     const output = nudgeArgs();
@@ -50,9 +50,8 @@ describe("createKnowledgeHubSearchNudgeHook", () => {
       { tool: "webfetch", sessionID: "ses-1", callID: "c1" },
       output,
     );
-    //#then output.message is set
-    expect(output.message).toContain('"kb"');
-    expect(output.message?.length ?? 0).toBeLessThan(300);
+    //#then no nudge is set
+    expect(output.message).toBeUndefined();
   });
 
   test("silent on unrelated tools", async () => {
@@ -143,5 +142,7 @@ describe("createKnowledgeHubSearchNudgeHook", () => {
     expect(output.message?.startsWith("Consult these hubs")).toBe(true);
     expect(output.message).toContain("absolute");
     expect(output.message).not.toContain("@hub/");
+    expect(output.message).toContain("websearch/Code Mode fetch");
+    expect(output.message).not.toContain("websearch/webfetch");
   });
 });

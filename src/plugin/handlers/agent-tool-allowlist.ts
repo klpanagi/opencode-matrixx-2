@@ -26,8 +26,8 @@ const READ_ONLY_SEARCH_TOOLS: ToolsMap = {
 }
 
 export const DEFAULT_TOOL_ALLOWLIST: Record<PilotToolAllowlistAgent, ToolsMap> = {
-  trinity: { ...READ_ONLY_SEARCH_TOOLS },
-  operator: { ...READ_ONLY_SEARCH_TOOLS, webfetch: true, websearch: true },
+  trinity: { ...READ_ONLY_SEARCH_TOOLS, execute: false },
+  operator: { ...READ_ONLY_SEARCH_TOOLS, execute: true, websearch: true },
   oracle: { ...READ_ONLY_SEARCH_TOOLS },
 }
 

@@ -48,3 +48,24 @@ describe("operator docs discovery ordering", () => {
     expect(system).toContain("context7_query-docs(")
   })
 })
+
+describe("operator v2.7.0 Code Mode fetch guidance", () => {
+  test("prompt contains no removed webfetch() call syntax", () => {
+    //#given the full operator system prompt
+    const system = operatorSystemPrompt()
+
+    //#when scanning for the removed standalone tool
+    //#then no webfetch() call example remains
+    expect(system).not.toContain("webfetch(")
+  })
+
+  test("prompt points docs fetching at Code Mode execute fetch()", () => {
+    //#given the full operator system prompt
+    const system = operatorSystemPrompt()
+
+    //#when reading the documentation discovery guidance
+    //#then it names Code Mode and fetch()
+    expect(system).toContain("Code Mode")
+    expect(system).toContain("fetch(")
+  })
+})

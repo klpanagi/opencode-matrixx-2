@@ -16,7 +16,7 @@ src/
 ├── cli/                              # CLI installer, doctor (27 files, no per-area AGENTS.md)
 ├── config/                           # Zod schema — see config/AGENTS.md
 ├── features/                         # Commands, task storage, mission/plan state (20 dirs) — see features/AGENTS.md
-├── hooks/                            # Leaf hook domains (HookNameSchema 59 enum + 11 no-op literals + 1 alias) — see hooks/AGENTS.md
+├── hooks/                            # Leaf hook domains (HookNameSchema 58 enum + 12 no-op literals + 1 alias) — see hooks/AGENTS.md
 ├── mcps/                             # Built-in MCP (1: context7) — see mcps/AGENTS.md
 ├── plugin/                           # V2 composition root (setup-domains, handlers/, tool/) — see plugin/AGENTS.md
 ├── shared/                           # Cross-cutting utilities (128 files, 12 scopes + 4 legacy subdirs + migration/) — see shared/AGENTS.md

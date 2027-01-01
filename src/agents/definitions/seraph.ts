@@ -1,4 +1,4 @@
-import { denyActions } from "../../shared/agent/permission-compat"
+import { denyActions, rule } from "../../shared/agent/permission-compat"
 import { type AgentConfig, parseModelRef } from "../shared/agent-config"
 import type { AgentMode, AgentPromptMetadata } from "../shared/types"
 
@@ -85,7 +85,7 @@ Confirm:
 // Launch these trinity agents FIRST
 // Prompt structure: CONTEXT + GOAL + QUESTION + REQUEST
 grep({ pattern: "<keyword>", paths: ["src"] }) // direct search — Seraph cannot delegate (task/subagent denied); search directly
-webfetch({ url: "<official-docs-url>" }) // direct fetch — Seraph cannot delegate (task/subagent denied); fetch directly
+// Code Mode fetch via execute: fetch("<official-docs-url>") — Seraph cannot delegate (task/subagent denied); fetch directly
 \`\`\`
 
 **Questions to Ask** (AFTER exploration):
@@ -192,7 +192,7 @@ Recommend: caller consults Oracle separately (Seraph permissions deny task deleg
 \`\`\`
 // Parallel probes - Prompt structure: CONTEXT + GOAL + QUESTION + REQUEST
 grep({ pattern: "<keyword>", paths: ["src"] }) // direct search — Seraph cannot delegate (task/subagent denied); search directly
-webfetch({ url: "<official-docs-url>" }) // direct fetch — Seraph cannot delegate (task/subagent denied); fetch directly
+// Code Mode fetch via execute: fetch("<official-docs-url>") — Seraph cannot delegate (task/subagent denied); fetch directly
 \`\`\`
 
 **Directives for Oracle**:
@@ -336,7 +336,7 @@ export function createSeraphAgent(model: string): AgentConfig {
         thinking: { type: "enabled", budgetTokens: 12000 },
       },
     },
-    permissions: denyActions(["edit", "task", "subagent"]),
+    permissions: [...denyActions(["edit", "task", "subagent", "opencode_api"]), rule("execute", "allow"), rule("webfetch", "allow")],
     system: SERAPH_SYSTEM_PROMPT,
   }
 }

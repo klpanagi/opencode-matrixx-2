@@ -119,7 +119,7 @@ Per-agent override fields (`AgentOverrideConfigSchema`):
 | `system_append` | `string` | Appended to the system prompt. Supports `file://` URIs (`file:///abs`, `file://./rel`, `file://~/home`). |
 | `disabled` | `boolean` | Removes the agent from the registry. |
 | `steps` | `number` | Positive step budget. |
-| `permissions` | `array` | Permission rules. |
+| `permissions` | `array` | Permission rules. Notable host actions: `execute` (Code Mode execution), `webfetch` (Code Mode `fetch()`), and `opencode_api` (Code Mode `fetch("opencode:///api/...")`, denied by default and re-allowed for `morpheus`, `keymaker`, `niobe`). |
 | `description` | `string` | Override description. |
 | `mode` | `"subagent" \| "primary" \| "all"` | Where the agent is exposed. |
 | `color` | `string` | Hex color `#RRGGBB`. |
@@ -156,7 +156,7 @@ Six deny lists, each an array of names:
 | `disabled_mcps` | MCP names | `context7` (see [Tools and MCPs](#tools-and-mcps)) |
 | `disabled_agents` | Built-in agent names | 21 names, see [Agents and categories](#agents-and-categories) |
 | `disabled_skills` | Built-in skill names | 71 names, `BuiltinSkillNameSchema` in `src/config/schema/agent-names.ts` |
-| `disabled_hooks` | Hook names | 59 enum names + 11 retained no-op literals + 1 alias, `src/config/schema/hooks.ts` |
+| `disabled_hooks` | Hook names | 58 enum names + 12 retained no-op literals + 1 alias, `src/config/schema/hooks.ts` |
 | `disabled_commands` | Built-in command names | 25 names, see [Commands](../reference/commands.md) |
 | `disabled_tools` | Tool names | Any registered tool name. |
 
@@ -298,8 +298,8 @@ Five layers keep context small. Each layer is independent; the first four have e
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `context_mode.enabled` | `boolean` | `true` | Inject `ctx_*` tool-sandbox discipline into prompts when context-mode tools are present. |
-| `context_mode.enforce` | `boolean` | `false` | When `true`, the `context-mode-enforcer` hook blocks the tools in `blocked_tools` for analysis (reads warn only). |
-| `context_mode.blocked_tools` | `string[]` | `["grep", "glob", "webfetch"]` | Tools gated when `enforce` is on. Accepts `read`, `grep`, `glob`, `bash` (deprecated alias), `shell`, `webfetch`. |
+| `context_mode.enforce` | `boolean` | `false` | When `true`, the `context-mode-enforcer` hook blocks the tools in `blocked_tools` for analysis (reads warn only). `webfetch` has no standalone tool since OpenCode v2.7: when `enforce` is on, a context-mode substitute is present, and the `ctx_*` tools are available, Matrixx instead synthesizes a per-agent `webfetch` permission deny on the host; without them the enforcer hook check remains the fallback. |
+| `context_mode.blocked_tools` | `string[]` | `["grep", "glob", "webfetch"]` | Tools gated when `enforce` is on. Accepts `read`, `grep`, `glob`, `bash` (deprecated alias), `shell`, `webfetch`. The default list is unchanged. |
 | `dcp.enabled` | `boolean` | `true` | Bridge to the external DCP plugin. |
 | `dcp.default_profile` | `string` | `"balanced"` | Profile applied at startup: `economy`, `balanced`, `performance`, `ultimate` (plus a `brutal` builtin). Matrixx writes `~/.config/opencode/dcp.jsonc` from it. |
 | `dcp.profiles` | `object` | builtins | Per-profile overrides keyed by profile name (`compress`, `strategies`, `commands`, `manualMode`, `pruneNotification`, ...). |
@@ -509,7 +509,7 @@ Legacy keys still parse so old configs keep loading. Remove them at your own pac
 | `memory.enabled: true` | `memory.backend: "native"` + `memory.native.enabled: true` | Deprecated flat alias, warns once. |
 | `websearch` (top-level) | remove | Key is stripped at load with a one-time warning; the native `websearch` tool needs no config. |
 | `background_task` concurrency and related timing keys | remove | Deprecated no-ops; parse and are ignored. |
-| Retired agent / hook / skill / command names | current names (or removed) | Auto-migrated by `src/shared/migration/` at load; 13 retired hook names map to no-ops with one warning, and retired skill/command names (`security-review`, `quality-assurance`) are stripped with a log (`RETIRED_SKILL_NAMES` / `RETIRED_COMMAND_NAMES`). |
+| Retired agent / hook / skill / command names | current names (or removed) | Auto-migrated by `src/shared/migration/` at load; 14 retired hook names map to no-ops with one warning, and retired skill/command names (`security-review`, `quality-assurance`) are stripped with a log (`RETIRED_SKILL_NAMES` / `RETIRED_COMMAND_NAMES`). |
 
 ## Related
 

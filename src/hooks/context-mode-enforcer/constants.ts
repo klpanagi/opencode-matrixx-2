@@ -17,8 +17,8 @@ export const WARN_MESSAGE_BASH_READ =
   "Shell is CORRECT when you intend to OBSERVE a short fixed output (git status on a clean tree, whoami, pwd) or when you MUTATE state (git, mkdir, rm, mv, navigation)."
 
 export const WEBFETCH_BLOCK_MESSAGE =
-  "Blocked: raw WebFetch is forbidden when context-mode is enforced. " +
-  "Use ctx_index then ctx_search — full network access, results indexed for ctx_search, raw page bytes never enter your conversation."
+  "Blocked: raw webfetch is forbidden when context-mode is enforced — the host webfetch permission is denied in favor of the sandbox. " +
+  "Use ctx_index then ctx_search to fetch and index pages through the sandbox — full network access, results indexed for ctx_search, raw page bytes never enter your conversation."
 
 export const BASH_ROUTED_MESSAGE =
   "Blocked: this shell command is analysis work, which belongs in the context-mode sandbox. " +

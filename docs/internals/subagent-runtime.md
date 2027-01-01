@@ -38,9 +38,18 @@ Completion messages arrive automatically when a child goes idle. The orchestrato
 
 Background is the only mode. Legacy background-mode arguments are stripped from the call with a log line (`stripBackgroundArgs` in `src/plugin/tool/subagent-policy/background-strip.ts`), so old prompts that asked a child to run in the background keep working while behaving the new way.
 
+## Host behaviors around background work (OpenCode v2.7)
+
+Four host-level details from the OpenCode v2.7 release notes complement the spawn model:
+
+- **Turn completion waits for children.** The host reports a turn only after pending background work settles. A parent never needs a `wait` barrier just to hand control back; absorb completions as they arrive and report. `wait` stays for ordering dependencies only (see [Parallelism discipline](#parallelism-discipline)).
+- **Compaction checkpoints carry host sections.** The host's own compaction checkpoint includes `<subagents>` and `<background-work>` sections. The Matrixx `compaction-context-injector` prompt tells the summarizer not to duplicate or restate those host sections, so child state survives compaction once instead of twice.
+- **Shell rewrites keep sibling arguments.** `non-interactive-env` and `rtk-bash-rewriter` touch only the command string, so host parameters like `persistent: true` survive a rewrite untouched.
+- **Code Mode shell has a hard ceiling.** A shell call inside Code Mode defaults to a 600-second timeout; past the timeout the whole process tree is cancelled through an `AbortSignal`. Long work belongs in a background subagent, not one long shell call.
+
 ## Depth cap and child tooling
 
-Delegation is capped at one level by static agent permissions, not a runtime depth module. Every `mouse-*` worker denies `subagent` and `task` in its own permissions (`src/agents/definitions/mouse/agent.ts`; `src/plugin/handlers/tool-config-handler.ts` fills the same denies for `mouse` and all 8 workers), and the six read-only agents (`trinity`, `operator`, `seraph`, `smith`, `merovingian`, `sentinel`) deny `edit`, `task`, and `subagent` in their definitions. A child therefore never receives a delegation-capable tool and cannot spawn grandchildren. The durable parentID walk described later covers the on-disk side for task scope.
+Delegation is capped at one level by static agent permissions, not a runtime depth module. Every `mouse-*` worker denies `subagent` and `task` in its own permissions (`src/agents/definitions/mouse/agent.ts`; `src/plugin/handlers/tool-config-handler.ts` fills the same denies for `mouse` and all 8 workers), and the read-only agents deny `edit`, `task`, and `subagent` in their definitions. `trinity`, `merovingian`, and `sentinel` additionally deny `execute` and `opencode_api`; `operator` and `seraph` allow `execute` and `webfetch` (Code Mode web fetch) while denying `opencode_api`; `smith` stays byte-frozen and receives its `execute` deny from `tool-config-handler.ts` (with the baseline `opencode_api` deny). A child therefore never receives a delegation-capable tool and cannot spawn grandchildren. The durable parentID walk described later covers the on-disk side for task scope.
 
 The 8 `mouse-*` workers are the depth-1 leaves. Their prompts embed this contract directly (`src/agents/definitions/mouse-subagents.ts`, `buildWorkerPrompt`):
 

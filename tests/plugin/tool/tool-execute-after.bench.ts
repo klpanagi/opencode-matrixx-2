@@ -7,9 +7,9 @@
  * hook runs.
  *
  * Sequential lanes:  toolOutputTruncator, qualityGate, then the output
- *                    mutators (webfetchRedirectGuard, emptyTaskResponseDetector,
- *                    niobeHook, taskResumeInfo, taskNotepadWriter,
- *                    hashlineReadEnhancer), then sessionMemory.
+ *                    mutators (emptyTaskResponseDetector, niobeHook,
+ *                    taskResumeInfo, taskNotepadWriter, hashlineReadEnhancer),
+ *                    then sessionMemory.
  * Observer waves:    {contextWindowMonitor, commentChecker,
  *                     directoryAgentsInjector, rulesInjector}
  *                    {agentUsageReminder, categorySkillReminder,
@@ -54,7 +54,6 @@ const WARMUP_ITERS = 10
 const LEADING = ["toolOutputTruncator", "qualityGate"] as const
 
 const MUTATORS = [
-  "webfetchRedirectGuard",
   "emptyTaskResponseDetector",
   "niobeHook",
   "taskResumeInfo",
@@ -72,7 +71,6 @@ const OBSERVER_WAVES = [
 
 const OBSERVERS: readonly string[] = OBSERVER_WAVES.flat()
 const CHAIN = [
-  "webfetchRedirectGuard",
   "contextWindowMonitor",
   "commentChecker",
   "directoryAgentsInjector",

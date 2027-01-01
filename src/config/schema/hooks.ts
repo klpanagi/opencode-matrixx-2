@@ -45,7 +45,6 @@ const HookNameEnum = z.enum([
   "bash-file-read-guard",
   "runtime-fallback",
   "read-image-resizer",
-  "webfetch-redirect-guard",
   "tool-pair-validator",
   "quality-gate",
   "design-intent-preserver",
@@ -97,6 +96,8 @@ export const HookNameSchema = z.union([
   z.literal("subagent-block"),
   /** @deprecated no-op — implementation removed (R17); name retained so existing configs keep loading. Remove in v3.0. */
   z.literal("unstable-agent-babysitter"),
+  /** @deprecated no-op since v2.7 — hook retired (OpenCode v2.7 removes standalone webfetch); name retained so existing configs keep loading. Remove in v3.0. */
+  z.literal("webfetch-redirect-guard"),
 ])
 
 export type HookName = z.infer<typeof HookNameSchema>

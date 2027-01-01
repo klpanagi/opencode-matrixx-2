@@ -108,6 +108,8 @@ All delegation goes through the native `subagent()` call. The child session runs
 
 Children are independent by default. Fire a wave in one turn, absorb the completions, then continue. Delegation depth is 1: children cannot spawn children.
 
+The host covers the rest of the lifecycle, so orchestrators do not re-implement it (per the OpenCode v2.7 release notes): the host waits for pending background work before it reports a turn complete, its compaction checkpoints already carry `<subagents>` and `<background-work>` sections (the Matrixx compaction prompt tells the summarizer not to duplicate them), shell hooks rewrite only the command string and leave sibling arguments like `persistent: true` intact, and a Code Mode shell call defaults to a 600-second timeout and cancels the process tree through an `AbortSignal`. Fire children, absorb completions, and keep long work in subagents rather than one long shell call.
+
 ```text
 # Parallel wave: fire both, absorb completions, then act
 subagent(agent="trinity", load_skills=[], description="Find auth handlers",

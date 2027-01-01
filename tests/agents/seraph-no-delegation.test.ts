@@ -17,3 +17,20 @@ describe("seraph no-delegation", () => {
     expect(SERAPH_SYSTEM_PROMPT).toContain("grep")
   })
 })
+
+describe("seraph v2.7.0 Code Mode fetch guidance", () => {
+  test("prompt contains no removed webfetch() call syntax", () => {
+    //#given the seraph system prompt
+    //#when scanning for the removed standalone tool
+    //#then no webfetch() call example remains
+    expect(SERAPH_SYSTEM_PROMPT).not.toContain("webfetch(")
+  })
+
+  test("prompt points docs fetching at Code Mode execute fetch()", () => {
+    //#given the seraph system prompt
+    //#when reading the investigation guidance
+    //#then it names Code Mode and fetch()
+    expect(SERAPH_SYSTEM_PROMPT).toContain("Code Mode")
+    expect(SERAPH_SYSTEM_PROMPT).toContain("fetch(")
+  })
+})
