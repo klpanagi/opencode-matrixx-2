@@ -1,6 +1,10 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
 import { CodeGraphConfigSchema } from "../../src/config/schema/code-graph"
+import {
+  CODE_GRAPH_DEFAULT_MAX_FILES,
+  CODE_GRAPH_DEFAULT_OUTPUT_PATH,
+} from "../../src/features/code-graph/constants"
 import { MatrixxConfigSchema } from "../../src/config/schema/matrixx-config"
 
 describe("CodeGraphConfigSchema", () => {
@@ -27,6 +31,16 @@ describe("CodeGraphConfigSchema", () => {
 
     //#then enabled stays off
     expect(result.enabled).toBe(false)
+  })
+
+  test("schema defaults match the feature constants", () => {
+    //#given
+    const defaults = CodeGraphConfigSchema.parse({})
+
+    //#when
+    //#then
+    expect(defaults.max_files).toBe(CODE_GRAPH_DEFAULT_MAX_FILES)
+    expect(defaults.output).toBe(CODE_GRAPH_DEFAULT_OUTPUT_PATH)
   })
 
   test("accepts every shipped language name", () => {
