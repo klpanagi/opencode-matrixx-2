@@ -63,7 +63,7 @@ No external install is required. Each hook can be disabled by name via `disabled
 | Property | Value |
 |---|---|
 | Event | `tool.execute.after` |
-| Behavior | Truncates tool output that exceeds the cap: 50k tokens (~200k chars) by default, 10k tokens for `webfetch`, and 10k tokens for `read`/LSP dumps. With `experimental.truncate_all_tool_outputs: true` it truncates every tool output instead of only the whitelist |
+| Behavior | Truncates tool output that exceeds the cap: 50k tokens (~200k chars) by default and 10k tokens for `read`/LSP dumps. With `experimental.truncate_all_tool_outputs: true` it truncates every tool output instead of only the whitelist |
 | Disable | `"tool-output-truncator"` in `disabled_hooks`. The name `grep-output-truncator` is not valid; it fails Zod validation |
 | Source | `src/hooks/tool-output-truncator.ts` |
 
@@ -146,14 +146,14 @@ Matrixx provides the discipline prompt and the enforcer hook, configured in `mat
 | Option | Default | Notes |
 |---|---|---|
 | `enabled` | `true` | `false` hides the discipline prompt and disables the enforcer |
-| `enforce` | `false` | `true` makes the hook throw on gated tools; `false` warns only |
-| `blocked_tools` | `["grep", "glob", "webfetch"]` | Allowed values: `read`, `grep`, `glob`, `bash`, `shell`, `webfetch`. `bash` and `shell` are aliases; naming either gates both |
+| `enforce` | `false` | `true` blocks gated tools through the enforcer hook (and, for `webfetch`, a synthesized host permission deny); `false` warns only |
+| `blocked_tools` | `["grep", "glob", "webfetch"]` | Allowed values: `read`, `grep`, `glob`, `bash`, `shell`, `webfetch`. `bash` and `shell` are aliases; naming either gates both. The default list is unchanged |
 
 The `context-mode-enforcer` hook and the prompt builders both read the same resolved flags, so guidance and blocking never disagree. Semantics per tool:
 
 - `read` is warn-only. A raw read is correct when you intend to edit the file, because Edit needs the exact bytes.
 - `grep` / `glob` are blocked under `enforce: true` (warned otherwise). Use `ctx_search` for indexed recall, or `ctx_batch` / `ctx_execute` running `rg` for codebase search.
-- `webfetch` is blocked under `enforce: true`. Use `ctx_index` then `ctx_search` so the page bytes never enter the conversation.
+- `webfetch` is blocked under `enforce: true` when the `ctx_*` tools are available: Matrixx synthesizes a per-agent `webfetch` permission deny on the host, so a Code Mode `fetch()` fails. OpenCode v2.7 removed the standalone `webfetch` tool, so there is nothing left for the enforcer hook to block by name. Use `ctx_index` then `ctx_search` so the page bytes never enter the conversation.
 - Shell commands that are analysis work (piping through `grep`/`awk`/`head`) are redirected to `ctx_batch` / `ctx_execute`. Shell stays correct for observing short fixed output (`git status`, `whoami`, `pwd`) and for state changes (`git`, `mkdir`, `rm`, `mv`).
 
 Register the context-mode server per project, or pin an explicit `cwd`, so its working directory matches the project. `matrixx doctor` warns (`context-mode-cwd` check) when the registration lacks one. Running both the plugin form and the MCP form at once is not supported.

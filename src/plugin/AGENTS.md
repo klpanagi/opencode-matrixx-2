@@ -53,7 +53,7 @@ loading, plus tool/catalog/event suites at the top level).
 1. `applyProviderConfig` → Cache model context limits, detect anthropic-beta headers
 2. `loadPluginComponents` → Discover Claude Code plugins (10s timeout, error isolation)
 3. `applyAgentConfig` → Load all agents, `morpheus`/`oracle`/`plan` demotion, `tdd_enforcer` stripped from `availableSkills` if disabled, `task_system` gating for `Mouse` vs legacy todos
-4. `applyToolConfig` → Agent-specific tool permissions (github_search, task, teammate)
+4. `applyToolConfig` → Agent-specific tool permissions (github_search, task, teammate, opencode_api, execute, webfetch)
 5. `applyMcpConfig` → Merge builtin + Claude Code + plugin MCPs
 6. `applyCommandConfig` → Merge builtin + user + project + opencode commands/skills
 
@@ -81,14 +81,19 @@ When `morpheus_agent.planner_enabled === true`:
 
 | Agent | Special Permissions |
 |-------|---------------------|
-| operator | github_search allowed |
-| trinity | github_search allowed |
-| niobe | task_*, teammate allowed |
-| morpheus | task_*, teammate, question allowed |
-| keymaker | task_*, teammate, question allowed |
+| operator | github_search, execute, webfetch allowed; opencode_api denied |
+| trinity | github_search allowed; execute and opencode_api denied |
+| niobe | task_*, teammate, opencode_api allowed |
+| morpheus | task_*, teammate, question, opencode_api allowed |
+| keymaker | task_*, teammate, question, opencode_api allowed |
+| oracle | execute, webfetch allowed; edit and opencode_api denied |
 | construct | Denies task, look_at |
 | cipher | task_*, teammate allowed (derived, `mode: "all"`) |
-| sentinel | task_* allowed, task denied (self-declared read-only) |
+| sentinel | task_* allowed, task denied (self-declared read-only); execute and opencode_api denied |
+| smith | execute denied via tool-config override (definition byte-frozen); opencode_api baseline denied |
+| mouse and mouse-* | worker permissions; opencode_api baseline denied |
+
+The pilot tool allowlist (`handlers/agent-tool-allowlist.ts`) sets operator `execute: true` (and `websearch: true`), trinity `execute: false`, and leaves oracle unchanged. `opencode_api` lives in `globalDenies` and is re-allowed only for morpheus, keymaker, and niobe unless the agent explicitly denies it. When context-mode webfetch enforcement is active (`enforce: true`, `webfetch` in `blocked_tools`, working substitute, and `ctx_*` tools available), `applyToolConfig` appends a synthesized `webfetch` deny as the last rule for every agent.
 
 ## INTEGRATION
 

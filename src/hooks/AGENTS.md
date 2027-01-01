@@ -2,7 +2,7 @@
 
 ## OVERVIEW
 
-71 accepted hook names (59 enum + 11 retained no-op literals + 1 alias; 54 dirs + 9 loose hook `.ts` on disk) intercepting/modifying agent behavior across 7 event types. Five factories in `src/plugin/hooks/`: session, tool-guard, transform, continuation, skill.
+71 accepted hook names (58 enum + 12 retained no-op literals + 1 alias; 52 dirs + 9 loose hook `.ts` + `index.ts` on disk) intercepting/modifying agent behavior across 7 event types. Five factories in `src/plugin/hooks/`: session, tool-guard, transform, continuation, skill.
 
 ## STRUCTURE (abridged — authoritative list: `ls src/hooks/`)
 ```
@@ -62,7 +62,7 @@ hooks/
 | Hook | Event | Blocks When |
 |------|-------|-------------|
 | auto-slash-command | chat.message | Command execution fails |
-| context-mode-enforcer | tool.execute.before | Conditional, only under `enforce`: `grep`/`glob` and `webfetch` blocked when `hasWorkingSubstitute()` is true (use `ctx_search` / `ctx_index then ctx_search`); fetch-shaped `bash` blocked only when `bash` is also in `blockedTools`; `read` is warn-only and never throws. Non-enforce mode only attaches `output.message`, and a per-session throttle (`guidance-throttle.ts`) shows each guidance once per session |
+| context-mode-enforcer | tool.execute.before | Conditional, only under `enforce`: `grep`/`glob` blocked when `hasWorkingSubstitute()` is true (use `ctx_search` / `ctx_index then ctx_search`); `webfetch` has no standalone tool since OpenCode v2.7 and is enforced by a synthesized per-agent host permission deny (the hook branch remains a defensive fallback); fetch-shaped `bash` blocked only when `bash` is also in `blockedTools`; `read` is warn-only and never throws. Non-enforce mode only attaches `output.message`, and a per-session throttle (`guidance-throttle.ts`) shows each guidance once per session |
 | keyword-detector | chat.message | Keyword injection fails |
 | non-interactive-env | tool.execute.before | Interactive command in non-TTY |
 | oracle-md-only | tool.execute.before | Write outside .matrixx/*.md |
