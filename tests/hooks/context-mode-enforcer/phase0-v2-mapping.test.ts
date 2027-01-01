@@ -47,13 +47,16 @@ describe("phase0 V2 mapping: enforcer constants", () => {
     expect(msg).not.toContain("ctx_batch_execute")
   })
 
-  test("webfetch guidance points at ctx_index then ctx_search (V2 two-step)", () => {
+  test("webfetch guidance mentions host permission and ctx_index then ctx_search without recommending blocked fetch", () => {
     //#given
     const msg = WEBFETCH_BLOCK_MESSAGE
     //#when
     const mentionsIndex = msg.includes("ctx_index")
     //#then
     expect(mentionsIndex).toBe(true)
+    expect(msg).toContain("ctx_search")
+    expect(msg).toContain("webfetch permission")
+    expect(msg).not.toContain("Code Mode fetch")
     expect(msg).not.toContain("ctx_fetch_and_index")
   })
 })

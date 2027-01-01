@@ -1,5 +1,6 @@
 import type { MatrixxConfig } from "../../config";
 import { type PermissionRule, rule } from "../../shared/agent/permission-compat";
+import { shouldBlockWebfetchViaPermission } from "../../shared/policy/context-mode-enforcement";
 import {
   denyTodoPermissions,
   deriveTaskPermissions,
@@ -17,6 +18,7 @@ type AgentWithPermissions = { permissions?: PermissionRule[]; mode?: string };
  */
 const globalDenies: PermissionRule[] = [
   rule("github_search", "deny"),
+  rule("opencode_api", "deny"),
   rule("task", "deny"),
   rule("task_*", "deny"),
   rule("teammate", "deny"),
@@ -38,10 +40,13 @@ function agentOverrides(questionEffect: "allow" | "deny"): Record<string, Permis
     operator: [rule("github_search", "allow")],
     trinity: [rule("github_search", "allow")],
     construct: [rule("task", "deny"), rule("look_at", "deny")],
-    niobe: [...fullTaskPermissions],
-    morpheus: [rule("question", questionEffect), ...fullTaskPermissions],
-    keymaker: [rule("question", questionEffect), ...fullTaskPermissions],
+    niobe: [rule("opencode_api", "allow"), ...fullTaskPermissions],
+    morpheus: [rule("opencode_api", "allow"), rule("question", questionEffect), ...fullTaskPermissions],
+    keymaker: [rule("opencode_api", "allow"), rule("question", questionEffect), ...fullTaskPermissions],
     oracle: [rule("question", questionEffect), ...fullTaskPermissions],
+    // Smith is byte-frozen by a locked-decision test; enforce its v2.7 read-only
+    // execute deny here instead of editing its definition.
+    smith: [rule("execute", "deny")],
     mouse: [...mouseWorkerPermissions],
     "mouse-construct": [...mouseWorkerPermissions],
     "mouse-source": [...mouseWorkerPermissions],
@@ -61,6 +66,9 @@ export function applyToolConfig(params: {
 }): void {
   const isCliRunMode = process.env.OPENCODE_CLI_RUN_MODE === "true";
   const overrides = agentOverrides(isCliRunMode ? "deny" : "allow");
+  const webfetchDeny = shouldBlockWebfetchViaPermission(params.pluginConfig.context_mode)
+    ? [rule("webfetch", "deny")]
+    : [];
 
   for (const [name, value] of Object.entries(params.agentResult)) {
     const agent = value as AgentWithPermissions | undefined;
@@ -92,6 +100,6 @@ export function applyToolConfig(params: {
 
     // The host resolves permissions last-match-wins, so overrides and grants
     // must follow the baseline denies.
-    agent.permissions = [...declared, ...baseline, ...derived, ...explicit];
+    agent.permissions = [...declared, ...baseline, ...derived, ...explicit, ...webfetchDeny];
   }
 }

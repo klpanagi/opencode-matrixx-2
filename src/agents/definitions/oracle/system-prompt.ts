@@ -57,6 +57,8 @@ export const ORACLE_PERMISSION: PermissionRule[] = [
   rule("plan_create", "allow"),
   rule("plan_update", "allow"),
   rule("shell", "allow"),
+  rule("execute", "allow"),
   rule("webfetch", "allow"),
   rule("question", "allow"),
+  rule("opencode_api", "deny"),
 ]

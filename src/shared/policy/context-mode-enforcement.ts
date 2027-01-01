@@ -113,6 +113,21 @@ export function willBlockGrepGlob(contextMode: ContextModeConfigInput | undefine
   return hasWorkingSubstitute()
 }
 
+/**
+ * Whether webfetch must be blocked via a synthesized permission rule. Mirrors
+ * the grep/glob predicate's fail-open posture: only true when context-mode is
+ * enabled, enforced, gates webfetch, a working substitute exists, and the ctx
+ * tools are actually available.
+ */
+export function shouldBlockWebfetchViaPermission(
+  contextMode: ContextModeConfigInput | undefined,
+): boolean {
+  const { enabled, enforce, blockedTools } = resolveContextModeEnforcement(contextMode)
+  if (!enabled || !enforce) return false
+  if (!blockedTools.includes("webfetch")) return false
+  return hasWorkingSubstitute() && isCtxToolsAvailable()
+}
+
 export function resolveContextModeDisciplinePath(): string | null {
   return resolveContextModeDisciplineInfo().path
 }
