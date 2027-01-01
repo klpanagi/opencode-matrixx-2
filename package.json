@@ -29,9 +29,9 @@
     }
   },
   "scripts": {
-    "build": "bun run build:plugin && bun run build:tools && bun run build:cli && tsc --emitDeclarationOnly && bun run build:schema",
-    "build:plugin": "bun build src/index.ts --outdir dist --target bun --format esm --splitting --external \"opencode/*\" --external \"@opencode-ai/core/*\" --external effect --external \"effect/*\" --external \"context-mode\"",
-    "build:tools": "bun build src/tool-entry.ts --outfile dist/tools.js --target bun --format esm --external \"opencode/*\" --external \"@opencode-ai/core/*\" --external effect --external \"effect/*\"",
+    "build": "bun run build:plugin && bun run build:tools && bun run build:cli && tsc --emitDeclarationOnly && bun run build:schema && cp THIRD_PARTY_NOTICES.md dist/ && mkdir -p dist/licenses/code-graph && cp src/features/code-graph/vendor/LICENSE dist/licenses/code-graph/LICENSE",
+    "build:plugin": "bun build src/index.ts --outdir dist --target bun --format esm --splitting --external \"opencode/*\" --external \"@opencode-ai/core/*\" --external effect --external \"effect/*\" --external \"context-mode\" --external web-tree-sitter --external typescript --external tree-sitter-typescript --external tree-sitter-javascript --external tree-sitter-python --external tree-sitter-go --external tree-sitter-rust --external tree-sitter-java",
+    "build:tools": "bun build src/tool-entry.ts --outfile dist/tools.js --target bun --format esm --external \"opencode/*\" --external \"@opencode-ai/core/*\" --external effect --external \"effect/*\" --external web-tree-sitter --external typescript --external tree-sitter-typescript --external tree-sitter-javascript --external tree-sitter-python --external tree-sitter-go --external tree-sitter-rust --external tree-sitter-java",
     "build:cli": "bun build src/cli/index.ts --outfile dist/cli.js --target bun --format esm && chmod +x dist/cli.js",
     "build:schema": "bun run script/build-schema.ts",
     "clean": "rm -rf dist",
