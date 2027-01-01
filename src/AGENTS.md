@@ -15,13 +15,13 @@ src/
 ├── agents/                           # 13 core agents + 8 mouse-* workers (52 files) — see agents/AGENTS.md
 ├── cli/                              # CLI installer, doctor (27 files, no per-area AGENTS.md)
 ├── config/                           # Zod schema — see config/AGENTS.md
-├── features/                         # Commands, task storage, mission/plan state (20 dirs) — see features/AGENTS.md
+├── features/                         # Commands, task storage, mission/plan state (21 dirs) — see features/AGENTS.md
 ├── hooks/                            # Leaf hook domains (HookNameSchema 59 enum + 11 no-op literals + 1 alias) — see hooks/AGENTS.md
 ├── mcps/                             # Built-in MCP (1: context7) — see mcps/AGENTS.md
 ├── plugin/                           # V2 composition root (setup-domains, handlers/, tool/) — see plugin/AGENTS.md
 ├── shared/                           # Cross-cutting utilities (128 files, 12 scopes + 4 legacy subdirs + migration/) — see shared/AGENTS.md
 ├── skills/                           # 71 built-in skills (76 builtin/ modules; loader/ separate) — see skills/AGENTS.md
-└── tools/                            # 34 dirs (LSP, AST-grep, bdd-*, handoff, removed-tools guard stubs, etc.; conditional via plugin/tool/tool-policy.ts) — see tools/AGENTS.md
+└── tools/                            # 35 dirs (LSP, AST-grep, bdd-*, handoff, removed-tools guard stubs, etc.; conditional via plugin/tool/tool-policy.ts) — see tools/AGENTS.md
 ```
 
 ## PLUGIN INITIALIZATION (`setup-domains.ts`)

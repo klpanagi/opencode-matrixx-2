@@ -15,7 +15,7 @@ Counts below are the canonical numbers for this release. Other pages link here i
 | Agents | 21 (13 core + 8 `mouse-*` workers) | [Agents](reference/agents.md) |
 | Skills | 71 across 7 categories | [Skills](reference/skills.md) |
 | Slash commands | 25 | [Commands](reference/commands.md) |
-| Tool directories | 34 (~60 exposed tools) | [Tools](reference/tools.md) |
+| Tool directories | 35 (~60 exposed tools) | [Tools](reference/tools.md) |
 | Lifecycle hooks | 59 live (71 parseable with deprecated names) | [Hooks](reference/hooks.md) |
 | Built-in MCPs | 1 (`context7`) | [MCPs](reference/mcps.md) |
 | Configuration keys | ~45 top-level | [Configuration](reference/configuration.md) |
@@ -67,6 +67,7 @@ The numbers come from the Zod schemas in `src/config/schema/` and the command/to
 | [Context management](guides/context-management.md) | The L0–L4 context stack and how the layers cooperate |
 | [Debugging](guides/debugging.md) | `/bug-hunt` and `/bug-fix`: evidence-graded discovery and candidate patches |
 | [Knowledge hub](guides/knowledge-hub.md) | Routing an external corpus into agent context |
+| [Code graph](guides/code-graph.md) | Opt-in persistent code knowledge graph: tree-sitter index, BM25 search |
 | [Skill packs](guides/skill-packs.md) | Installing optional Python-backed skill packs |
 | [CLI](guides/cli.md) | The `matrixx` binary: `install`, `doctor`, `setup`, `skill`, `skill-pack` |
 
