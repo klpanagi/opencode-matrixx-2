@@ -2,9 +2,10 @@ import type { InputSecretGuardConfig } from "../../config/schema/security"
 import { log } from "../../shared"
 import { notify } from "../../shared/runtime/notify"
 import type { NativePluginContext } from "../../shared/session/session-context-source"
+import { parseLeadingSkillBlocks } from "../../shared/subagent/skill-block"
 import { createSystemDirective, isSystemDirective } from "../../shared/text/system-directive"
 import { extractPromptText } from "../keyword-detector/detector"
-import { detectSecrets, hashFinding } from "./detector"
+import { detectBlocklistSecrets, detectSecrets, hashFinding } from "./detector"
 import {
   allowOnce,
   allowSession,
@@ -21,6 +22,30 @@ function buildRedactedPreview(findings: { ruleId: string; redacted: string }[]):
   const parts = findings.slice(0, 3).map((f) => `${f.ruleId}: ${f.redacted}`)
   if (findings.length > 3) parts.push(`+${findings.length - 3} more`)
   return parts.join(", ")
+}
+
+function injectDirective(
+  parts: Array<{ type: string; text?: string; [key: string]: unknown }>,
+  directive: string,
+  position: "prepend" | "append",
+): void {
+  const textPartIndex = parts.findIndex((p) => p.type === "text" && p.text !== undefined)
+  if (textPartIndex === -1) return
+  const originalText = parts[textPartIndex].text ?? ""
+  parts[textPartIndex].text =
+    position === "prepend"
+      ? `${directive}\n\n---\n\n${originalText}`
+      : `${originalText}\n\n---\n\n${directive}`
+}
+
+function logSlowScan(sessionID: string, promptText: string, elapsedMs: number): void {
+  if (promptText.length > 80 && elapsedMs > 50) {
+    log("[input-secret-guard] Scan exceeded 50ms budget", {
+      sessionID,
+      elapsedMs,
+      textLength: promptText.length,
+    })
+  }
 }
 
 export function createInputSecretGuardHook(_ctx: NativePluginContext, cfg?: InputSecretGuardConfig) {
@@ -67,15 +92,32 @@ export function createInputSecretGuardHook(_ctx: NativePluginContext, cfg?: Inpu
 
       const start = performance.now()
 
-      let findings = detectSecrets(promptText, {
+      const parsed = parseLeadingSkillBlocks(promptText)
+      const findings = detectSecrets(parsed.userText, {
         maxScanBytes,
         allowlist: allowlistPatterns,
         entropyThreshold,
       })
+      if (parsed.hadSkillBlocks) {
+        findings.push(
+          ...detectBlocklistSecrets(parsed.skillText, {
+            maxScanBytes,
+            allowlist: allowlistPatterns,
+          }),
+        )
+      }
 
       if (findings.length === 0) return
 
-      const activeFindings = findings.filter((f) => {
+      const seenFindingHashes = new Set<string>()
+      const uniqueFindings = findings.filter((f) => {
+        const h = hashFinding(f.ruleId, f.redacted)
+        if (seenFindingHashes.has(h)) return false
+        seenFindingHashes.add(h)
+        return true
+      })
+
+      const activeFindings = uniqueFindings.filter((f) => {
         const h = hashFinding(f.ruleId, f.redacted)
         if (isSessionAllowed(input.sessionID, h)) return false
         if (consumeOneShot(input.sessionID, h)) return false
@@ -84,10 +126,46 @@ export function createInputSecretGuardHook(_ctx: NativePluginContext, cfg?: Inpu
 
       if (activeFindings.length === 0) return
 
-      findings = activeFindings
+      const hasBlock = activeFindings.some((f) => f.severity === "block")
+      const hasWarn = activeFindings.some((f) => f.severity === "warn")
 
-      const hasBlock = findings.some((f) => f.severity === "block")
-      const hasWarn = findings.some((f) => f.severity === "warn")
+      if (!hasBlock && hasWarn) {
+        if (mode === "off" || warnlistMode === "off") {
+          const elapsedMs = Math.round(performance.now() - start)
+          log("[input-secret-guard] Warnlist suppressed (mode off)", {
+            sessionID: input.sessionID,
+            findingCount: activeFindings.length,
+            elapsedMs,
+          })
+          return
+        }
+
+        const redactedPreview = buildRedactedPreview(activeFindings)
+        const elapsedMs = Math.round(performance.now() - start)
+
+        log("[input-secret-guard] Potential secret detected (advisory)", {
+          sessionID: input.sessionID,
+          findingCount: activeFindings.length,
+          redactedPreview,
+          elapsedMs,
+        })
+
+        notify(
+          "warn",
+          `🔒 Potential secret detected: Found ${activeFindings.length} potential secret(s) (${redactedPreview}). Advisory only — review and remove if unintended.`,
+        )
+
+        const directive = createSystemDirective("INPUT_SECRET_GUARD")
+        injectDirective(
+          output.parts,
+          `${directive} ⚠️ Potential secret detected (${redactedPreview}). Advisory only — review and remove the secret if unintended; the message was sent.`,
+          "append",
+        )
+
+        logSlowScan(input.sessionID, promptText, elapsedMs)
+
+        return
+      }
 
       let shouldPrompt = false
       let isHardBlock = false
@@ -99,56 +177,35 @@ export function createInputSecretGuardHook(_ctx: NativePluginContext, cfg?: Inpu
         } else {
           shouldPrompt = true
         }
-      } else if (hasWarn) {
-        if (mode === "off" || warnlistMode === "off") {
-          const elapsedMs = Math.round(performance.now() - start)
-          log("[input-secret-guard] Warnlist suppressed (mode off)", {
-            sessionID: input.sessionID,
-            findingCount: findings.length,
-            elapsedMs,
-          })
-          return
-        }
-        shouldPrompt = mode === "prompt" && warnlistMode === "prompt"
       }
 
       if (!shouldPrompt) return
 
-      const redactedPreview = buildRedactedPreview(findings)
+      const redactedPreview = buildRedactedPreview(activeFindings)
       const elapsedMs = Math.round(performance.now() - start)
-      const findingHashes = findings.map((f) => hashFinding(f.ruleId, f.redacted))
+      const findingHashes = activeFindings.map((f) => hashFinding(f.ruleId, f.redacted))
       pendingFindings.set(input.sessionID, findingHashes)
 
       log("[input-secret-guard] Potential secret detected", {
         sessionID: input.sessionID,
-        findingCount: findings.length,
+        findingCount: activeFindings.length,
         redactedPreview,
         elapsedMs,
       })
 
       const toastMessage = isHardBlock
-        ? `Found ${findings.length} potential secret(s) (${redactedPreview}). Blocked — remove or redact the secret and resend.`
-        : `Found ${findings.length} potential secret(s) (${redactedPreview}). Remove them or reply 'allow once' / 'allow session' to send.`
+        ? `Found ${activeFindings.length} potential secret(s) (${redactedPreview}). Blocked — remove or redact the secret and resend.`
+        : `Found ${activeFindings.length} potential secret(s) (${redactedPreview}). Remove them or reply 'allow once' / 'allow session' to send.`
 
       notify("warn", `🔒 Potential secret detected: ${toastMessage}`)
 
-      const textPartIndex = output.parts.findIndex((p) => p.type === "text" && p.text !== undefined)
-      if (textPartIndex !== -1) {
-        const originalText = output.parts[textPartIndex].text ?? ""
-        const directive = createSystemDirective("INPUT_SECRET_GUARD")
-        const injected = isHardBlock
-          ? `${directive} ⚠️ Potential secret detected (${redactedPreview}). Blocked — redact the secret and resend.\n\n---\n\n${originalText}`
-          : `${directive} ⚠️ Potential secret detected (${redactedPreview}). To send: reply "allow once" / "allow session" or remove the secret. Blocked until confirmed.\n\n---\n\n${originalText}`
-        output.parts[textPartIndex].text = injected
-      }
+      const directive = createSystemDirective("INPUT_SECRET_GUARD")
+      const directiveNote = isHardBlock
+        ? `⚠️ Potential secret detected (${redactedPreview}). Blocked — redact the secret and resend.`
+        : `⚠️ Potential secret detected (${redactedPreview}). To send: reply "allow once" / "allow session" or remove the secret. Blocked until confirmed.`
+      injectDirective(output.parts, `${directive} ${directiveNote}`, "prepend")
 
-      if (promptText.length > 80 && elapsedMs > 50) {
-        log("[input-secret-guard] Scan exceeded 50ms budget", {
-          sessionID: input.sessionID,
-          elapsedMs,
-          textLength: promptText.length,
-        })
-      }
+      logSlowScan(input.sessionID, promptText, elapsedMs)
 
       const errorMessage = isHardBlock
         ? `🔒 Potential secret detected — ${redactedPreview} — redact and resend.`
