@@ -65,13 +65,13 @@
   <FieldEditor label="Enabled" description="Scan prompts and pasted input for leaked secrets">
     <BooleanEditor value={config.security?.input_secret_guard?.enabled ?? true} onChange={(v) => configStore.updateConfig((c) => ({ ...c, security: { ...c.security, input_secret_guard: { ...c.security?.input_secret_guard, enabled: v } } }))} label="Input guard" />
   </FieldEditor>
-  <FieldEditor label="Mode" description="Action on a secret in input: prompt, block or off" advanced>
+  <FieldEditor label="Mode" description="Advisory action for heuristic findings: prompt or block shows a note, off suppresses; blocklist behavior is governed by Blocklist Mode" advanced>
     <EnumEditor value={config.security?.input_secret_guard?.mode ?? ""} options={MODE_OPTIONS} onChange={(v) => configStore.updateConfig((c) => ({ ...c, security: { ...c.security, input_secret_guard: { ...c.security?.input_secret_guard, mode: (v || undefined) as "prompt" | "block" | "off" | undefined } } }))} label="Mode" placeholder="Default (prompt)" />
   </FieldEditor>
   <FieldEditor label="Blocklist Mode" description="Action for blocklisted secrets: ask first or block outright" advanced>
     <EnumEditor value={config.security?.input_secret_guard?.blocklist_mode ?? ""} options={BLOCK_OPTIONS} onChange={(v) => configStore.updateConfig((c) => ({ ...c, security: { ...c.security, input_secret_guard: { ...c.security?.input_secret_guard, blocklist_mode: (v || undefined) as "prompt" | "block" | undefined } } }))} label="Blocklist" placeholder="Default" />
   </FieldEditor>
-  <FieldEditor label="Warnlist Mode" description="Action for warnlisted secrets: ask first or stay silent" advanced>
+  <FieldEditor label="Warnlist Mode" description="Advisory output for heuristic findings: prompt shows a note, off suppresses; never blocks" advanced>
     <EnumEditor value={config.security?.input_secret_guard?.warnlist_mode ?? ""} options={WARN_OPTIONS} onChange={(v) => configStore.updateConfig((c) => ({ ...c, security: { ...c.security, input_secret_guard: { ...c.security?.input_secret_guard, warnlist_mode: (v || undefined) as "prompt" | "off" | undefined } } }))} label="Warnlist" placeholder="Default" />
   </FieldEditor>
   <FieldEditor label="Allowlist Patterns" description="Patterns always treated as safe and never flagged" advanced>

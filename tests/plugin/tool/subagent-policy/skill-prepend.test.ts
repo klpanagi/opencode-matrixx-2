@@ -68,7 +68,7 @@ describe("applySkillPrepend", () => {
 
     //#then
     expect(skills).toEqual(["tdd-enforcer"])
-    expect(args.prompt).toBe("<TDD>content</TDD>\n\ndo the thing")
+    expect(args.prompt).toBe("<matrixx-skill-content>\n<TDD>content</TDD>\n</matrixx-skill-content>\n\ndo the thing")
     expect(args).not.toHaveProperty("load_skills")
   })
 

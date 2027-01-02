@@ -5404,6 +5404,7 @@
           "additionalProperties": false
         },
         "input_secret_guard": {
+          "description": "Inbound prompt secret guard: heuristic warnlist is advisory only, deterministic blocklist can prompt or block, and leading <matrixx-skill-content> blocks are scanned blocklist-only.",
           "type": "object",
           "properties": {
             "enabled": {
@@ -5412,6 +5413,7 @@
             },
             "mode": {
               "default": "prompt",
+              "description": "Advisory action for heuristic warn findings: \"prompt\" and \"block\" show an advisory note, \"off\" suppresses it; blocklist handling is governed by blocklist_mode.",
               "type": "string",
               "enum": [
                 "prompt",
@@ -5421,6 +5423,7 @@
             },
             "blocklist_mode": {
               "default": "prompt",
+              "description": "Action for deterministic blocklist findings: \"prompt\" allows one-shot/session approval, \"block\" hard-blocks; leading <matrixx-skill-content> and software-dev enforcement blocks are scanned blocklist-only.",
               "type": "string",
               "enum": [
                 "prompt",
@@ -5429,6 +5432,7 @@
             },
             "warnlist_mode": {
               "default": "prompt",
+              "description": "Advisory output for heuristic warnlist findings (keyword proximity + entropy): never blocks; \"off\" suppresses it; skipped for leading skill-content blocks.",
               "type": "string",
               "enum": [
                 "prompt",
@@ -5436,6 +5440,7 @@
               ]
             },
             "allowlist_patterns": {
+              "description": "RE2 allowlist patterns that suppress detection for matching spans.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -5446,12 +5451,14 @@
               "properties": {
                 "entropy_threshold": {
                   "default": 4.5,
+                  "description": "Shannon entropy gate (0-8) for high-entropy warnlist tokens (default: 4.5).",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 8
                 },
                 "max_scan_bytes": {
                   "default": 65536,
+                  "description": "Cap on scanned input bytes (1024-262144; default: 65536).",
                   "type": "integer",
                   "minimum": 1024,
                   "maximum": 262144

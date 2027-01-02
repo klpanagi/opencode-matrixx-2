@@ -76,7 +76,7 @@ describe("applySubagentPolicy orchestration", () => {
     })
 
     //#then
-    expect(event.input.prompt).toBe("resolved:tdd-enforcer\n\nSummarize the highlights.")
+    expect(event.input.prompt).toBe("<matrixx-skill-content>\nresolved:tdd-enforcer\n</matrixx-skill-content>\n\nSummarize the highlights.")
     expect(event.input).not.toHaveProperty("load_skills")
   })
 
@@ -138,7 +138,7 @@ describe("applySubagentPolicy orchestration", () => {
     expect(output.args).toEqual({
       agent: "mouse-transmission",
       description: "d",
-      prompt: "resolved:tdd-enforcer\n\ndo it",
+      prompt: "<matrixx-skill-content>\nresolved:tdd-enforcer\n</matrixx-skill-content>\n\ndo it",
       sessionID: "ses_child",
       model: "provider/model",
     })
@@ -219,7 +219,7 @@ describe("applySubagentPolicy merged enforcement pass", () => {
     expect(prompt).toContain("# Git Master Agent")
     expect(prompt).not.toContain("# TDD Enforcer")
     expect(prompt).not.toContain("Software Development Pipeline")
-    expect(prompt.endsWith("<TDD/>\n\nimplement the login feature")).toBe(true)
+    expect(prompt.endsWith("<matrixx-skill-content>\n<TDD/>\n</matrixx-skill-content>\n\nimplement the login feature")).toBe(true)
   })
 
   test("sati maps to construct and gets the SUBSET template", () => {
@@ -301,7 +301,7 @@ describe("applySubagentPolicy merged enforcement pass", () => {
     })
 
     //#then skill content is prepended once and enforcement adds nothing
-    expect(output.args.prompt).toBe("<SD/>\n\nplan the work")
+    expect(output.args.prompt).toBe("<matrixx-skill-content>\n<SD/>\n</matrixx-skill-content>\n\nplan the work")
     expect(String(output.args.prompt)).not.toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
     expect(output.args).not.toHaveProperty("load_skills")
   })

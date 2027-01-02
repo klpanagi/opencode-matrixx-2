@@ -2,8 +2,15 @@
 import { beforeEach, describe, expect, test } from "bun:test"
 import { createInputSecretGuardHook } from "../../../src/hooks/input-secret-guard/hook"
 import { clearAll } from "../../../src/hooks/input-secret-guard/session-allow-cache"
+import { ContextCollector } from "../../../src/features/context-injection/injector"
+import { _resetForTesting } from "../../../src/features/session-state/state"
+import { createKeywordDetectorHook } from "../../../src/hooks/keyword-detector/hook"
+import { extractPromptText } from "../../../src/hooks/keyword-detector/detector"
 import { resetNotifySink, setNotifySink } from "../../../src/shared/runtime/notify"
 import type { MatrixxContext } from "../../../src/plugin/tool/context"
+import { createBuiltinSkills } from "../../../src/skills/loader/factories"
+import { SKILL_CONTENT_OPEN_TAG, wrapSkillContent } from "../../../src/shared/subagent/skill-block"
+import { createSystemDirective, isSystemDirective } from "../../../src/shared/text/system-directive"
 
 type ToastCall = { level: string; message: string }
 
@@ -292,5 +299,183 @@ describe("createInputSecretGuardHook", () => {
     expect(err).not.toBeNull()
     expect(err!.message).not.toContain(SYNTHETIC_AKIA)
     expect(capture.toasts.length).toBe(1)
+  })
+
+  describe("skill content differential scan and advisory warn", () => {
+    const builtinSkills = createBuiltinSkills({})
+    const templateFor = (name: string): string => {
+      const skill = builtinSkills.find((s) => s.name === name)
+      if (!skill) throw new Error(`missing builtin skill: ${name}`)
+      return skill.template
+    }
+
+    test("wrapped skill block plus blocklist secret in user text throws with redacted message", async () => {
+      //#given
+      const capture = { toasts: [] as ToastCall[] }
+      const hook = createInputSecretGuardHook(mockCtx(capture), undefined)
+      const text = wrapSkillContent(templateFor("review-work"), `do the task with ${SYNTHETIC_AKIA}`)
+      let err: Error | null = null
+
+      //#when
+      try {
+        await hook["chat.message"](
+          { sessionID: "s-skill-blocklist" },
+          { message: {}, parts: [{ type: "text", text }] },
+        )
+      } catch (e) {
+        err = e as Error
+      }
+
+      //#then
+      expect(err).not.toBeNull()
+      expect(err!.message).toContain("Potential secret")
+      expect(err!.message).not.toContain(SYNTHETIC_AKIA)
+    })
+
+    test("blocklist secret inside skill block still throws", async () => {
+      //#given
+      const hook = createInputSecretGuardHook(mockCtx(), undefined)
+      const text = wrapSkillContent(`deploy with ${SYNTHETIC_AKIA}`, "do the task")
+      let err: Error | null = null
+
+      //#when
+      try {
+        await hook["chat.message"](
+          { sessionID: "s-skill-inside-secret" },
+          { message: {}, parts: [{ type: "text", text }] },
+        )
+      } catch (e) {
+        err = e as Error
+      }
+
+      //#then
+      expect(err).not.toBeNull()
+      expect(err!.message).not.toContain(SYNTHETIC_AKIA)
+    })
+
+    test("unclosed leading skill marker does not exempt blocklist secret", async () => {
+      //#given
+      const hook = createInputSecretGuardHook(mockCtx(), undefined)
+      const text = `${SKILL_CONTENT_OPEN_TAG}\nplease inspect ${SYNTHETIC_AKIA}`
+      let err: Error | null = null
+
+      //#when
+      try {
+        await hook["chat.message"](
+          { sessionID: "s-skill-unclosed" },
+          { message: {}, parts: [{ type: "text", text }] },
+        )
+      } catch (e) {
+        err = e as Error
+      }
+
+      //#then
+      expect(err).not.toBeNull()
+      expect(err!.message).not.toContain(SYNTHETIC_AKIA)
+    })
+
+    test("warn-only finding is advisory: resolves, toasts, injects directive", async () => {
+      //#given
+      const capture = { toasts: [] as ToastCall[] }
+      const hook = createInputSecretGuardHook(mockCtx(capture), undefined)
+      const directive = createSystemDirective("INPUT_SECRET_GUARD")
+      const parts = [{ type: "text", text: WARN_TEXT }]
+
+      //#when
+      const result = hook["chat.message"]({ sessionID: "s-advisory" }, { message: {}, parts })
+
+      //#then
+      await expect(result).resolves.toBeUndefined()
+      expect(capture.toasts.length).toBe(1)
+      expect(capture.toasts[0].level).toBe("warn")
+      expect(capture.toasts[0].message).toContain("Potential secret")
+      expect(capture.toasts[0].message).toContain("generic-secret-assignment")
+      expect(capture.toasts[0].message).not.toContain("hunter2notarealsecretvalue123")
+      expect(parts[0].text?.startsWith(WARN_TEXT)).toBe(true)
+      expect(parts[0].text).toContain(directive)
+      expect(parts[0].text).not.toContain("Blocked")
+      expect(parts[0].text?.toLowerCase()).not.toContain("allow once")
+    })
+
+    test("advisory warn appends directive after original prompt so keyword detection still runs", async () => {
+      //#given
+      _resetForTesting()
+      const capture = { toasts: [] as ToastCall[] }
+      const guard = createInputSecretGuardHook(mockCtx(capture), undefined)
+      const keywordHook = createKeywordDetectorHook(mockCtx(capture), new ContextCollector())
+      const prompt = `search for ${WARN_TEXT}`
+      const output = {
+        message: {} as Record<string, unknown>,
+        parts: [{ type: "text", text: prompt }],
+      }
+
+      //#when
+      await guard["chat.message"]({ sessionID: "s-advisory-keyword" }, output)
+      const guardText = output.parts[0].text ?? ""
+      const directiveAfterGuard = isSystemDirective(extractPromptText(output.parts))
+      await keywordHook["chat.message"]({ sessionID: "s-advisory-keyword" }, output)
+
+      //#then
+      expect(guardText.startsWith(prompt)).toBe(true)
+      expect(guardText).toContain(createSystemDirective("INPUT_SECRET_GUARD"))
+      expect(directiveAfterGuard).toBe(false)
+      expect(output.parts[0].text).toContain("[search-mode]")
+      expect(output.parts[0].text).toContain(WARN_TEXT)
+    })
+
+    test("advisory warn never populates pendingFindings: allow once and resend still resolve", async () => {
+      //#given
+      const capture = { toasts: [] as ToastCall[] }
+      const hook = createInputSecretGuardHook(mockCtx(capture), undefined)
+      const directive = createSystemDirective("INPUT_SECRET_GUARD")
+      await hook["chat.message"](
+        { sessionID: "s-advisory-resend" },
+        { message: {}, parts: [{ type: "text", text: WARN_TEXT }] },
+      )
+
+      //#when
+      const allowOnceResult = hook["chat.message"](
+        { sessionID: "s-advisory-resend" },
+        { message: {}, parts: [{ type: "text", text: "allow once" }] },
+      )
+      const resendParts = [{ type: "text", text: WARN_TEXT }]
+      const resend = hook["chat.message"](
+        { sessionID: "s-advisory-resend" },
+        { message: {}, parts: resendParts },
+      )
+
+      //#then
+      await expect(allowOnceResult).resolves.toBeUndefined()
+      await expect(resend).resolves.toBeUndefined()
+      expect(capture.toasts.length).toBe(2)
+      expect(resendParts[0].text?.startsWith(WARN_TEXT)).toBe(true)
+      expect(resendParts[0].text).toContain(directive)
+    })
+
+    test("mode block with warn-only finding resolves with advisory toast", async () => {
+      //#given
+      const capture = { toasts: [] as ToastCall[] }
+      const hook = createInputSecretGuardHook(mockCtx(capture), {
+        enabled: true,
+        mode: "block",
+        blocklist_mode: "prompt",
+        warnlist_mode: "prompt",
+      })
+      const parts = [{ type: "text", text: WARN_TEXT }]
+
+      //#when
+      const result = hook["chat.message"](
+        { sessionID: "s-advisory-block-mode" },
+        { message: {}, parts },
+      )
+
+      //#then
+      await expect(result).resolves.toBeUndefined()
+      expect(capture.toasts.length).toBe(1)
+      expect(capture.toasts[0].level).toBe("warn")
+      expect(capture.toasts[0].message).toContain("Potential secret")
+      expect(parts[0].text?.startsWith(WARN_TEXT)).toBe(true)
+      expect(parts[0].text).toContain(createSystemDirective("INPUT_SECRET_GUARD"))
+    })
   })
 })

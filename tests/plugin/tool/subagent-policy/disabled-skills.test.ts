@@ -149,7 +149,7 @@ describe("subagent policy disabled_skills fail-closed", () => {
     //#then no template is injected on any target
     expect(orchArgs.prompt).toBe("plan the work")
     expect(satiArgs.prompt).toBe("implement the login feature")
-    expect(mouseArgs.prompt).toBe("<TDD/>\n\nimplement the login feature")
+    expect(mouseArgs.prompt).toBe("<matrixx-skill-content>\n<TDD/>\n</matrixx-skill-content>\n\nimplement the login feature")
     expect(String(mouseArgs.prompt)).not.toContain(SOFTWARE_DEV_ENFORCEMENT_MARKER)
   })
 
@@ -224,7 +224,7 @@ describe("subagent policy disabled_skills fail-closed", () => {
     })
 
     //#then skill content is prepended once and enforcement adds nothing
-    expect(args.prompt).toBe("<SD/>\n\nplan the work")
+    expect(args.prompt).toBe("<matrixx-skill-content>\n<SD/>\n</matrixx-skill-content>\n\nplan the work")
     expect(String(args.prompt).split(SOFTWARE_DEV_ENFORCEMENT_MARKER).length).toBe(1)
     expect(args).not.toHaveProperty("load_skills")
   })

@@ -34,6 +34,7 @@ const COMPILED_BLOCKLIST = (() => {
     try {
       list.push({ id: r.id, severity: "block", regex: new RegExp(r.pattern, "g") })
     } catch {
+      // Skip rules that cannot be compiled.
     }
   }
   return list
@@ -50,36 +51,42 @@ const WARN_KEYWORD_REGEX = (() => {
 
 const ENTROPY_TOKEN_REGEX = /[A-Za-z0-9+/=]{20,64}|[a-f0-9]{32,64}/g
 
-export function detectSecrets(
-  text: string,
-  opts: { maxScanBytes?: number; allowlist?: string[]; entropyThreshold?: number } = {},
-): Finding[] {
-  if (!text || text.length < 8) return []
-  const maxBytes = opts.maxScanBytes ?? 64 * 1024
-  const slice = text.length > maxBytes ? text.slice(0, maxBytes) : text
-  const entropyThreshold = opts.entropyThreshold ?? 4.5
+type ScanOptions = { maxScanBytes?: number; allowlist?: string[] }
+type DetectorOptions = ScanOptions & { entropyThreshold?: number }
 
+function compileAllowlist(patterns: string[]): RegExp[] {
   const allowlistRegexes: RegExp[] = []
-  for (const p of opts.allowlist ?? []) {
+  for (const p of patterns) {
     try {
       allowlistRegexes.push(new RegExp(p))
     } catch {
+      // Ignore invalid allowlist patterns.
     }
   }
+  return allowlistRegexes
+}
 
-  const isAllowlisted = (match: string): boolean => {
-    for (const re of allowlistRegexes) {
-      try {
-        if (re.test(match)) return true
-      } catch {
-      }
-    }
-    return false
+function matchesAny(match: string, regexes: RegExp[]): boolean {
+  for (const re of regexes) {
+    if (re.test(match)) return true
   }
+  return false
+}
 
+function prepareScan(
+  text: string,
+  opts: ScanOptions,
+): { slice: string; allowlistRegexes: RegExp[] } | null {
+  if (!text || text.length < 8) return null
+  const maxBytes = opts.maxScanBytes ?? 64 * 1024
+  const slice = text.length > maxBytes ? text.slice(0, maxBytes) : text
+  const allowlistRegexes = compileAllowlist(opts.allowlist ?? [])
+  return { slice, allowlistRegexes }
+}
+
+function scanBlocklist(slice: string, allowlistRegexes: RegExp[]): Finding[] {
   const findings: Finding[] = []
   const seen = new Set<string>()
-
   for (const rule of COMPILED_BLOCKLIST) {
     rule.regex.lastIndex = 0
     let m: RegExpExecArray | null
@@ -87,7 +94,7 @@ export function detectSecrets(
     while ((m = rule.regex.exec(slice)) !== null) {
       const raw = m[0]
       if (!raw || raw.length < 4) continue
-      if (isAllowlisted(raw)) continue
+      if (matchesAny(raw, allowlistRegexes)) continue
       const key = `${rule.id}:${m.index}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -102,8 +109,31 @@ export function detectSecrets(
       if (m[0].length === 0) rule.regex.lastIndex++
     }
   }
+  return findings
+}
+
+function hasSecretCandidateShape(candidate: string): boolean {
+  if (/\d/.test(candidate)) return true
+  if (candidate.length >= 16 && /[a-z]/.test(candidate) && /[A-Z]/.test(candidate)) return true
+  return false
+}
+
+export function detectBlocklistSecrets(text: string, opts: ScanOptions = {}): Finding[] {
+  const prepared = prepareScan(text, opts)
+  if (!prepared) return []
+  return scanBlocklist(prepared.slice, prepared.allowlistRegexes)
+}
+
+export function detectSecrets(text: string, opts: DetectorOptions = {}): Finding[] {
+  const prepared = prepareScan(text, opts)
+  if (!prepared) return []
+  const { slice, allowlistRegexes } = prepared
+  const entropyThreshold = opts.entropyThreshold ?? 4.5
+
+  const findings: Finding[] = scanBlocklist(slice, allowlistRegexes)
 
   if (findings.length === 0 && WARN_KEYWORD_REGEX) {
+    const seen = new Set<string>()
     WARN_KEYWORD_REGEX.lastIndex = 0
     let m: RegExpExecArray | null
     // biome-ignore lint/suspicious/noAssignInExpressions: regex exec loop
@@ -112,7 +142,8 @@ export function detectSecrets(
       if (!raw || raw.length < 8) continue
       const candidate = m[2] ?? raw
       if (candidate.length < 8 || candidate.length > 64) continue
-      if (isAllowlisted(raw)) continue
+      if (!hasSecretCandidateShape(candidate)) continue
+      if (matchesAny(raw, allowlistRegexes)) continue
       const key = `warn:${m.index}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -129,13 +160,14 @@ export function detectSecrets(
   }
 
   if (findings.length === 0) {
+    const seen = new Set<string>()
     ENTROPY_TOKEN_REGEX.lastIndex = 0
     let m: RegExpExecArray | null
     // biome-ignore lint/suspicious/noAssignInExpressions: regex exec loop
     while ((m = ENTROPY_TOKEN_REGEX.exec(slice)) !== null) {
       const raw = m[0]
       if (raw.length < 20) continue
-      if (isAllowlisted(raw)) continue
+      if (matchesAny(raw, allowlistRegexes)) continue
       const entropy = shannonEntropy(raw)
       if (entropy < entropyThreshold) continue
       const key = `entropy:${m.index}`

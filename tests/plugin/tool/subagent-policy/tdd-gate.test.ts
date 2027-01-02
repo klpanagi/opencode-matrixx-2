@@ -137,7 +137,7 @@ describe("applyTddGate failClosed (default)", () => {
     })
 
     //#then
-    expect(args.prompt).toBe("<TDD/>\n\nfix typo")
+    expect(args.prompt).toBe("<matrixx-skill-content>\n<TDD/>\n</matrixx-skill-content>\n\nfix typo")
     expect(args).not.toHaveProperty("load_skills")
   })
 
@@ -206,7 +206,7 @@ describe("applyTddGate autoAppend mode", () => {
 
     //#then
     expect(seen).toEqual([["git-master", "tdd-enforcer"]])
-    expect(args.prompt).toBe("<git-master/>\n\n<tdd-enforcer/>\n\nbuild the UI")
+    expect(args.prompt).toBe("<matrixx-skill-content>\n<git-master/>\n\n<tdd-enforcer/>\n</matrixx-skill-content>\n\nbuild the UI")
     expect(args).not.toHaveProperty("load_skills")
   })
 
@@ -297,6 +297,6 @@ describe("TDD gate wiring from plugin config", () => {
     //#then
     expect(deps.enforcementMode).toBe("autoAppend")
     expect(seen).toEqual([["tdd-enforcer"]])
-    expect(args.prompt).toBe("<TDD/>\n\ndo work")
+    expect(args.prompt).toBe("<matrixx-skill-content>\n<TDD/>\n</matrixx-skill-content>\n\ndo work")
   })
 })

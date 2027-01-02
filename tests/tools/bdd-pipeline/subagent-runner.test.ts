@@ -1,6 +1,10 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
 import type { NativeSubagentClient } from "../../../src/shared/session/native-subagent"
+import {
+  SKILL_CONTENT_CLOSE_TAG,
+  SKILL_CONTENT_OPEN_TAG,
+} from "../../../src/shared/subagent/skill-block"
 
 function assistantMessage(text: string) {
   return {
@@ -103,6 +107,8 @@ describe("spawnStageSubagent (native)", () => {
     const prompted = calls.prompt[0] as Record<string, unknown>
     expect(String(prompted.text)).toContain("SKILL-TEXT")
     expect(String(prompted.text)).toContain("build tests")
+    expect(String(prompted.text)).toContain(SKILL_CONTENT_OPEN_TAG)
+    expect(String(prompted.text)).toContain(SKILL_CONTENT_CLOSE_TAG)
   })
 
   test("pre-aborted signal returns the aborted empty stage without spawning", async () => {

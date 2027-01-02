@@ -120,7 +120,8 @@ native spawn proceeds with the rewritten args
 - The resolver rebuilds the built-in skill list per call, honoring the `browserProvider` and `disabledSkills` options.
 - `matrixx-self-config` is opt-in: it loads on explicit request even when disabled elsewhere.
 - A requested name that matches no built-in skill aborts the policy pass with an error listing the available names. Nothing half-spawns.
-- On success, the matched skills' templates are joined and prepended to the prompt. Passing `load_skills=[]` is intentional for pure prose tasks, not an omission.
+- On success, the matched skills' templates are joined and wrapped in `<matrixx-skill-content>...</matrixx-skill-content>` by `wrapSkillContent` (`src/shared/subagent/skill-block.ts`) before prepending to the prompt. Passing `load_skills=[]` is intentional for pure prose tasks, not an omission.
+- On `chat.message`, `input-secret-guard` treats only leading `<matrixx-skill-content>` blocks (and leading software-dev enforcement blocks) as skill text and scans them blocklist-only; warnlist heuristics inside skill templates are skipped, the remaining user text gets the full scan, and unclosed or non-leading markers receive no exemption and get the full scan as user text.
 
 ### Complexity rewrite
 

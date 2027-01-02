@@ -1,7 +1,8 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
 import { BLOCKLIST_RULES } from "../../../src/hooks/input-secret-guard/detection-rules"
-import { detectSecrets, shannonEntropy } from "../../../src/hooks/input-secret-guard/detector"
+import { detectBlocklistSecrets, detectSecrets, shannonEntropy } from "../../../src/hooks/input-secret-guard/detector"
+import { createBuiltinSkills } from "../../../src/skills/loader/factories"
 
 describe("detectSecrets blocklist", () => {
   test("openai sk-proj block", () => {
@@ -206,5 +207,123 @@ describe("detectSecrets performance", () => {
     const median = times[Math.floor(times.length / 2)]
     //#then
     expect(median).toBeLessThan(50)
+  })
+})
+
+describe("generic-secret-assignment tightened heuristic", () => {
+  test("review-work security checklist line produces no finding", () => {
+    //#given
+    const text = "3. Secrets & Credentials: Hardcoded secrets, API keys, tokens in code or logs?"
+    //#when
+    const findings = detectSecrets(text)
+    //#then
+    expect(findings.filter((f) => f.ruleId === "generic-secret-assignment")).toEqual([])
+  })
+
+  test("all builtin skill templates produce no generic-secret-assignment finding", () => {
+    //#given
+    const skills = createBuiltinSkills({})
+    //#when
+    const offending = skills.flatMap((skill) =>
+      detectSecrets(skill.template)
+        .filter((f) => f.ruleId === "generic-secret-assignment")
+        .map((f) => `${skill.name}:${f.match}`),
+    )
+    //#then
+    expect(offending).toEqual([])
+  })
+
+  test("influxdb-timeseries hyphenated prose value produces no finding", () => {
+    //#given
+    const text = "    token=TOKEN,               # writer token: write-only on the bucket"
+    //#when
+    const findings = detectSecrets(text)
+    //#then
+    expect(findings.filter((f) => f.ruleId === "generic-secret-assignment")).toEqual([])
+  })
+
+  test("dollar-brace env placeholder produces no finding", () => {
+    //#given
+    const text = "API_KEY=${MY_API_KEY}"
+    //#when
+    const findings = detectSecrets(text)
+    //#then
+    expect(findings.filter((f) => f.ruleId === "generic-secret-assignment")).toEqual([])
+  })
+
+  test("zod expression value on password assignment produces no finding", () => {
+    //#given
+    const text = "export const LoginRequest = z.object({ email: z.string().email(), password: z.string().min(8) })"
+    //#when
+    const findings = detectSecrets(text)
+    //#then
+    expect(findings.filter((f) => f.ruleId === "generic-secret-assignment")).toEqual([])
+  })
+
+  test("underscore-prefixed DB_PASSWORD assignment with digit produces finding", () => {
+    //#given
+    const text = "DB_PASSWORD=supersecret123"
+    //#when
+    const findings = detectSecrets(text)
+    //#then
+    expect(findings.some((f) => f.ruleId === "generic-secret-assignment")).toBe(true)
+  })
+
+  test("mixed-case 16+ char value without digits produces finding", () => {
+    //#given
+    const text = "token=AbCdEfGhIjKlMnOp"
+    //#when
+    const findings = detectSecrets(text)
+    //#then
+    expect(findings.some((f) => f.ruleId === "generic-secret-assignment")).toBe(true)
+  })
+
+  test("plain capitalized prose word produces no finding", () => {
+    //#given
+    const text = "Credentials: Hardcoded"
+    //#when
+    const findings = detectSecrets(text)
+    //#then
+    expect(findings.filter((f) => f.ruleId === "generic-secret-assignment")).toEqual([])
+  })
+})
+
+describe("detectBlocklistSecrets", () => {
+  test("finds synthetic AKIA key", () => {
+    //#given
+    const text = "AKIAIOSFODNN7EXAMPLE here"
+    //#when
+    const findings = detectBlocklistSecrets(text)
+    //#then
+    expect(findings.length).toBe(1)
+    expect(findings[0].ruleId).toBe("aws-access-key")
+    expect(findings[0].severity).toBe("block")
+  })
+
+  test("returns zero findings for warn-only text", () => {
+    //#given
+    const text = "api_key= hunter2notarealsecretvalue123"
+    //#when
+    const findings = detectBlocklistSecrets(text)
+    //#then
+    expect(findings).toEqual([])
+  })
+
+  test("honors maxScanBytes", () => {
+    //#given
+    const text = "a".repeat(70000) + "AKIAIOSFODNN7EXAMPLE"
+    //#when
+    const findings = detectBlocklistSecrets(text, { maxScanBytes: 65536 })
+    //#then
+    expect(findings.length).toBe(0)
+  })
+
+  test("honors allowlist", () => {
+    //#given
+    const text = "AKIAIOSFODNN7EXAMPLE"
+    //#when
+    const findings = detectBlocklistSecrets(text, { allowlist: ["AKIA.*"] })
+    //#then
+    expect(findings.length).toBe(0)
   })
 })

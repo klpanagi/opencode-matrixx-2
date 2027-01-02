@@ -7,6 +7,7 @@ import {
   spawnNativeSubagent,
   waitNativeSubagent,
 } from "../../shared/session/native-subagent"
+import { wrapSkillContent } from "../../shared/subagent/skill-block"
 import { resolveSkillContent } from "../../shared/subagent/skill-resolver"
 import { defineTool, type MatrixxToolDefinition } from "../../shared/tool/define-tool"
 import { createBddCreateContractTool } from "../bdd-create-contract/tools"
@@ -208,7 +209,7 @@ export async function runEnrich(
   // Phase 5: relocate skill-prepend to shared. Runtime spawns bypass the
   // Task 1.2 transformer, so load_skills content is resolved and prepended here.
   const prompt =
-    skillContent && skillContent.length > 0 ? `${skillContent}\n\n${basePrompt}` : basePrompt
+    skillContent && skillContent.length > 0 ? wrapSkillContent(skillContent, basePrompt) : basePrompt
   const spawned = await spawnNativeSubagent(client, {
     agent: ENRICH_AGENT,
     prompt,

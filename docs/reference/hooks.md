@@ -83,7 +83,9 @@ The before-pipeline runs in three waves: read-only registration, blocking guards
 | Hook | What it does |
 |---|---|
 | `secret-leak-guard` | Scans tool arguments with `gitleaks` and blocks calls that carry secrets |
-| `input-secret-guard` | Blocks prompts that contain secrets, with allow-once overrides |
+| `input-secret-guard` | Blocks prompts containing deterministic secrets (blocklist), with allow-once/session overrides; heuristic findings are advisory only (toast + injected directive) and never block. Leading `<matrixx-skill-content>` blocks are scanned blocklist-only |
+
+`load_skills` content is wrapped in `<matrixx-skill-content>...</matrixx-skill-content>` by `wrapSkillContent` (`src/shared/subagent/skill-block.ts`). Only leading `<matrixx-skill-content>` blocks and leading software-dev enforcement blocks are classified as skill text and scanned blocklist-only (warnlist/entropy skipped); the remaining user text gets the full scan. Unclosed or non-leading markers receive no exemption and get the full scan as user text.
 
 ### Tasks, plans, and recovery
 
@@ -148,7 +150,7 @@ Commands flip state; hooks keep enforcing it between calls. The pairs worth know
 | `Write` fails on a file that already exists | `write-existing-file-guard` | Use `Edit` on the existing file instead |
 | A write to `.env`, a plan file, or task JSON is denied | `env-file-write-guard`, `task-edit-guard` | Use the matching tool family (`envsitter_*`, `plan_*`, `task_*`) |
 | A tool call is flagged for credentials | `secret-leak-guard` | Remove the secret from the arguments; never paste credentials |
-| Your prompt was blocked | `input-secret-guard` | Remove the credential, or accept the allow-once override if offered |
+| Your prompt was blocked | `input-secret-guard` | Remove the credential, or accept the allow-once/session override if offered; heuristic findings are advisory only and never block |
 | Raw `grep`, `glob`, or `read` is blocked | `context-mode-enforcer` | Use the `ctx_*` tools, or turn off `context_mode` enforcement |
 | A planner session cannot edit code | `oracle-md-only` | Finish planning, then execute as a worker agent |
 | Tool output comes back shortened | `tool-output-truncator` | Expected behavior; raise the limits through the `experimental` truncation config |
