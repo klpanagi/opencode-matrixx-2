@@ -486,9 +486,9 @@
   //   },
   //   "input_secret_guard": {
   //     "enabled": true,                    // enable inbound secret scanning on chat.message (default: true)
-  //     "mode": "prompt",                   // "prompt" | "block" | "off" — prompt=require_approval, off=warn only
+  //     "mode": "prompt",                   // "prompt" | "block" | "off" — governs advisory heuristic output; "block" behaves like "prompt", only "off" suppresses advisory output
   //     "blocklist_mode": "prompt",         // "prompt" | "block" — never "off" (deterministic secrets)
-  //     "warnlist_mode": "prompt",          // "prompt" | "off" — local_heuristic entropy+keyword
+  //     "warnlist_mode": "prompt",          // "prompt" | "off" — advisory heuristic (entropy+keyword), never blocks
   //     "allowlist_patterns": [             // optional RE2 allowlist for test fixtures / known safe values
   //       "sk-test-.*",
   //       "example-.*-key"
@@ -498,8 +498,9 @@
   //     //   "max_scan_bytes": 65536        // 1024-262144, cap scan slice (default: 65536 = 64KB)
   //     // }
   //   }
-  //   // WARNING: mode "off" disables protection — secrets are sent to LLM without prompt
-  //   // Disable entirely via: "disabled_hooks": ["input-secret-guard"]
+  //   // Note: mode "off" suppresses advisory heuristic output only; deterministic blocklist
+  //   // findings remain governed by blocklist_mode. Disable entirely via:
+  //   // "disabled_hooks": ["input-secret-guard"]
   // },
 
   // ─────────────────────────────────────────────────────────────────────────

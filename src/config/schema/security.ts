@@ -47,15 +47,34 @@ const DependencyAuditConfigSchema = z.object({
 const InputSecretGuardModeSchema = z.enum(["prompt", "block", "off"])
 
 const InputSecretGuardConfigSchema = z.object({
+  /** Detect secrets in user messages before they reach the provider (default: true). */
   enabled: z.boolean().default(true),
-  mode: InputSecretGuardModeSchema.default("prompt"),
-  blocklist_mode: z.enum(["prompt", "block"]).default("prompt"),
-  warnlist_mode: z.enum(["prompt", "off"]).default("prompt"),
-  allowlist_patterns: z.array(z.string()).optional(),
+  /** Advisory action for heuristic warn findings: "prompt"/"block" show a note, "off" suppresses. Blocklist handling is governed by blocklist_mode. */
+  mode: InputSecretGuardModeSchema.default("prompt").describe(
+    'Advisory action for heuristic warn findings: "prompt" and "block" show an advisory note, "off" suppresses it; blocklist handling is governed by blocklist_mode.',
+  ),
+  /** Action for deterministic blocklist findings: "prompt" allows one-shot/session approval, "block" hard-blocks. Leading <matrixx-skill-content> and software-dev enforcement blocks are scanned blocklist-only. */
+  blocklist_mode: z
+    .enum(["prompt", "block"])
+    .default("prompt")
+    .describe(
+      'Action for deterministic blocklist findings: "prompt" allows one-shot/session approval, "block" hard-blocks; leading <matrixx-skill-content> and software-dev enforcement blocks are scanned blocklist-only.',
+    ),
+  /** Advisory output for heuristic warnlist findings (keyword proximity + entropy): never blocks; "off" suppresses. Skipped for leading skill-content blocks. */
+  warnlist_mode: z
+    .enum(["prompt", "off"])
+    .default("prompt")
+    .describe(
+      'Advisory output for heuristic warnlist findings (keyword proximity + entropy): never blocks; "off" suppresses it; skipped for leading skill-content blocks.',
+    ),
+  /** RE2 patterns that suppress detection for matching spans. */
+  allowlist_patterns: z.array(z.string()).optional().describe("RE2 allowlist patterns that suppress detection for matching spans."),
   detection: z
     .object({
-      entropy_threshold: z.number().min(0).max(8).default(4.5),
-      max_scan_bytes: z.number().int().min(1024).max(256 * 1024).default(64 * 1024),
+      /** Shannon entropy gate (0-8) for high-entropy warnlist tokens (default: 4.5). */
+      entropy_threshold: z.number().min(0).max(8).default(4.5).describe("Shannon entropy gate (0-8) for high-entropy warnlist tokens (default: 4.5)."),
+      /** Cap on scanned input bytes (1024-262144; default: 65536). */
+      max_scan_bytes: z.number().int().min(1024).max(256 * 1024).default(64 * 1024).describe("Cap on scanned input bytes (1024-262144; default: 65536)."),
     })
     .optional(),
 })
@@ -104,7 +123,10 @@ export const SecurityConfigSchema = z.object({
   env_file_guard: EnvFileGuardConfigSchema.optional(),
   /** Dependency vulnerability auditing configuration */
   dependency_audit: DependencyAuditConfigSchema.optional(),
-  input_secret_guard: InputSecretGuardConfigSchema.optional(),
+  /** Inbound prompt secret guard: advisory warnlist vs blocking blocklist; leading skill-content blocks are scanned blocklist-only. */
+  input_secret_guard: InputSecretGuardConfigSchema.optional().describe(
+    "Inbound prompt secret guard: heuristic warnlist is advisory only, deterministic blocklist can prompt or block, and leading <matrixx-skill-content> blocks are scanned blocklist-only.",
+  ),
   /** Project-scoped command execution and file-reference policy */
   command_expansion: CommandExpansionConfigSchema.prefault({}),
   /** Size ceilings for referenced file contents */
