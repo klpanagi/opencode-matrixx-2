@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { readFileSync, realpathSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { basename, join, posix, resolve } from "node:path"
 
 import {
@@ -18,7 +18,8 @@ import {
   analyzeFiles,
   type CodeGraphSourceFile,
 } from "./parser"
-import { CodeGraphStorageError, resolveGraphPath, saveGraph } from "./storage"
+import { scrubRoot, toToolRelativePath } from "./paths"
+import { assertWritableGraphTarget, CodeGraphStorageError, saveGraph } from "./storage"
 import type {
   CodeGraphError,
   CodeGraphIndexResult,
@@ -91,14 +92,6 @@ function resolveMaxFiles(value: number | undefined): number {
   return Math.floor(value)
 }
 
-function workspaceRoot(root: string): string {
-  try {
-    return realpathSync(resolve(root))
-  } catch {
-    return resolve(root)
-  }
-}
-
 function defaultGitHash(root: string): string {
   try {
     return execFileSync("git", ["-C", root, "rev-parse", "HEAD"], {
@@ -120,12 +113,13 @@ function failure(
   message: string,
   startedAt: number,
   warnings: readonly string[],
+  root: string,
 ): CodeGraphIndexResult {
   return {
     ok: false,
-    error: { code, message },
+    error: { code, message: scrubRoot(message, root) },
     durationMs: elapsedMs(startedAt),
-    warnings: boundedWarnings(warnings),
+    warnings: boundedWarnings(warnings.map((warning) => scrubRoot(warning, root))),
   }
 }
 
@@ -188,7 +182,7 @@ function collectSources(
       }
       sources.push({ path: relativePath, content })
     } catch (error) {
-      addWarning(warnings, `Failed to read ${relativePath}: ${describeError(error)}`)
+      addWarning(warnings, `Failed to read ${relativePath}: ${scrubRoot(describeError(error), root)}`)
     }
   }
   return sources
@@ -203,12 +197,12 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
   const languages = config.languages
 
   try {
-    resolveGraphPath(options.root, outputPath)
+    assertWritableGraphTarget(options.root, outputPath)
   } catch (error) {
     if (error instanceof CodeGraphStorageError) {
-      return failure(error.code, error.message, startedAt, warnings)
+      return failure(error.code, error.message, startedAt, warnings, options.root)
     }
-    return failure("OUTPUT_PATH_INVALID", describeError(error), startedAt, warnings)
+    return failure("OUTPUT_PATH_INVALID", describeError(error), startedAt, warnings, options.root)
   }
 
   let enumeration: EnumerationResult
@@ -217,13 +211,25 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | null)?.code
     if (code === "ENOENT" || code === "ENOTDIR") {
-      return failure("NO_FILES", `Workspace root is not readable: ${describeError(error)}`, startedAt, warnings)
+      return failure(
+        "NO_FILES",
+        `Workspace root is not readable: ${describeError(error)}`,
+        startedAt,
+        warnings,
+        options.root,
+      )
     }
-    return failure("INDEX_FAILED", `Failed to enumerate source files: ${describeError(error)}`, startedAt, warnings)
+    return failure(
+      "INDEX_FAILED",
+      `Failed to enumerate source files: ${describeError(error)}`,
+      startedAt,
+      warnings,
+      options.root,
+    )
   }
 
   if (enumeration.files.length === 0) {
-    return failure("NO_FILES", `No indexable source files found under ${options.root}`, startedAt, warnings)
+    return failure("NO_FILES", "No indexable source files found", startedAt, warnings, options.root)
   }
   if (enumeration.truncated) {
     addWarning(warnings, `File enumeration truncated at maxFiles=${maxFiles}; index is partial`)
@@ -236,7 +242,7 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
     warnings,
   )
   if (sourceFiles.length === 0) {
-    return failure("NO_FILES", "No source files could be read", startedAt, warnings)
+    return failure("NO_FILES", "No source files could be read", startedAt, warnings, options.root)
   }
 
   const analyzer = options.deps?.analyzer ?? analyzeFiles
@@ -244,7 +250,7 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
   try {
     analyzed = await analyzer(sourceFiles)
   } catch (error) {
-    return failure("INDEX_FAILED", `Analysis failed: ${describeError(error)}`, startedAt, warnings)
+    return failure("INDEX_FAILED", `Analysis failed: ${describeError(error)}`, startedAt, warnings, options.root)
   }
 
   const analyzedByPath = new Map(analyzed.files.map((file) => [file.path, file]))
@@ -256,14 +262,14 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
       continue
     }
     if (!analyzedFile.ok) {
-      if (analyzedFile.error) addWarning(warnings, analyzedFile.error)
+      if (analyzedFile.error) addWarning(warnings, scrubRoot(analyzedFile.error, options.root))
       continue
     }
     indexedFiles.push(analyzedFile)
   }
 
   if (indexedFiles.length === 0) {
-    return failure("NO_FILES", "No files could be indexed", startedAt, warnings)
+    return failure("NO_FILES", "No files could be indexed", startedAt, warnings, options.root)
   }
 
   const timestamp = (options.deps?.now ?? (() => new Date()))().toISOString()
@@ -285,14 +291,14 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
   const built = builder.build()
   built.project.analyzedAt = timestamp
   const skippedLanguages = cloneSkippedLanguages(analyzed.skippedLanguages)
+  const finalWarnings = boundedWarnings(warnings.map((warning) => scrubRoot(warning, options.root)))
   const source: CodeGraphSourceMetadata = {
-    root: workspaceRoot(options.root),
     schemaVersion: CODE_GRAPH_SCHEMA_VERSION,
     timestamp,
     filesIndexed: indexedFiles.length,
     skippedLanguages,
     truncated: enumeration.truncated,
-    warnings: boundedWarnings(warnings),
+    warnings: finalWarnings,
   }
   const graph: IndexedKnowledgeGraph = {
     ...built,
@@ -301,12 +307,13 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
 
   const saveResult = saveGraph(options.root, outputPath, graph, timestamp)
   if (!saveResult.ok) {
-    return failure("INDEX_FAILED", `Failed to persist graph: ${saveResult.reason}`, startedAt, warnings)
+    const code = saveResult.code ?? "INDEX_FAILED"
+    return failure(code, `Failed to persist graph: ${saveResult.reason}`, startedAt, warnings, options.root)
   }
 
   return {
     ok: true,
-    graphPath: saveResult.path,
+    graphPath: toToolRelativePath(options.root, saveResult.path),
     filesIndexed: indexedFiles.length,
     filesSkipped: enumeration.files.length - indexedFiles.length,
     nodes: graph.nodes.length,
@@ -315,6 +322,6 @@ export async function indexWorkspace(options: IndexWorkspaceOptions): Promise<Co
     skippedLanguages,
     truncated: enumeration.truncated,
     durationMs: elapsedMs(startedAt),
-    warnings: boundedWarnings(warnings),
+    warnings: finalWarnings,
   }
 }
