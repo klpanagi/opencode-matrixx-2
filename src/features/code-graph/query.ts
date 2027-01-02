@@ -1,4 +1,5 @@
 import { CODE_GRAPH_DEFAULT_SEARCH_LIMIT, CODE_GRAPH_MAX_SEARCH_LIMIT } from "./constants"
+import { scrubRoot, toToolRelativePath } from "./paths"
 import { type LoadGraphResult, loadGraph } from "./storage"
 import type {
   CodeGraphConfig,
@@ -56,15 +57,20 @@ function buildSnippet(node: GraphNode): string {
 }
 
 function loadFailure(
+  root: string,
   loaded: Exclude<LoadGraphResult, { status: "loaded" }>,
 ): { outputPath: string; error: CodeGraphError } {
+  const outputPath = toToolRelativePath(root, loaded.path)
   if (loaded.status === "missing") {
     return {
-      outputPath: loaded.path,
-      error: { code: "GRAPH_MISSING", message: `no code graph found at ${loaded.path}` },
+      outputPath,
+      error: { code: "GRAPH_MISSING", message: `no code graph found at ${outputPath}` },
     }
   }
-  return { outputPath: loaded.path, error: loaded.error }
+  return {
+    outputPath,
+    error: { code: loaded.error.code, message: scrubRoot(loaded.error.message, root) },
+  }
 }
 
 function toSearchHit(node: GraphNode, score: number): CodeGraphSearchHit {
@@ -94,7 +100,7 @@ export function searchGraph(params: SearchGraphParams): CodeGraphSearchResult {
   }
   const loaded = loadGraph(params.root, params.config.outputPath)
   if (loaded.status !== "loaded") {
-    const failure = loadFailure(loaded)
+    const failure = loadFailure(params.root, loaded)
     return {
       query,
       hits: [],
@@ -118,7 +124,7 @@ export function searchGraph(params: SearchGraphParams): CodeGraphSearchResult {
     query,
     hits: matched.slice(0, limit).map(({ result, node }) => toSearchHit(node, result.score)),
     totalMatches: matched.length,
-    outputPath: loaded.path,
+    outputPath: toToolRelativePath(params.root, loaded.path),
   }
 }
 
@@ -128,7 +134,7 @@ export function graphStatus(params: GraphStatusParams): CodeGraphStatusResult {
     const projectLanguages = loaded.graph.project?.languages
     return {
       exists: true,
-      outputPath: loaded.path,
+      outputPath: toToolRelativePath(params.root, loaded.path),
       schemaVersion: loaded.schemaVersion,
       lastAnalyzedAt: loaded.lastAnalyzedAt,
       nodeCount: loaded.graph.nodes.length,
@@ -137,7 +143,7 @@ export function graphStatus(params: GraphStatusParams): CodeGraphStatusResult {
       languages: Array.isArray(projectLanguages) ? [...projectLanguages] : [],
     }
   }
-  const failure = loadFailure(loaded)
+  const failure = loadFailure(params.root, loaded)
   return {
     exists: false,
     outputPath: failure.outputPath,

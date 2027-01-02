@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 import { describe, test, expect, afterEach } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { tmpdir } from "node:os"
 
 import {
@@ -216,5 +216,101 @@ describe("graphStatus", () => {
     expect(status.exists).toBe(false)
     expect(status.error?.code).toBe("GRAPH_CORRUPT")
     expect(status.outputPath).toContain("knowledge-graph.json")
+  })
+})
+
+describe("path and corrupt hardening", () => {
+  function writeMalformedFixture(root: string, output: string): void {
+    const raw = JSON.parse(JSON.stringify(readFixtureDocument())) as {
+      schemaVersion: number
+      lastAnalyzedAt: string
+      graph: { nodes: Array<Record<string, unknown>> }
+    }
+    raw.graph.nodes[0].tags = "x"
+    const dir = dirname(join(root, output))
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(root, output), JSON.stringify(raw))
+  }
+
+  test("returns relative outputPath for loaded fixture graphs", () => {
+    //#given / #when
+    const search = searchGraph({ root: FIXTURE_DIR, config: fixtureConfig, query: "login" })
+    const status = graphStatus({ root: FIXTURE_DIR, config: fixtureConfig })
+
+    //#then
+    expect(search.outputPath).toBe(FIXTURE_OUTPUT)
+    expect(status.outputPath).toBe(FIXTURE_OUTPUT)
+  })
+
+  test("GRAPH_MISSING uses a relative path and scrubs the workspace root from messages", () => {
+    //#given
+    const missingConfig = { outputPath: "missing-graph.json" }
+
+    //#when
+    const search = searchGraph({ root: FIXTURE_DIR, config: missingConfig, query: "login" })
+    const status = graphStatus({ root: FIXTURE_DIR, config: missingConfig })
+
+    //#then
+    expect(search.outputPath).toBe("missing-graph.json")
+    expect(status.outputPath).toBe("missing-graph.json")
+    expect(search.error?.message).not.toContain(FIXTURE_DIR)
+    expect(status.error?.message).not.toContain(FIXTURE_DIR)
+  })
+
+  test("returns relative outputPath for corrupt graphs", () => {
+    //#given
+    tempRoot = makeTempRoot("corrupt-relative")
+    const output = ".matrixx/code-graph/knowledge-graph.json"
+    mkdirSync(join(tempRoot, ".matrixx/code-graph"), { recursive: true })
+    writeFileSync(join(tempRoot, output), "{ not json")
+
+    //#when
+    const search = searchGraph({ root: tempRoot, config: { outputPath: output }, query: "login" })
+    const status = graphStatus({ root: tempRoot, config: { outputPath: output } })
+
+    //#then
+    expect(search.outputPath).toBe(output)
+    expect(status.outputPath).toBe(output)
+  })
+
+  test("returns typed GRAPH_CORRUPT for a schema-invalid graph without throwing", () => {
+    //#given
+    tempRoot = makeTempRoot("malformed")
+    const output = ".matrixx/code-graph/knowledge-graph.json"
+    writeMalformedFixture(tempRoot, output)
+    let search: ReturnType<typeof searchGraph> | undefined
+    let status: ReturnType<typeof graphStatus> | undefined
+
+    //#when
+    expect(() => {
+      search = searchGraph({ root: tempRoot!, config: { outputPath: output }, query: "login" })
+      status = graphStatus({ root: tempRoot!, config: { outputPath: output } })
+    }).not.toThrow()
+
+    //#then
+    expect(search?.error?.code).toBe("GRAPH_CORRUPT")
+    expect(search?.hits).toEqual([])
+    expect(status?.exists).toBe(false)
+    expect(status?.error?.code).toBe("GRAPH_CORRUPT")
+  })
+})
+
+describe("invalid path scrubbing", () => {
+  test("search and status do not leak root or parent for escaping outputs", () => {
+    //#given
+    tempRoot = makeTempRoot("escape-output")
+    const parent = dirname(tempRoot)
+    const config = { outputPath: "../outside.json" }
+
+    //#when
+    const search = searchGraph({ root: tempRoot, config, query: "login" })
+    const status = graphStatus({ root: tempRoot, config })
+
+    //#then
+    for (const error of [search.error, status.error]) {
+      expect(error?.code).toBe("OUTPUT_PATH_INVALID")
+      expect(error?.message).not.toContain(tempRoot)
+      expect(error?.message).not.toContain(parent)
+    }
   })
 })
