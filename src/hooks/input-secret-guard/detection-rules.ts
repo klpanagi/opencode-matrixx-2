@@ -203,8 +203,8 @@ export const BLOCKLIST_RULES: Rule[] = [
 export const WARNLIST_HEURISTICS: Rule[] = [
   {
     id: "generic-secret-assignment",
-    pattern: "(api[_-]?key|secret|token|password|passwd|pwd|credentials?)\\s*[:=]\\s*['\"]?[^'\"\\s]{8,}['\"]?",
-    description: "Generic secret assignment via keyword proximity",
+    pattern: "(?<![A-Za-z0-9])(api[_-]?key|secret|token|password|passwd|pwd|credentials?)\\s*[:=]\\s*['\"]?([A-Za-z0-9_+/=-]{8,64})['\"]?",
+    description: "Generic secret assignment via keyword proximity (value constrained, shape-gated)",
     severity: "warn",
   },
   {
