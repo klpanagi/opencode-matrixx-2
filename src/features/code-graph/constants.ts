@@ -51,3 +51,5 @@ export const CODE_GRAPH_SKIP_DIRS = [
   ".venv",
   "__pycache__",
 ] as const
+
+export const CODE_GRAPH_MAX_GRAPH_BYTES = 64 * 1024 * 1024
