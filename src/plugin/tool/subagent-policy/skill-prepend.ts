@@ -1,3 +1,4 @@
+import { wrapSkillContent } from "../../../shared/subagent/skill-block"
 import { resolveSkillContent } from "../../../shared/subagent/skill-resolver"
 
 export const LOAD_SKILLS_KEY = "load_skills"
@@ -35,7 +36,7 @@ export function applySkillPrepend(
   if (content) {
     const prompt = args.prompt
     if (typeof prompt === "string") {
-      args.prompt = `${content}\n\n${prompt}`
+      args.prompt = wrapSkillContent(content, prompt)
     }
   }
   return skills
