@@ -3,6 +3,7 @@ import {
   spawnNativeSubagent,
   waitNativeSubagent,
 } from "../../shared/session/native-subagent"
+import { wrapSkillContent } from "../../shared/subagent/skill-block"
 import { resolveSkillContent } from "../../shared/subagent/skill-resolver"
 import type {
   BddPipelineStageName,
@@ -104,7 +105,7 @@ export async function spawnStageSubagent(opts: SpawnSubagentOptions): Promise<Bd
   // Phase 5: relocate skill-prepend to shared. Runtime spawns bypass the
   // Task 1.2 transformer, so load_skills content is resolved and prepended here.
   const fullPrompt =
-    skillContent && skillContent.length > 0 ? `${skillContent}\n\n${basePrompt}` : basePrompt
+    skillContent && skillContent.length > 0 ? wrapSkillContent(skillContent, basePrompt) : basePrompt
 
   if (opts.abort?.aborted) {
     return buildEmptyStage(stage, "aborted")
