@@ -148,7 +148,7 @@ Hooks that do not run on `tool.execute.*` attach to chat and session events. The
 
 | Hook | Trigger | Purpose |
 |---|---|---|
-| `input-secret-guard` | `chat.message` | blocks prompts containing secrets, with allow-once/session overrides |
+| `input-secret-guard` | `chat.message` | blocks prompts containing deterministic secrets (blocklist), with allow-once/session overrides; heuristic findings are advisory only and never block; leading `<matrixx-skill-content>` blocks are scanned blocklist-only |
 | `keyword-detector` | `chat.message` | routes terse intents (redpill, search, analyze) into workflows |
 | `auto-slash-command` | `chat.message` | runs `/command` patterns inline |
 | `start-work` | `chat.message`, conditional | bootstraps orchestration state |
@@ -161,6 +161,8 @@ Hooks that do not run on `tool.execute.*` attach to chat and session events. The
 | `plan-persister` | `event` + compacting | persists plan state, rebuilds context after compaction |
 
 `think-mode`, `matrix-loop`, `session-notification`, and the per-session cleanup calls for `context-window-monitor`, `directory-agents-injector`, `rules-injector`, `agent-usage-reminder`, `category-skill-reminder`, and `interactive-bash-session` also run on `event`. The full table with file:line evidence lives in [docs/reference/hooks.md](../reference/hooks.md).
+
+**Skill content classification.** `input-secret-guard` recognizes `<matrixx-skill-content>...</matrixx-skill-content>` (exported as `SKILL_CONTENT_OPEN_TAG` / `SKILL_CONTENT_CLOSE_TAG` from `src/shared/subagent/skill-block.ts`), which `wrapSkillContent` emits around prepended skill content. Only leading `<matrixx-skill-content>` blocks and leading software-dev enforcement `<system-reminder>` blocks are classified as skill text and scanned blocklist-only (warnlist/entropy skipped); the remaining user text receives the full scan. Unclosed or non-leading markers receive no exemption and get the full scan as user text.
 
 ## Enabling, disabling, and gating
 

@@ -360,9 +360,9 @@ All `security.*` sub-blocks are additive with secure defaults. Hooks involved: `
 | `security.dependency_audit.enabled` | `boolean` | `false` | Dependency vulnerability auditing. |
 | `security.dependency_audit.on_package_change` | `boolean` | `true` | Re-audit when `package.json` / `bun.lockb` changes. |
 | `security.input_secret_guard.enabled` | `boolean` | `true` | Detect secrets in user messages before they reach the provider (local-only, no network). |
-| `security.input_secret_guard.mode` | `"prompt" \| "block" \| "off"` | `"prompt"` | `prompt` blocks with an allow-once flow; `block` hard-blocks; `off` warns only. |
-| `security.input_secret_guard.blocklist_mode` | `"prompt" \| "block"` | `"prompt"` | Action for the deterministic blocklist (gitleaks rules). |
-| `security.input_secret_guard.warnlist_mode` | `"prompt" \| "off"` | `"prompt"` | Action for heuristic findings (keyword proximity plus entropy). |
+| `security.input_secret_guard.mode` | `"prompt" \| "block" \| "off"` | `"prompt"` | Governs advisory heuristic (warn-severity) output: `"prompt"` and `"block"` show the advisory toast + injected note, `"off"` suppresses it. Does not decide blocklist handling — `blocklist_mode` alone decides prompt vs hard-block for deterministic blocklist findings. |
+| `security.input_secret_guard.blocklist_mode` | `"prompt" \| "block"` | `"prompt"` | Alone decides the action for deterministic blocklist (block-severity, gitleaks rules) findings: allow-once prompt flow or hard block. |
+| `security.input_secret_guard.warnlist_mode` | `"prompt" \| "off"` | `"prompt"` | Advisory output for heuristic warn-severity findings (keyword proximity plus entropy): toast + injected note only; never blocks. `off` suppresses it (as does `mode: "off"`). |
 | `security.input_secret_guard.allowlist_patterns` | `string[]` | - | RE2 patterns that suppress detection for matching spans. |
 | `security.input_secret_guard.detection.entropy_threshold` | `number` | `4.5` (0-8) | Shannon entropy gate for high-entropy tokens. |
 | `security.input_secret_guard.detection.max_scan_bytes` | `number` | `65536` | Scan slice cap (min `1024`, max `262144`). |
@@ -377,6 +377,8 @@ All `security.*` sub-blocks are additive with secure defaults. Hooks involved: `
 | `security.document_reader.enabled` | `boolean` | `false` | **Deprecated, no effect.** The `document_reader` MCP is retired. The key still parses for backward compatibility and is safe to leave or remove. Setting `true` produces a startup notice asking you to remove the block. |
 | `security.auto_update.auto_install` | `boolean` | `false` | Install available updates automatically (default is notify-only). |
 | `security.auto_update.require_integrity` | `boolean` | `true` | Require registry integrity metadata before installing; fails closed without it. |
+
+**Skill content scanning.** `load_skills` content is wrapped in `<matrixx-skill-content>...</matrixx-skill-content>` tags by `wrapSkillContent` (`src/shared/subagent/skill-block.ts`; exported as `SKILL_CONTENT_OPEN_TAG` / `SKILL_CONTENT_CLOSE_TAG`). On `chat.message`, `input-secret-guard` classifies only leading `<matrixx-skill-content>` blocks and leading software-dev enforcement blocks (wrapped in `<system-reminder>`) as skill text and scans them blocklist-only (deterministic secret rules; warnlist heuristics and entropy checks are skipped). The remaining user text receives the full scan. Unclosed or non-leading markers receive no exemption and get the full scan as user text.
 
 ```jsonc
 {

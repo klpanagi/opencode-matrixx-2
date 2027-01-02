@@ -23,7 +23,7 @@ Total: 71 built-ins.
 There are three injection paths:
 
 1. **Attached to an agent at build time.** Some agents ship with skills baked in. Cipher carries all 11 `dsl-*` skills, sentinel all 9 `security-*` skills, sati its 8 frontend and browser skills, and merovingian `market-data-robustness-review` plus `resilience-failure-hunting`.
-2. **Attached during delegation.** Pass `load_skills` on a `subagent` call. This is how mouse workers pick up domain knowledge for a single task.
+2. **Attached during delegation.** Pass `load_skills` on a `subagent` call. This is how mouse workers pick up domain knowledge for a single task. Resolved templates are wrapped in `<matrixx-skill-content>...</matrixx-skill-content>` (`wrapSkillContent` in `src/shared/subagent/skill-block.ts`) before prepending; `input-secret-guard` scans these leading skill blocks blocklist-only, while the remaining user text gets the full scan and unclosed or non-leading markers receive no exemption (full scan as user text).
 3. **Loaded through the `skill` tool at runtime.** An agent can pull an additional skill when the job calls for it.
 
 Browser skills (`playwright`, `agent-browser`, `playwright-cli`, `dev-browser`) resolve through the configured browser provider. Every other skill resolves through a lazy template wrapper, which keeps memory use flat until a skill is actually used.
