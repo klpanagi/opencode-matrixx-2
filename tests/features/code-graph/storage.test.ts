@@ -1,13 +1,15 @@
 /// <reference types="bun-types" />
 import { describe, test, expect, beforeEach, afterEach } from "bun:test"
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { tmpdir } from "node:os"
 
 import {
+  CODE_GRAPH_MAX_GRAPH_BYTES,
   CODE_GRAPH_SCHEMA_VERSION,
 } from "../../../src/features/code-graph/constants"
 import {
+  CodeGraphStorageError,
   deserializeGraph,
   loadGraph,
   resolveGraphPath,
@@ -15,7 +17,8 @@ import {
   serializeGraph,
   type LoadGraphResult,
 } from "../../../src/features/code-graph/storage"
-import type { GraphEdge, GraphNode, KnowledgeGraph } from "../../../src/features/code-graph/types"
+import type { GraphEdge, GraphNode } from "../../../src/features/code-graph/types"
+import type { KnowledgeGraph } from "../../../src/features/code-graph/vendor/types"
 
 //#given — shared fixtures
 const TEST_ROOT_BASE = join(tmpdir(), "opencode")
@@ -388,5 +391,376 @@ describe("saveGraph + loadGraph roundtrip", () => {
 
     //#then
     expect(loaded.status).toBe("invalid-path")
+  })
+})
+
+describe("write-target safety", () => {
+  test("rejects an existing non-graph package.json target", () => {
+    //#given
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "fixture" }))
+
+    //#when
+    const code = thrownErrorCode(() => resolveGraphPath(root, "package.json"))
+
+    //#then
+    expect(code).toBe("OUTPUT_PATH_INVALID")
+  })
+
+  test("rejects a non-json source file target", () => {
+    //#given
+    mkdirSync(join(root, "src"), { recursive: true })
+    writeFileSync(join(root, "src/index.ts"), "export const value = 1\n")
+
+    //#when
+    const code = thrownErrorCode(() => resolveGraphPath(root, "src/index.ts"))
+
+    //#then
+    expect(code).toBe("OUTPUT_PATH_INVALID")
+  })
+
+  test("accepts an absent docs/code-graph.json target", () => {
+    //#given
+    const output = "docs/code-graph.json"
+
+    //#when
+    const resolved = resolveGraphPath(root, output)
+
+    //#then
+    expect(resolved).toBe(join(realpathSync(root), output))
+  })
+
+  test("refuses to overwrite package.json and preserves its bytes", () => {
+    //#given
+    const sentinel = JSON.stringify({ name: "keep-me" })
+    writeFileSync(join(root, "package.json"), sentinel)
+
+    //#when
+    const saved = saveGraph(root, "package.json", makeGraph())
+
+    //#then
+    expect(saved.ok).toBe(false)
+    if (!saved.ok) {
+      expect(saved.code).toBe("OUTPUT_PATH_INVALID")
+      expect(saved.reason).not.toContain(realpathSync(root))
+    }
+    expect(readFileSync(join(root, "package.json"), "utf8")).toBe(sentinel)
+  })
+
+  test("refuses an existing non-graph custom JSON file", () => {
+    //#given
+    const output = "docs/notes.json"
+    const sentinel = JSON.stringify({ notes: [1, 2, 3] })
+    mkdirSync(join(root, "docs"), { recursive: true })
+    writeFileSync(join(root, output), sentinel)
+
+    //#when
+    const code = thrownErrorCode(() => resolveGraphPath(root, output))
+    const saved = saveGraph(root, output, makeGraph())
+
+    //#then
+    expect(code).toBe("OUTPUT_PATH_INVALID")
+    expect(saved.ok).toBe(false)
+    expect(readFileSync(join(root, output), "utf8")).toBe(sentinel)
+  })
+
+  test("allows creating and then overwriting a custom stored graph path", () => {
+    //#given
+    const output = "docs/code-graph.json"
+
+    //#when
+    const first = saveGraph(root, output, makeGraph(2), "2027-01-01T00:00:00.000Z")
+    const second = saveGraph(root, output, makeGraph(4), "2027-01-02T00:00:00.000Z")
+
+    //#then
+    expect(first.ok).toBe(true)
+    expect(second.ok).toBe(true)
+    const loaded = loadGraph(root, output)
+    expect(loaded.status).toBe("loaded")
+    if (loaded.status === "loaded") {
+      expect(loaded.graph.nodes).toHaveLength(4)
+    }
+  })
+
+  test("allows overwriting arbitrary bytes under .matrixx", () => {
+    //#given
+    const output = ".matrixx/code-graph/knowledge-graph.json"
+    mkdirSync(join(root, ".matrixx/code-graph"), { recursive: true })
+    writeFileSync(join(root, output), "{ not a graph")
+
+    //#when
+    const saved = saveGraph(root, output, makeGraph())
+
+    //#then
+    expect(saved.ok).toBe(true)
+    const loaded = loadGraph(root, output)
+    expect(loaded.status).toBe("loaded")
+  })
+
+  test("loadGraph reports GRAPH_CORRUPT for a malformed custom graph file", () => {
+    //#given
+    const output = "fixture-graph.json"
+    writeFileSync(join(root, output), "{ not json")
+
+    //#when
+    const loaded = loadGraph(root, output)
+
+    //#then
+    expect(loaded.status).toBe("corrupt")
+    if (loaded.status === "corrupt") {
+      expect(loaded.error.code).toBe("GRAPH_CORRUPT")
+    }
+  })
+})
+
+describe("schema validation", () => {
+  function rawGraphDocument(
+    mutate: (graph: { nodes: Array<Record<string, unknown>>; edges: Array<Record<string, unknown>>; source?: Record<string, unknown> }) => void,
+  ): string {
+    const graph = JSON.parse(JSON.stringify(makeGraph())) as {
+      nodes: Array<Record<string, unknown>>
+      edges: Array<Record<string, unknown>>
+      source?: Record<string, unknown>
+    }
+    mutate(graph)
+    return JSON.stringify({
+      schemaVersion: 1,
+      lastAnalyzedAt: "2027-01-01T00:00:00.000Z",
+      graph,
+    })
+  }
+
+  test("rejects a node whose tags are not an array", () => {
+    //#given
+    const text = rawGraphDocument((graph) => {
+      graph.nodes[0].tags = "x"
+    })
+
+    //#when
+    const code = thrownErrorCode(() => deserializeGraph(text))
+
+    //#then
+    expect(code).toBe("GRAPH_CORRUPT")
+  })
+
+  test("rejects a node whose name is not a string", () => {
+    //#given
+    const text = rawGraphDocument((graph) => {
+      graph.nodes[0].name = 5
+    })
+
+    //#when
+    const code = thrownErrorCode(() => deserializeGraph(text))
+
+    //#then
+    expect(code).toBe("GRAPH_CORRUPT")
+  })
+
+  test("rejects a node with an unknown type", () => {
+    //#given
+    const text = rawGraphDocument((graph) => {
+      graph.nodes[0].type = "bogus"
+    })
+
+    //#when
+    const code = thrownErrorCode(() => deserializeGraph(text))
+
+    //#then
+    expect(code).toBe("GRAPH_CORRUPT")
+  })
+
+  test("rejects an edge whose weight is out of range", () => {
+    //#given
+    const text = rawGraphDocument((graph) => {
+      graph.edges[0].weight = 2
+    })
+
+    //#when
+    const code = thrownErrorCode(() => deserializeGraph(text))
+
+    //#then
+    expect(code).toBe("GRAPH_CORRUPT")
+  })
+
+  test("preserves a legacy absolute source.root on the loaded raw graph", () => {
+    //#given
+    const text = rawGraphDocument((graph) => {
+      graph.source = {
+        root: "/absolute/legacy/root",
+        schemaVersion: 1,
+        timestamp: "2027-01-01T00:00:00.000Z",
+        filesIndexed: 2,
+        skippedLanguages: [],
+        truncated: false,
+        warnings: [],
+      }
+    })
+
+    //#when
+    const doc = deserializeGraph(text)
+    const graph = doc.graph as unknown as { source?: { root?: string } }
+
+    //#then
+    expect(graph.source?.root).toBe("/absolute/legacy/root")
+  })
+
+  test("bounds the GRAPH_CORRUPT message for a document with many bad nodes", () => {
+    //#given
+    const graph = makeGraph(500)
+    const raw = JSON.parse(JSON.stringify(graph)) as { nodes: Array<Record<string, unknown>> }
+    for (const node of raw.nodes) node.tags = "x"
+    const text = JSON.stringify({
+      schemaVersion: 1,
+      lastAnalyzedAt: "2027-01-01T00:00:00.000Z",
+      graph: raw,
+    })
+    let message = ""
+
+    //#when
+    try {
+      deserializeGraph(text)
+    } catch (error) {
+      message = (error as { message?: string }).message ?? ""
+    }
+
+    //#then
+    expect(message).not.toBe("")
+    expect(message.length).toBeLessThan(500)
+  })
+})
+
+describe("message bounds", () => {
+  test("keeps the final GRAPH_CORRUPT message under 500 chars for an oversized schemaVersion", () => {
+    //#given
+    const text = JSON.stringify({
+      schemaVersion: "x".repeat(1000),
+      lastAnalyzedAt: "2027-01-01T00:00:00.000Z",
+      graph: makeGraph(),
+    })
+    let message = ""
+
+    //#when
+    try {
+      deserializeGraph(text)
+    } catch (error) {
+      message = (error as { message?: string }).message ?? ""
+    }
+
+    //#then
+    expect(message).not.toBe("")
+    expect(message.length).toBeLessThan(500)
+  })
+
+  test("clamps an oversized GRAPH_CORRUPT construction detail including the prefix", () => {
+    //#given
+    const detail = "y".repeat(1000)
+
+    //#when
+    const error = new CodeGraphStorageError("GRAPH_CORRUPT", detail)
+
+    //#then
+    expect(error.message.length).toBeLessThan(500)
+  })
+})
+
+describe("write-target exemption scope", () => {
+  test("refuses existing non-graph files under .matrixx outside code-graph", () => {
+    //#given
+    const sentinel = JSON.stringify({ keep: true })
+    const outputs = [".matrixx/tasks/T-x.json", ".matrixx/other.json"]
+    for (const output of outputs) {
+      mkdirSync(dirname(join(root, output)), { recursive: true })
+      writeFileSync(join(root, output), sentinel)
+    }
+
+    //#when / #then
+    for (const output of outputs) {
+      const code = thrownErrorCode(() => resolveGraphPath(root, output))
+      const saved = saveGraph(root, output, makeGraph())
+      expect(code).toBe("OUTPUT_PATH_INVALID")
+      expect(saved.ok).toBe(false)
+      expect(readFileSync(join(root, output), "utf8")).toBe(sentinel)
+    }
+  })
+
+  test("rejects a .GIT reserved segment case-insensitively", () => {
+    //#given
+    const output = ".GIT/x.json"
+
+    //#when
+    const code = thrownErrorCode(() => resolveGraphPath(root, output))
+
+    //#then
+    expect(code).toBe("OUTPUT_PATH_INVALID")
+  })
+})
+
+describe("graph size cap", () => {
+  test("refuses to overwrite an oversized existing target before reading", () => {
+    //#given
+    const output = "docs/huge.json"
+    mkdirSync(dirname(join(root, output)), { recursive: true })
+    const filePath = join(root, output)
+    writeFileSync(filePath, "{}")
+    truncateSync(filePath, CODE_GRAPH_MAX_GRAPH_BYTES + 1)
+
+    //#when
+    const code = thrownErrorCode(() => resolveGraphPath(root, output))
+    const saved = saveGraph(root, output, makeGraph())
+
+    //#then
+    expect(code).toBe("OUTPUT_PATH_INVALID")
+    expect(saved.ok).toBe(false)
+    expect(statSync(filePath).size).toBe(CODE_GRAPH_MAX_GRAPH_BYTES + 1)
+  })
+
+  test("returns GRAPH_CORRUPT for an oversized stored graph in loadGraph", () => {
+    //#given
+    const output = ".matrixx/code-graph/knowledge-graph.json"
+    mkdirSync(dirname(join(root, output)), { recursive: true })
+    const filePath = join(root, output)
+    writeFileSync(filePath, "{}")
+    truncateSync(filePath, CODE_GRAPH_MAX_GRAPH_BYTES + 1)
+
+    //#when
+    const loaded = loadGraph(root, output)
+
+    //#then
+    expect(loaded.status).toBe("corrupt")
+    if (loaded.status === "corrupt") {
+      expect(loaded.error.code).toBe("GRAPH_CORRUPT")
+      expect(loaded.error.message.length).toBeLessThan(500)
+    }
+  })
+
+  test("returns GRAPH_CORRUPT from deserializeGraph when text exceeds an injected cap", () => {
+    //#given
+    const text = serializeGraph(makeGraph())
+
+    //#when
+    const code = thrownErrorCode(() => deserializeGraph(text, 10))
+
+    //#then
+    expect(code).toBe("GRAPH_CORRUPT")
+  })
+})
+
+describe("invalid-path message scrubbing", () => {
+  test("escape and absolute outputs do not leak root or parent in loadGraph messages", () => {
+    //#given
+    const parent = dirname(root)
+
+    //#when
+    const escape = loadGraph(root, "../escape.json")
+    const absolute = loadGraph(root, join(root, "graph.json"))
+
+    //#then
+    for (const loaded of [escape, absolute]) {
+      expect(loaded.status).toBe("invalid-path")
+      if (loaded.status === "invalid-path") {
+        expect(loaded.error.code).toBe("OUTPUT_PATH_INVALID")
+        expect(loaded.error.message).not.toContain(root)
+        expect(loaded.error.message).not.toContain(parent)
+      }
+    }
   })
 })

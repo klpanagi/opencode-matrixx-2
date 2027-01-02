@@ -79,11 +79,12 @@ Error handling is explicit: each failure returns `ok: false` with a machine-read
 | Action | Codes | When |
 |--------|-------|------|
 | `index` | `NO_FILES` | Nothing indexable under the workspace root: the root is unreadable, no matching files exist, or every file failed to read |
-| `index` | `OUTPUT_PATH_INVALID` | The configured `output` path is empty, absolute, or not resolvable relative to the project root |
+| `index` | `OUTPUT_PATH_INVALID` | The configured `output` path is empty, absolute, not resolvable relative to the project root, lacks a `.json` extension, targets a reserved `.git` segment (case-insensitive), exceeds the graph size cap, or points outside `.matrixx/code-graph/` to an existing file that is not a valid stored code-graph document |
+| `search`, `status` | `OUTPUT_PATH_INVALID` | The configured `output` path is invalid for the same reasons, so the persisted graph cannot be addressed |
 | `index` | `INDEX_FAILED` | Parsing, analysis, or persisting the graph failed |
 | `search` | `QUERY_REQUIRED` | `action: "search"` called with an empty `query` |
 | `search`, `status` | `GRAPH_MISSING` | No graph file exists at the configured `output` path yet |
-| `search`, `status` | `GRAPH_CORRUPT` | The graph file exists but is unreadable or malformed |
+| `search`, `status` | `GRAPH_CORRUPT` | The graph file exists but is unreadable, malformed, fails stored-graph schema validation, or exceeds the size cap |
 | Tool layer | `VALIDATION` | Arguments failed schema validation |
 | Tool layer | `ENGINE_FAILED` | An unexpected `search` or `status` failure the engine did not classify; unexpected `index` failures surface as `INDEX_FAILED` at this layer too |
 
@@ -91,13 +92,19 @@ Error handling is explicit: each failure returns `ok: false` with a machine-read
 
 The graph persists at `.matrixx/code-graph/knowledge-graph.json` by default. It is plain JSON with a schema version, the timestamp of the index run, per-file summaries, and the node and edge lists. Change the location with `code_graph.output` if your project does not use `.matrixx/`.
 
+The tool checks the path before it writes. `output` must be a relative path inside the project root whose name ends in `.json` (case-insensitive); an absolute path, a path that escapes the project root, a missing extension, a different extension, or a `.git` directory segment (matched case-insensitively) fails the run with `OUTPUT_PATH_INVALID` and nothing is written.
+
+Overwrite rules protect whatever the target already holds. Writing under `.matrixx/code-graph/` is always allowed. Elsewhere, including other `.matrixx/` paths such as `.matrixx/tasks/`, `index` writes only when the target does not exist yet or already holds a valid stored code-graph document; pointing `output` at any other existing file, such as a hand-written note or unrelated JSON, is refused with `OUTPUT_PATH_INVALID` and the file's bytes stay untouched. Existing targets larger than 64 MiB (`CODE_GRAPH_MAX_GRAPH_BYTES`) are refused before reading, and stored graphs above that cap are reported as `GRAPH_CORRUPT`.
+
 The default path falls under `.matrixx/`, which Matrixx projects already gitignore, so at the default location the graph stays out of version control. If your project does not ignore `.matrixx/` and you do not want the graph committed, add one line to `.gitignore`:
 
 ```
 .matrixx/code-graph/
 ```
 
-To keep the graph in version control instead, point `code_graph.output` outside `.matrixx/` (for example `docs/code-graph.json`) and commit it there.
+To keep the graph in version control instead, point `code_graph.output` outside `.matrixx/` (for example `docs/code-graph.json`) and commit it there. The first `index` run creates the file; later runs may overwrite it because the existing file is then a valid stored graph.
+
+Tool results keep your machine's layout out of the conversation. `graphPath` and `outputPath` are reported as project-relative POSIX paths (for example `.matrixx/code-graph/knowledge-graph.json`), never absolute ones. The persisted document omits the absolute workspace root entirely, and workspace-root prefixes are scrubbed from warnings and error messages before they are shown.
 
 ## Shipped languages
 

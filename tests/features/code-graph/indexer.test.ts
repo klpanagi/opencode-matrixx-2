@@ -97,7 +97,7 @@ describe("indexWorkspace", () => {
     //#then
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error("expected successful index result")
-    expect(result.graphPath).toBe(join(realpathSync(root), OUTPUT_PATH))
+    expect(result.graphPath).toBe(OUTPUT_PATH)
     expect(result.filesIndexed).toBe(2)
     expect(result.filesSkipped).toBe(0)
     expect(result.nodes).toBe(4)
@@ -137,7 +137,7 @@ describe("indexWorkspace", () => {
     ).toBe(true)
     expect(graph.project.gitCommitHash).toBe("abc123")
     expect(graph.project.analyzedAt).toBe(FIXED_TIMESTAMP)
-    expect(graph.source?.root).toBe(realpathSync(root))
+    expect(graph.source && "root" in graph.source).toBe(false)
     expect(graph.source?.schemaVersion).toBe(CODE_GRAPH_SCHEMA_VERSION)
     expect(graph.source?.timestamp).toBe(FIXED_TIMESTAMP)
     expect(graph.source?.filesIndexed).toBe(2)
@@ -405,7 +405,7 @@ describe("indexWorkspace", () => {
     if (!result.ok) throw new Error("expected successful index result")
     expect(result.filesIndexed).toBe(1)
     expect(result.warnings).toHaveLength(CODE_GRAPH_MAX_WARNINGS + 1)
-    expect(result.warnings.at(-1)).toBe("…" + (totalFiles - 1 - CODE_GRAPH_MAX_WARNINGS) + " more")
+    expect(result.warnings[result.warnings.length - 1]).toBe("…" + (totalFiles - 1 - CODE_GRAPH_MAX_WARNINGS) + " more")
   })
 
   test("returns INDEX_FAILED when the analyzer throws", async () => {
@@ -433,7 +433,6 @@ describe("indexWorkspace", () => {
   test("returns INDEX_FAILED when the graph cannot be persisted", async () => {
     //#given
     const root = createRoot("persist-failure", { "src/a.ts": "export const a = 1\n" })
-    mkdirSync(join(root, "graph.json"), { recursive: true })
     const analyzer: CodeGraphAnalyzer = async (files) => ({
       files: files.map((file) => analyzedOk(file.path, "typescript", emptyAnalysis())),
       skippedLanguages: [],
@@ -442,7 +441,7 @@ describe("indexWorkspace", () => {
     //#when
     const result = await indexWorkspace({
       root,
-      config: { outputPath: "graph.json" },
+      config: { outputPath: "src/a.ts/graph.json" },
       deps: { analyzer, now: () => new Date(FIXED_TIMESTAMP), gitHash: () => "hash" },
     })
 
@@ -451,5 +450,130 @@ describe("indexWorkspace", () => {
     if (result.ok) throw new Error("expected INDEX_FAILED failure")
     expect(result.error.code).toBe("INDEX_FAILED")
     expect(result.error.message).toContain("Failed to persist graph")
+  })
+})
+
+describe("path and root hardening", () => {
+  function okAnalyzer(): CodeGraphAnalyzer {
+    return async (files) => ({
+      files: files.map((file) => analyzedOk(file.path, "typescript", emptyAnalysis())),
+      skippedLanguages: [],
+    })
+  }
+
+  test("returns relative graphPath and omits source.root from persisted metadata", async () => {
+    //#given
+    const root = createRoot("relative-metadata", { "src/a.ts": "export const a = 1\n" })
+
+    //#when
+    const result = await indexWorkspace({
+      root,
+      config: { outputPath: OUTPUT_PATH },
+      deps: { analyzer: okAnalyzer(), now: () => new Date(FIXED_TIMESTAMP), gitHash: () => "hash" },
+    })
+
+    //#then
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error("expected successful index result")
+    expect(result.graphPath).toBe(OUTPUT_PATH)
+    const persistedText = readFileSync(join(root, OUTPUT_PATH), "utf8")
+    expect(persistedText).not.toContain(realpathSync(root))
+    const persisted = JSON.parse(persistedText) as { graph?: { source?: Record<string, unknown> } }
+    expect(persisted.graph?.source).toBeDefined()
+    expect(persisted.graph?.source && "root" in persisted.graph.source).toBe(false)
+  })
+
+  test("scrubs the absolute workspace root from NO_FILES messages and warnings", async () => {
+    //#given
+    const emptyRoot = createRoot("scrub-no-files")
+    const root = createRoot("scrub-warning", {
+      "src/a.ts": "export const a = 1\n",
+      "src/b.ts": "export const b = 2\n",
+    })
+    const real = realpathSync(root)
+
+    //#when
+    const emptyResult = await indexWorkspace({
+      root: emptyRoot,
+      config: { outputPath: OUTPUT_PATH },
+      deps: { analyzer: okAnalyzer(), now: () => new Date(FIXED_TIMESTAMP), gitHash: () => "hash" },
+    })
+    const result = await indexWorkspace({
+      root,
+      config: { outputPath: "graph.json" },
+      deps: {
+        analyzer: okAnalyzer(),
+        readFile: (absolutePath: string) => {
+          if (absolutePath.endsWith("a.ts")) throw new Error(`permission denied at ${real}/src/a.ts`)
+          return readFileSync(absolutePath, "utf8")
+        },
+        now: () => new Date(FIXED_TIMESTAMP),
+        gitHash: () => "hash",
+      },
+    })
+
+    //#then
+    expect(emptyResult.ok).toBe(false)
+    if (emptyResult.ok) throw new Error("expected NO_FILES failure")
+    expect(emptyResult.error.message).not.toContain(emptyRoot)
+    expect(emptyResult.error.message).not.toContain(realpathSync(emptyRoot))
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error("expected successful index result")
+    expect(result.warnings.join("\n")).not.toContain(real)
+    expect(result.warnings.some((warning) => warning.includes("Failed to read src/a.ts"))).toBe(true)
+  })
+
+  test("refuses an existing package.json output before enumeration and analysis", async () => {
+    //#given
+    const sentinel = JSON.stringify({ name: "keep-me" })
+    const root = createRoot("preflight-refusal", {
+      "package.json": sentinel,
+      "src/a.ts": "export const a = 1\n",
+    })
+    let analyzerCalled = false
+    const analyzer: CodeGraphAnalyzer = async () => {
+      analyzerCalled = true
+      return { files: [], skippedLanguages: [] }
+    }
+
+    //#when
+    const result = await indexWorkspace({
+      root,
+      config: { outputPath: "package.json" },
+      deps: { analyzer, now: () => new Date(FIXED_TIMESTAMP), gitHash: () => "hash" },
+    })
+
+    //#then
+    expect(result.ok).toBe(false)
+    if (result.ok) throw new Error("expected OUTPUT_PATH_INVALID failure")
+    expect(result.error.code).toBe("OUTPUT_PATH_INVALID")
+    expect(result.error.message).not.toContain(realpathSync(root))
+    expect(analyzerCalled).toBe(false)
+    expect(readFileSync(join(root, "package.json"), "utf8")).toBe(sentinel)
+  })
+
+  test("maps a save-time write-target refusal to OUTPUT_PATH_INVALID", async () => {
+    //#given
+    const root = createRoot("save-refusal", { "src/a.ts": "export const a = 1\n" })
+    const analyzer: CodeGraphAnalyzer = async (files) => {
+      mkdirSync(join(root, "docs"), { recursive: true })
+      writeFileSync(join(root, "docs/code-graph.json"), JSON.stringify({ not: "a graph" }))
+      return {
+        files: files.map((file) => analyzedOk(file.path, "typescript", emptyAnalysis())),
+        skippedLanguages: [],
+      }
+    }
+
+    //#when
+    const result = await indexWorkspace({
+      root,
+      config: { outputPath: "docs/code-graph.json" },
+      deps: { analyzer, now: () => new Date(FIXED_TIMESTAMP), gitHash: () => "hash" },
+    })
+
+    //#then
+    expect(result.ok).toBe(false)
+    if (result.ok) throw new Error("expected OUTPUT_PATH_INVALID failure")
+    expect(result.error.code).toBe("OUTPUT_PATH_INVALID")
   })
 })

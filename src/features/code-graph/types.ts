@@ -38,7 +38,6 @@ export interface SkippedLanguageReport {
 }
 
 export interface CodeGraphSourceMetadata {
-  root: string
   schemaVersion: number
   timestamp: string
   filesIndexed: number
