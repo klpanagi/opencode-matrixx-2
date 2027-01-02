@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { MatrixxConfig } from "../../../src/config"
 import type { MatrixxContext } from "../../../src/plugin/tool/context"
@@ -127,7 +127,7 @@ describe("tool-catalog code_graph registration", () => {
       expect(result.filesIndexed).toBe(1)
       expect(result.truncated).toBe(true)
       expect(result.languages).toEqual(["python"])
-      expect(result.graphPath).toBe(join(realpathSync(root), ".matrixx/custom-graph.json"))
+      expect(result.graphPath).toBe(".matrixx/custom-graph.json")
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

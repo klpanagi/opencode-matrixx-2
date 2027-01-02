@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 import { afterEach, describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { CodeGraphAnalyzer } from "../../../src/features/code-graph/indexer"
 import type { IndexWorkspaceDeps } from "../../../src/features/code-graph/indexer"
@@ -430,5 +430,156 @@ describe("createCodeGraphTool", () => {
     //#then the action is rejected explicitly
     expect(result.ok).toBe(false)
     expect(result.error.code).toBe("VALIDATION")
+  })
+})
+
+describe("security hardening end to end", () => {
+  test("real-engine index, search, and status outputs contain no absolute workspace root", async () => {
+    //#given
+    const root = createRoot("real-no-root", { "src/a.ts": "export function add(a: number, b: number) { return a + b }\n" })
+    const real = realpathSync(root)
+    const analyzer: CodeGraphAnalyzer = async (files) => ({
+      files: files.map((file) => ({
+        path: file.path,
+        language: "typescript" as const,
+        ok: true,
+        analysis: {
+          ...emptyAnalysis(),
+          functions: [{ name: "add", lineRange: [1, 1], params: ["a", "b"] }],
+          exports: [{ name: "add", lineNumber: 1 }],
+        },
+      })),
+      skippedLanguages: [],
+    })
+    const tool = createCodeGraphTool(fakeContext(root), {
+      indexDeps: { analyzer, now: () => new Date("2027-01-01T00:00:00.000Z"), gitHash: () => "abc123" },
+    })
+
+    //#when
+    const indexOutput = await tool.execute({ action: "index" })
+    const searchOutput = await tool.execute({ action: "search", query: "add" })
+    const statusOutput = await tool.execute({ action: "status" })
+
+    //#then
+    for (const output of [indexOutput, searchOutput, statusOutput]) {
+      expect(output).not.toContain(root)
+      expect(output).not.toContain(real)
+    }
+    const indexResult = JSON.parse(indexOutput) as { ok: boolean; graphPath: string }
+    expect(indexResult.ok).toBe(true)
+    expect(indexResult.graphPath).toBe(".matrixx/code-graph/knowledge-graph.json")
+    const searchResult = JSON.parse(searchOutput) as { hits: unknown[]; outputPath?: string }
+    expect(searchResult.hits.length).toBeGreaterThan(0)
+    expect(searchResult.outputPath).toBe(".matrixx/code-graph/knowledge-graph.json")
+    const statusResult = JSON.parse(statusOutput) as { exists: boolean; outputPath?: string }
+    expect(statusResult.exists).toBe(true)
+    expect(statusResult.outputPath).toBe(".matrixx/code-graph/knowledge-graph.json")
+  })
+
+  test("malformed stored graph returns GRAPH_CORRUPT for search and status", async () => {
+    //#given
+    const root = createRoot("malformed-graph")
+    const output = ".matrixx/code-graph/knowledge-graph.json"
+    mkdirSync(join(root, ".matrixx/code-graph"), { recursive: true })
+    writeFileSync(
+      join(root, output),
+      JSON.stringify({
+        schemaVersion: 1,
+        lastAnalyzedAt: "2027-01-01T00:00:00.000Z",
+        graph: {
+          version: "1.0",
+          kind: "codebase",
+          project: {
+            name: "fixture",
+            languages: ["typescript"],
+            frameworks: [],
+            description: "fixture",
+            analyzedAt: "2027-01-01T00:00:00.000Z",
+            gitCommitHash: "abc123",
+          },
+          nodes: [
+            { id: "n0", type: "function", name: "add", summary: "add", tags: "x", complexity: "simple" },
+          ],
+          edges: [],
+          layers: [],
+          tour: [],
+        },
+      }),
+    )
+    const tool = createCodeGraphTool(fakeContext(root))
+
+    //#when
+    const searchOutput = await tool.execute({ action: "search", query: "add" })
+    const statusOutput = await tool.execute({ action: "status" })
+
+    //#then
+    const searchResult = JSON.parse(searchOutput) as { error?: { code: string } }
+    const statusResult = JSON.parse(statusOutput) as { error?: { code: string } }
+    expect(searchResult.error?.code).toBe("GRAPH_CORRUPT")
+    expect(statusResult.error?.code).toBe("GRAPH_CORRUPT")
+    expect(searchResult.error?.code).not.toBe("ENGINE_FAILED")
+    expect(statusResult.error?.code).not.toBe("ENGINE_FAILED")
+  })
+
+  test("index refuses an existing package.json output and preserves its bytes", async () => {
+    //#given
+    const sentinel = JSON.stringify({ name: "keep-me" })
+    const root = createRoot("package-target", {
+      "package.json": sentinel,
+      "src/a.ts": "export const a = 1\n",
+    })
+    let analyzerCalled = false
+    const analyzer: CodeGraphAnalyzer = async () => {
+      analyzerCalled = true
+      return { files: [], skippedLanguages: [] }
+    }
+    const deps: CodeGraphToolDeps = {
+      loadConfig: () => ({ outputPath: "package.json", maxFiles: 100 }),
+      indexDeps: { analyzer },
+    }
+
+    //#when
+    const output = await createCodeGraphTool(fakeContext(root), deps).execute({ action: "index" })
+
+    //#then
+    const result = JSON.parse(output) as { ok: boolean; error?: { code: string; message: string } }
+    expect(result.ok).toBe(false)
+    expect(result.error?.code).toBe("OUTPUT_PATH_INVALID")
+    expect(output).not.toContain(root)
+    expect(output).not.toContain(realpathSync(root))
+    expect(analyzerCalled).toBe(false)
+    expect(readFileSync(join(root, "package.json"), "utf8")).toBe(sentinel)
+  })
+})
+
+describe("error scrubbing", () => {
+  test("catch-block errors scrub the absolute workspace root across actions", async () => {
+    //#given
+    const root = createRoot("catch-scrub")
+    const real = realpathSync(root)
+    const boom = () => {
+      throw new Error(`disk failed at ${real}/.matrixx/code-graph.json`)
+    }
+
+    //#when
+    const indexOutput = await createCodeGraphTool(fakeContext(root), { engines: { index: async () => boom() } }).execute({
+      action: "index",
+    })
+    const searchOutput = await createCodeGraphTool(fakeContext(root), { engines: { search: boom } }).execute({
+      action: "search",
+      query: "add",
+    })
+    const statusOutput = await createCodeGraphTool(fakeContext(root), { engines: { status: boom } }).execute({
+      action: "status",
+    })
+
+    //#then
+    for (const output of [indexOutput, searchOutput, statusOutput]) {
+      expect(output).not.toContain(root)
+      expect(output).not.toContain(real)
+    }
+    expect(JSON.parse(indexOutput).error.code).toBe("INDEX_FAILED")
+    expect(JSON.parse(searchOutput).error.code).toBe("ENGINE_FAILED")
+    expect(JSON.parse(statusOutput).error.code).toBe("ENGINE_FAILED")
   })
 })

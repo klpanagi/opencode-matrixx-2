@@ -5,6 +5,7 @@ import {
 } from "../../features/code-graph/constants"
 import { describeError } from "../../features/code-graph/errors"
 import { indexWorkspace } from "../../features/code-graph/indexer"
+import { scrubRoot } from "../../features/code-graph/paths"
 import { graphStatus, searchGraph } from "../../features/code-graph/query"
 import type { MatrixxContext } from "../../plugin/tool/context"
 import { defineTool, type MatrixxToolDefinition } from "../../shared/tool/define-tool"
@@ -70,7 +71,7 @@ export function createCodeGraphTool(
           })
           return JSON.stringify(result)
         } catch (error) {
-          return toolError("INDEX_FAILED", `code_graph index failed: ${describeError(error)}`)
+          return toolError("INDEX_FAILED", `code_graph index failed: ${scrubRoot(describeError(error), root)}`)
         }
       }
 
@@ -89,7 +90,7 @@ export function createCodeGraphTool(
           })
           return JSON.stringify(result)
         } catch (error) {
-          return toolError("ENGINE_FAILED", `code_graph search failed: ${describeError(error)}`)
+          return toolError("ENGINE_FAILED", `code_graph search failed: ${scrubRoot(describeError(error), root)}`)
         }
       }
 
@@ -100,7 +101,7 @@ export function createCodeGraphTool(
         })
         return JSON.stringify(result)
       } catch (error) {
-        return toolError("ENGINE_FAILED", `code_graph status failed: ${describeError(error)}`)
+        return toolError("ENGINE_FAILED", `code_graph status failed: ${scrubRoot(describeError(error), root)}`)
       }
     },
   })
