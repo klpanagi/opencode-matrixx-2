@@ -7,6 +7,7 @@ import {
   CODE_GRAPH_LANGUAGE_EXTENSIONS,
   CODE_GRAPH_SKIP_DIRS,
 } from "./constants"
+import { toPosix } from "./paths"
 import type { CodeGraphLanguage } from "./types"
 
 export interface EnumerationOptions {
@@ -38,10 +39,6 @@ function languageForFile(relativePath: string): CodeGraphLanguage | null {
   const ext = extname(relativePath).slice(1).toLowerCase()
   if (!ext) return null
   return CODE_GRAPH_LANGUAGE_EXTENSIONS[ext] ?? null
-}
-
-function toPosix(path: string): string {
-  return sep === "/" ? path : path.split(sep).join("/")
 }
 
 function resolveOutputRelative(root: string, output: string | undefined): string | null {
